@@ -612,8 +612,9 @@ are always present live, and deliberately absent from the database.
   tells you which language it actually came out in — it falls back to English
   as a whole sentence when a locale is incomplete, never half-and-half.
 - **On Nivona**, `maintenance_finished` is supported for the confirmed NICR 795
-  frother-rinse sequence only: observed clear READY, uninterrupted progress to
-  its maximum, then clear READY again. Other unverified maintenance processes
+  frother rinse. The detector follows uninterrupted progress from clear READY
+  into the final polling window (921–1000 per mille). The machine then returns
+  to READY, optionally asking the user to empty the drip tray. Other unverified maintenance processes
   remain unmapped. `cancel_source: "power_off"` is not detected and
   `cancel_detection` is `false`, so a cancelled Nivona brew may be reported as
   `brew_finished`.

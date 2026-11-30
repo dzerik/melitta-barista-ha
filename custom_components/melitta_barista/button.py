@@ -711,19 +711,17 @@ class NivonaBrewMyCoffeeButton(_MelittaButtonBase):
 
     @property
     def available(self) -> bool:
-        if not self._client.connected:
-            return False
+        """Return whether this machine is ready and recognizes the saved slot."""
+        caps = self._client.capabilities
         status = self._client.status
-        # Be permissive on tolerated manipulation flags so the button
-        # follows the same readiness contract as the main brew button.
-        caps = getattr(self._client, "capabilities", None)
-        tolerated = caps.tolerated_brew_manipulations if caps else ()
-        if status is None or not status.is_ready_for_brew(tolerated):
+        if not self._client.connected or caps is None or status is None:
+            return False
+        if not status.is_ready_for_brew(caps.tolerated_brew_manipulations):
             return False
         slots = self._client.my_coffee_slots
         if slots is None or self._slot >= len(slots):
             return False
-        return slots[self._slot].get("enabled", 0) == 1
+        return slots[self._slot].get("enabled") in caps.mycoffee_enabled_values
 
     async def async_press(self) -> None:
         _LOGGER.info("Brewing MyCoffee slot %d", self._slot + 1)

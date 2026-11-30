@@ -79,8 +79,8 @@ class MachineStatus:
 
     Known progress scales are presented as a percentage in ``progress``.
     ``raw_progress`` carries the original value when supplied by the decoder.
-    A ``maintenance_raw_progress_max`` requires observed progression to that
-    raw value before the lifecycle detector can report completion.
+    A ``maintenance_raw_progress_max`` describes the wire scale for a
+    maintenance cycle whose completion requires observed progress.
     """
     process: MachineProcess | None = None
     sub_process: SubProcess | None = None
@@ -98,6 +98,7 @@ class MachineStatus:
     prompt_confirmable: bool | None = None
     raw_progress: int | None = None
     maintenance_raw_progress_max: int | None = None
+    is_frother_rinse: bool = False
 
     @property
     def is_ready(self) -> bool:
@@ -353,6 +354,7 @@ class MachineCapabilities:
     # Model-confirmed flow profiles for native brew overrides (raw value, option).
     brew_profile_options: tuple[tuple[int, str], ...] = ()
     brew_profile_recipe_ids: tuple[int, ...] = ()
+    mycoffee_enabled_values: tuple[int, ...] = (1,)
 
 
 # ---------------------------------------------------------------------------

@@ -319,6 +319,7 @@ def test_unknown_family_cannot_infer_ready_from_a_numeric_coincidence(family):
 
 @pytest.mark.parametrize(("message", "manipulation", "key", "label"), [
     (2, Manipulation.TRAYS_MISSING, "trays_missing", "Trays Missing"),
+    (3, Manipulation.EMPTY_TRAYS, "empty_trays", "Empty Trays"),
     (4, Manipulation.FILL_WATER, "fill_water", "Fill Water"),
 ])
 async def test_nicr660_physical_prompt_updates_action_required(message, manipulation, key, label):
@@ -343,7 +344,7 @@ async def test_nicr660_physical_prompt_updates_action_required(message, manipula
     assert sensor.native_value == "None"
 
 
-@pytest.mark.parametrize(("model", "message"), [("660", 1), ("660", 3), ("930", 2), ("930", 4)])
+@pytest.mark.parametrize(("model", "message"), [("660", 1), ("670", 3), ("930", 2), ("930", 4)])
 def test_nicr660_prompt_codes_do_not_guess_unverified_meanings(model, message):
     client, _ = _client(model)
 
@@ -389,8 +390,8 @@ async def test_nicr795_reports_frother_rinse_and_observed_completion():
         assert status.raw_process == 13
         assert status.raw_progress == progress
         assert status.progress == progress // 10
-        assert state_sensor.native_value == "Easy Clean"
-        assert activity_sensor.native_value == "Easy Clean"
+        assert state_sensor.native_value == "Frother Rinse"
+        assert activity_sensor.native_value == "Frother Rinse"
         assert progress_sensor.native_value == progress // 10
         assert not status.is_ready_for_brew()
         assert not status.is_brewing
@@ -406,8 +407,28 @@ async def test_nicr795_reports_frother_rinse_and_observed_completion():
     assert packets == []
 
 
+@pytest.mark.parametrize(("samples", "final_message"), [
+    ([0, 47, 95, 142, 197, 306, 435, 591, 744, 921], 3),
+    ([0, 112, 227, 265, 309, 353, 394, 476, 574, 690, 806, 942], 0),
+])
+def test_reported_795_rinse_completes_once_between_polls(samples, final_message):
+    client, _ = _client("795")
+    detector = LifecycleDetector()
+    detector.feed(_hx(client), now=0)
+    for i, raw in enumerate(samples, 1):
+        assert not detector.feed(_hx(client, process=13, progress=raw), now=5*i)
+    ready = _hx(client, message=final_message)
+    events = detector.feed(ready, now=5*(len(samples)+1))
+    assert [e.payload["process"] for e in events if e.type == EVENT_MAINTENANCE_FINISHED] == ["EASY_CLEAN"]
+    assert ready.is_ready_for_brew() == (final_message == 0)
+    assert not detector.feed(ready, now=5*(len(samples)+2))
+
+
 @pytest.mark.parametrize(("initial_ready", "frames", "disconnect", "final_message"), [
     (True, [(13, 500, 0)], False, 0),
+    (True, [(13, 0, 0), (13, 920, 0)], False, 3),
+    (True, [(13, 942, 0)], False, 0),
+    (True, [(13, 0, 0), (13, 942, 0)], False, 40),
     (True, [(13, 0, 0), (13, 1001, 0)], False, 0),
     (True, [(13, 0, 0), (13, 1000, 40)], False, 0),
     (True, [(13, 0, 0), (13, 1000, 0), (13, 1000, 40)], False, 0),

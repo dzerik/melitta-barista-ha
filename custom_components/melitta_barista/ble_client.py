@@ -675,12 +675,8 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
     ) -> None:
         """Install a callback reporting whether a connectable scanner is starved.
 
-        Wired in __init__.py to a check over HA's registered scanners
-        (``time_since_last_detection``). When the device looks absent BUT a
-        scanner has seen nothing at all for minutes, the absence cannot be
-        trusted — a wedged proxy stops forwarding every advertisement — so
-        the reconnect loops keep attempting (and counting failures) instead
-        of waiting forever. See issue #35.
+        During pairing, silence on all eligible scanners permits a recovery
+        probe. Once bonded, silence alone is normal while the machine is off.
         """
         self._scanner_starved_callback = callback
 
@@ -882,9 +878,11 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         return pending
 
     def set_ble_device(
-        self, ble_device: BLEDevice, *, source: str | None = None,
+        self, ble_device: BLEDevice, *, source: str | None = None, advertisement: bool = True,
     ) -> bool:
-        """Update the connectable BLEDevice from an advertisement.
+        """Update the connectable BLEDevice from an advertisement or a cache lookup.
+
+        Only a delivered advertisement records a sighting or wakes a waiter.
 
         When source affinity is active, advertisements from other scanners are
         deliberately *observed but not adopted*. A ``BLEDevice`` contains
@@ -900,7 +898,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
                 raw_source = details.get("source")
                 if raw_source:
                     source = str(raw_source)
-        if source:
+        if source and advertisement:
             self._seen_sources[source] = time.time()
 
         affinity = self._ble_source_affinity
@@ -919,7 +917,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
             # owner. A foreign-source advertisement is still useful as a wake
             # signal: the reconnect loop will query the owner-specific scanner
             # cache through its presence callback before attempting a connect.
-            if not self._connected and self._auto_reconnect:
+            if advertisement and not self._connected and self._auto_reconnect:
                 self._reconnect_event.set()
                 if (
                     not self._external_loop_active
@@ -930,7 +928,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
 
         self._ble_device = ble_device
         self._ble_device_source = source
-        if not self._connected and self._auto_reconnect:
+        if advertisement and not self._connected and self._auto_reconnect:
             _LOGGER.info(
                 "BLE advertisement from %s via %s while disconnected, "
                 "triggering reconnect",
@@ -1970,17 +1968,25 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
                 self._was_absent = False
                 return True
 
+    def _silent_scanner_needs_probe(self) -> bool:
+        """Allow recovery during pairing or after concrete pairing failures.
+
+        A bonded machine can be the only advertiser in range. Silence alone
+        is expected while it is off, including after Home Assistant restarts.
+        """
+        known_machine = self._ble_source_affinity is not None or self.bond.state is BondState.TRUSTED
+        if (
+            known_machine and not self._source_migration_pending
+            and self._episode_failure_classes.isdisjoint((FAILURE_AUTH, FAILURE_HANDSHAKE))
+        ):
+            return False
+        return self._scanner_starved_callback is not None and self._scanner_starved_callback()
+
     def _should_attempt_connect(self) -> bool:
         """Presence gate shared by both connect loops (issues #12 / #35).
 
-        A device that is not advertising is normally powered off or out of
-        range — attempting to connect would just hammer establish_connection
-        and spam the log, so we skip (issue #12). BUT when a connectable
-        scanner itself has gone silent, "not advertising" cannot be trusted:
-        a wedged proxy forwards no advertisements from ANY device (issue
-        #35), and skipping forever would structurally exclude the wedge from
-        auto-repair. In that case we attempt anyway — the attempt fails fast
-        locally and counts toward the repair threshold.
+        Wait for the machine to advertise on its connection path. During
+        pairing, a silent scanner may need a recovery probe (issue #35).
         """
         affinity = self._ble_source_affinity
         if (
@@ -1998,10 +2004,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
 
         if self._presence_callback is None or self._presence_callback():
             return True
-        if (
-            self._scanner_starved_callback is not None
-            and self._scanner_starved_callback()
-        ):
+        if self._silent_scanner_needs_probe():
             _LOGGER.debug(
                 "%s looks absent but a connectable scanner is starved — "
                 "treating as a suspected proxy wedge and attempting anyway",
@@ -2036,19 +2039,15 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         next threshold crossing, once presence expires or the composition
         changes.
 
-        A starved connectable scanner overrides the absence evidence: a
-        wedged proxy forwards no advertisements from ANY device, which is
-        indistinguishable from "machine off" by presence alone (issue #35)
-        — in that state repair must keep firing, it IS the recovery path.
+        During initial pairing a silent scanner can still require recovery
+        (issue #35). A bonded, powered-off machine can leave a healthy
+        scanner equally silent (issue #75).
         """
         if not self._episode_failure_classes:
             return False
         if not self._episode_failure_classes <= {FAILURE_TIMEOUT, FAILURE_LINK}:
             return False
-        if (
-            self._scanner_starved_callback is not None
-            and self._scanner_starved_callback()
-        ):
+        if self._silent_scanner_needs_probe():
             return False
         if self._was_absent:
             return True
@@ -2097,9 +2096,8 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
             # (it reloads the ESPHome entry, which can take seconds).
             # Zero the counter so we don't keep re-triggering while
             # the proxy is busy reloading.
-            _LOGGER.warning(
-                "Pairing wedged after %d failed connects to %s — "
-                "triggering recovery",
+            _LOGGER.debug(
+                "Checking recovery after %d failed connects to %s",
                 self._consecutive_connect_failures, self._address,
             )
             self._consecutive_connect_failures = 0

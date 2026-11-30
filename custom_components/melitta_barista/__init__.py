@@ -1552,7 +1552,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 affinity_device = _ble_device_for_source(hass, address, affinity)
                 if affinity_device is None:
                     return False
-                client.set_ble_device(affinity_device, source=affinity)
+                client.set_ble_device(affinity_device, source=affinity, advertisement=False)
                 return True
             return bluetooth.async_address_present(hass, address, connectable=True)
         except Exception:  # noqa: BLE001 — never let a presence check break reconnect
@@ -1588,16 +1588,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 scanners = bluetooth.async_current_scanners(hass)
         except Exception:  # noqa: BLE001 — never let a health check break reconnect
             return False
+        saw_quiet_scanner = False
         for scanner in scanners:
             if not getattr(scanner, "connectable", False):
                 continue
             try:
                 quiet_for = scanner.time_since_last_detection()
-            except Exception:  # noqa: BLE001 — scanner may not implement it
-                continue
-            if quiet_for > SCANNER_STARVED_AFTER_SECONDS:
-                return True
-        return False
+            except Exception:  # noqa: BLE001 — incomplete scanner health data
+                return False
+            if quiet_for <= SCANNER_STARVED_AFTER_SECONDS:
+                return False
+            saw_quiet_scanner = True
+        return saw_quiet_scanner
 
     client.set_scanner_starved_callback(_is_scanner_starved)
     entry.async_on_unload(lambda: client.set_scanner_starved_callback(None))
@@ -1728,8 +1730,7 @@ async def _async_connect_and_poll(
     disconnect ``_reconnect_loop`` counted, so a machine that never
     connected after setup looped here forever without ever escalating.
     The same presence gate as the reconnect loop applies (issue #12
-    parity): no attempts while the machine is genuinely off, but a
-    starved scanner overrides the gate.
+    parity). A silent scanner can trigger a probe during initial pairing.
     """
     delay = reconnect_delay
 

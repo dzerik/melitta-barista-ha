@@ -28,7 +28,9 @@ _MODEL_OVERRIDES: dict[str, dict] = {
     "8103": {"my_coffee_slots": 9, "strength_levels": 5},
     "8107": {"my_coffee_slots": 9, "strength_levels": 5},
     # NICR 600 — all 5 strength levels; MyCoffee slot count varies.
-    "660": {"my_coffee_slots": 1, "strength_levels": 5},
+    "660": {
+        "my_coffee_slots": 1, "strength_levels": 5, "status_profile_key": "legacy-660",
+    },
     "670": {"my_coffee_slots": 5, "strength_levels": 5},
     "675": {"my_coffee_slots": 5, "strength_levels": 5},
     "680": {"my_coffee_slots": 5, "strength_levels": 5},
@@ -63,7 +65,10 @@ _MODEL_OVERRIDES: dict[str, dict] = {
         "brew_profile_options": _PROFILE_STANDARD_OPTIONS[:3],
     },
     "965": {"my_coffee_slots": 9, "strength_levels": 5},
-    "970": {"my_coffee_slots": 9, "strength_levels": 5},
+    "970": {
+        "my_coffee_slots": 9, "strength_levels": 5,
+        "mycoffee_enabled_values": (1, 2),
+    },
     # NICR 1030 / 1040
     "030": {"my_coffee_slots": 18, "strength_levels": 5},
     "040": {"my_coffee_slots": 18, "strength_levels": 5},

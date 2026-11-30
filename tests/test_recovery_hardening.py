@@ -433,6 +433,28 @@ class TestPowerOffEpisodeSuppression:
         client._was_absent = True  # gate skipped an attempt at some point
         assert client.episode_looks_like_power_off() is True
 
+    @pytest.mark.parametrize("owner", ["proxy", None])
+    async def test_known_machine_absent_on_quiet_proxy_waits_for_return(self, owner):
+        client = MelittaBleClient(ADDRESS, pair_settle_delay=0, ble_source_affinity=owner)
+        client.bond.on_handshake_success()
+        client.set_presence_callback(lambda: False)
+        client.set_scanner_starved_callback(lambda: True)
+        await self._fail_cycle(client, asyncio.TimeoutError())
+        assert client.episode_looks_like_power_off()
+        assert not client._should_attempt_connect()
+        client.set_presence_callback(lambda: True)
+        assert client._should_attempt_connect()
+
+    async def test_timeout_threshold_does_not_announce_a_wedge_before_presence_check(self, caplog):
+        client = MelittaBleClient(
+            ADDRESS, pair_settle_delay=0, repair_after_failures=1, ble_source_affinity="proxy",
+        )
+        client.set_presence_callback(lambda: False)
+        client.set_scanner_starved_callback(lambda: True)
+        client.set_repair_callback(lambda: None)
+        await self._fail_cycle(client, asyncio.TimeoutError())
+        assert "Pairing wedged" not in caplog.text
+
     async def test_starved_scanner_overrides_absence(self):
         """Issue #35 guard: a wedged proxy looks exactly like 'machine off'
         (timeouts + silence) — repair must keep firing there."""

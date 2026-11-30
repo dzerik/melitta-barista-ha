@@ -34,6 +34,7 @@ class BrandStatsCoordinator:
         self._listeners: set[Callable[[], None]] = set()
         self._task: asyncio.Task | None = None
         self._pending = False
+        self._rinse_counters_due = False
         self._closed = False
         self._initial_requested = False
         self._was_busy = client.status is not None and not client.status.is_ready
@@ -81,6 +82,8 @@ class BrandStatsCoordinator:
 
     @callback
     def _on_status(self, status: MachineStatus) -> None:
+        if status.is_frother_rinse:
+            self._rinse_counters_due = True
         was_busy = self._was_busy
         self._was_busy = not status.is_ready
         if was_busy and status.is_ready:
@@ -95,13 +98,22 @@ class BrandStatsCoordinator:
         if connected:
             self.request_refresh()
         else:
+            self._rinse_counters_due = False
             self._cancel_refresh()
 
     async def _refresh(self) -> None:
         try:
             while self._can_read:
                 self._pending = False
-                for descriptor in self._descriptors:
+                descriptors = self._descriptors
+                if self._rinse_counters_due:
+                    # Read the relevant counters while the short idle window
+                    # is open. Keep one sequential pass over the model table.
+                    descriptors = sorted(
+                        descriptors, key=lambda d: d.key not in ("rinse_cycles", "rinse_frother"),
+                    )
+                    self._rinse_counters_due = False
+                for descriptor in descriptors:
                     if not self._can_read:
                         break
                     try:
