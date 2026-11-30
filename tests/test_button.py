@@ -775,6 +775,22 @@ async def test_mycoffee_brew_buttons_unavailable_when_slot_not_enabled(
     assert states[slot_eids["3"]] == "unavailable", states
 
 
+@pytest.mark.parametrize(("model", "flags", "expected"), [
+    ("970", (2, 2, 2, 2, 2, 1, 1, 1, 1), (True,) * 9),
+    ("970", (0, 3, None), (False, False, False)),
+    ("960", (2, 1), (False, True)),
+])
+def test_mycoffee_slot_flags_by_model(mock_entry, model, flags, expected):
+    from custom_components.melitta_barista.button import NivonaBrewMyCoffeeButton
+
+    client = _mock_nivona_client(family_key="900-light")
+    client.capabilities = client.brand.capabilities_for_model(model + "000000000000")
+    client.my_coffee_slots = [{} if flag is None else {"enabled": flag} for flag in flags]
+    client.status = MachineStatus(process=MachineProcess.READY)
+    buttons = [NivonaBrewMyCoffeeButton(client, mock_entry, "Nivona", i) for i in range(len(flags))]
+    assert tuple(button.available for button in buttons) == expected
+
+
 async def test_mycoffee_brew_button_press_invokes_brew_mycoffee_slot(
     hass: HomeAssistant, mock_entry: MockConfigEntry
 ) -> None:

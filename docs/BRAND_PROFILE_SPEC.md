@@ -115,8 +115,8 @@ confirmation policy.
 
 Incoming mappings can be narrower than a capability family. The NICR 600
 status profile recognizes the confirmed tray-missing (2) and fill-water (4)
-messages without assigning those codes to the incomplete 900 profile. The
-Ef698 profile recognizes PRODUCT sub-process 8 as water while retaining the
+messages. The NICR 660 also reports message 3 when its drip tray needs emptying.
+The Ef698 profile recognizes PRODUCT sub-process 8 as water while retaining the
 machine's whole-drink progress. The NICR 795 refinement recognizes process 13
 as a locally started frother rinse (`EASY_CLEAN`); this is passive observation
 and does not authorize a maintenance start command.
@@ -124,10 +124,11 @@ and does not authorize a maintenance start command.
 `MachineStatus.progress` normalizes known scales to a percentage;
 `raw_progress` retains the received value. A decoder may set
 `maintenance_raw_progress_max` to require observed maintenance progression
-before a completion event. For the NICR 795 rinse, a clear READY must precede
-an incomplete rinse, progress must reach the raw maximum without interruption,
-and clear READY must follow. Missing or interrupted evidence produces no
-completion event.
+before a completion event. For the NICR 795 frother rinse, a clear READY must precede the rinse.
+Monotonic samples must cross into the observed final window (921–1000 per
+mille), followed by READY with either no message or the empty-trays prompt.
+The prompt continues to block brewing. Disconnects and interrupted sequences
+discard the pending completion. The event keeps its `EASY_CLEAN` process token.
 
 Shared commands check confirmation eligibility at invocation, inside the
 protocol lock on every attempt, and under the BLE write lock immediately
@@ -183,6 +184,8 @@ MyCoffee layouts declare `fluid_write_scale_10=True`: all quantity writes
 use mL ×10; other recipe choices are unscaled. The `900` family (920/930)
 retains its existing identity conversion. MyCoffee cache entries remain raw;
 amount sensors convert at presentation time and expose `raw_value` separately.
+MyCoffee brew buttons accept raw slot flag 1 by default. The NICR 970 also
+uses flag 2 for individually programmed recipes.
 `recipe_amount_unit` permits a verified display unit without guessing from
 brand/family names in shared entities.
 

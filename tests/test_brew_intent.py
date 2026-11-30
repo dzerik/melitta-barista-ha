@@ -194,8 +194,8 @@ async def test_brew_recipe_of_an_unknown_id_omits_the_name_rather_than_a_number(
 
 
 @pytest.mark.asyncio
-async def test_brew_directkey_records_the_profile_and_the_authored_name_key(monkeypatch):
-    """The only path that may name a profile — and MILK is the `warm_milk` drink."""
+async def test_brew_directkey_records_the_configured_drink_and_profile(monkeypatch):
+    """The milk key on this profile holds recipe type 0 (Espresso)."""
     _stub_narration(monkeypatch)
     client = _client()
     client.active_profile = 2
@@ -205,8 +205,8 @@ async def test_brew_directkey_records_the_profile_and_the_authored_name_key(monk
 
     intent = client.brew_intent
     assert intent.recipe_source == "directkey"
-    assert intent.recipe_key == "warm_milk"
-    assert intent.recipe_name == "Milk"
+    assert intent.recipe_key == "espresso"
+    assert intent.recipe_name == "Espresso"
     assert intent.profile == 2
     assert intent.profile_name == "Anna"
     assert intent.components  # a DirectKey recipe IS read, so it has components
@@ -226,6 +226,7 @@ async def test_brew_directkey_omits_the_key_when_the_name_table_is_unavailable(m
     """A missing narration module costs the key, never the brew."""
     monkeypatch.setitem(sys.modules, _NARRATION, None)  # import raises ImportError
     client = _client()
+    client._protocol.read_recipe.return_value.recipe_type = 24  # custom slot, no catalog identity
 
     assert await client.brew_directkey(DirectKeyCategory.CAPPUCCINO) is True
     assert client.brew_intent.recipe_key is None

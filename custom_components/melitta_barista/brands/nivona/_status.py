@@ -18,8 +18,10 @@ _EF253_MESSAGES = {
     **_COMMON_MESSAGES, 5: "fill_powder", 6: "fill_beans",
     20: "wait", 40: "process_aborted",
 }
+_LEGACY_600_MESSAGES = {2: "trays_missing", 4: "fill_water"}
 _MESSAGES = {
-    "legacy-600": {2: "trays_missing", 4: "fill_water"},
+    "legacy-600": _LEGACY_600_MESSAGES,
+    "legacy-660": {**_LEGACY_600_MESSAGES, 3: "empty_trays"},
     "ef1109": {**_COMMON_MESSAGES, 5:"close_powder_lid", 6:"fill_beans",
                7:"fill_powder", 8:"wait", 9:"other", 254:"process_aborted", 255:"recipe_not_valid"},
     "ef573": {
@@ -86,7 +88,8 @@ def parse_status(
         process = MachineProcess.READY
     progress = raw_progress
     maintenance_raw_progress_max = None
-    if family_key == "79x" and profile == "ef253-795" and raw_process == 13:
+    is_frother_rinse = family_key == "79x" and profile == "ef253-795" and raw_process == 13
+    if is_frother_rinse:
         process = MachineProcess.EASY_CLEAN
         maintenance_raw_progress_max = 1000
         progress = min(max(raw_progress, 0), maintenance_raw_progress_max) // 10
@@ -109,5 +112,5 @@ def parse_status(
             key == "confirm_rinse" and process in (MachineProcess.READY, MachineProcess.PRODUCT)
         ),
         raw_progress=raw_progress,
-        maintenance_raw_progress_max=maintenance_raw_progress_max,
+        maintenance_raw_progress_max=maintenance_raw_progress_max, is_frother_rinse=is_frother_rinse,
     )

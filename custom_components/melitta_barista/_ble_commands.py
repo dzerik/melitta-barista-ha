@@ -611,10 +611,13 @@ class BleCommandsMixin(_MixinBase):
                     two_cups=two_cups,
                 )
                 if ok:
+                    from .ui_contract import configured_recipe_identity
+
+                    identity = configured_recipe_identity(recipe.recipe_type)
                     self._record_brew_intent(
                         recipe_source="directkey",
-                        recipe_key=_directkey_name_key(category),
-                        recipe_name=name,
+                        recipe_key=identity["name_key"] if identity else _directkey_name_key(category),
+                        recipe_name=identity["name"] if identity else name,
                         profile=self.active_profile,
                         profile_name=self._profile_names.get(self.active_profile),
                         two_cups=two_cups,

@@ -4,6 +4,16 @@ All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
 ## [Unreleased]
 
+## [0.96.1b3] — 2026-11-30 (beta)
+
+### Fixed
+
+- Wait for a previously paired coffee machine to reappear when its proxy is quiet. Reading a cached BLE device no longer counts as a fresh advertisement. Initial pairing and recovery after authentication failures retain their recovery paths (#75).
+- Show **Empty Trays** for message 3 on the NICR 660 (#58).
+- Recognize the five individually programmed MyCoffee slots reported with flag 2 on the NICR 970 (#70).
+- Recognize a completed NICR 795 frother rinse when observed progress crosses 921 per mille and the machine returns to READY, including READY with an empty-trays prompt. Display **Frother Rinse** and read the rinse counters first at the next clear READY (#59).
+- Include the configured drink name in Melitta DirectKey brew events when the machine supplies a recognized recipe type (dzerik/melitta-barista-card#12).
+
 ## [0.96.1b2] — 2026-11-20 (beta)
 
 ### Added

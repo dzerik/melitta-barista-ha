@@ -212,6 +212,8 @@ class MelittaStateSensor(_MelittaSensorBase):
         status = self._client.status
         if status is None or status.process is None:
             return None
+        if status.is_frother_rinse:
+            return "Frother Rinse"
         return PROCESS_LABELS.get(status.process, status.process.name)
 
     @property
@@ -258,6 +260,8 @@ class MelittaActivitySensor(_MelittaSensorBase):
         status = self._client.status
         if status is None:
             return "Idle"
+        if status.is_frother_rinse:
+            return "Frother Rinse"
         if status.sub_process is not None:
             return SUBPROCESS_LABELS.get(status.sub_process, status.sub_process.name)
         if status.maintenance_raw_progress_max is not None and status.process is not None:

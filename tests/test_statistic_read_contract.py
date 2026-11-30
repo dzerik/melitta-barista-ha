@@ -96,3 +96,38 @@ async def test_statistic_namespace_does_not_enable_setting_reads_or_writes(
         await client.write_setting(200, 1)
     client._protocol.read_numerical.assert_not_awaited()
     client._protocol.write_numerical.assert_not_awaited()
+
+
+@pytest.mark.parametrize("terminal_message", [0, 3])
+async def test_795_reads_rinse_counters_first_at_next_clear_ready(hass, statistic_client, terminal_message):
+    """A short idle interval after either recorded rinse must reach both care counters."""
+    import struct
+
+    client = statistic_client
+    profile = client.brand
+    caps = profile.capabilities_for_model("795000000000000")
+    client._capabilities = caps
+    coordinator = BrandStatsCoordinator(hass, client)
+    coordinator.set_descriptors(caps.stats)
+
+    def feed(process, message, raw):
+        status = profile.parse_status(
+            caps.family_key, struct.pack(">hhhh", process, 0, message, raw),
+            status_profile_key=caps.status_profile_key,
+        )
+        client._on_status(status)
+
+    try:
+        feed(13, 0, 0)
+        feed(13, 0, 942)
+        feed(8, terminal_message, 0)
+        if terminal_message:
+            await hass.async_block_till_done()
+            client._protocol.read_numerical.assert_not_awaited()
+            feed(8, 0, 0)
+        await hass.async_block_till_done()
+        registers = [call.args[1] for call in client._protocol.read_numerical.await_args_list]
+        assert registers[:2] == [216, 217]
+        assert registers.count(216) == registers.count(217) == 1
+    finally:
+        coordinator.close()

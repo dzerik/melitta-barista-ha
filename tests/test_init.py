@@ -573,6 +573,36 @@ async def _setup_entry_with_client(hass, mock_entry, client=None):
     return client
 
 
+async def test_cached_presence_does_not_report_an_advertisement(hass, mock_entry):
+    setup_client = await _setup_entry_with_client(hass, mock_entry)
+    owner = "11:22:33:44:55:66"
+    client = MelittaBleClient(MOCK_ADDRESS, ble_source_affinity=owner)
+    client._external_loop_active = True
+    setup_client.ble_source_affinity = owner
+    setup_client.set_ble_device.side_effect = client.set_ble_device
+    present = setup_client.set_presence_callback.call_args.args[0]
+    with patch("custom_components.melitta_barista._ble_device_for_source", return_value=MagicMock()):
+        assert present()
+    assert not client._reconnect_event.is_set()
+    assert not client.seen_ble_sources
+    client.set_ble_device(MagicMock(), source=owner)
+    assert client._reconnect_event.is_set()
+
+
+async def test_quiet_unrelated_scanner_cannot_trigger_recovery(hass, mock_entry):
+    client = await _setup_entry_with_client(hass, mock_entry)
+    starved = client.set_scanner_starved_callback.call_args.args[0]
+    quiet = MagicMock(connectable=True)
+    quiet.time_since_last_detection.return_value = 600
+    busy = MagicMock(connectable=True)
+    busy.time_since_last_detection.return_value = 2
+    with patch("custom_components.melitta_barista.bluetooth.async_current_scanners",
+               return_value=[quiet, busy]):
+        assert not starved()
+        busy.time_since_last_detection.return_value = 600
+        assert starved()
+
+
 # ---------------------------------------------------------------------------
 # Legacy cleanup — Format 3 (wildcard _brew_ pattern)
 # ---------------------------------------------------------------------------
