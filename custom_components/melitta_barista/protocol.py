@@ -262,6 +262,7 @@ class EugsterProtocol:
         self._frame_futures: dict[str, asyncio.Future] = {}
         self._frame_response_ids: dict[str, int] = {}
         self._ack_future: asyncio.Future | None = None
+        self.last_valid_status_at: float | None = None
         self._on_status: Callable[[MachineStatus], None] | None = None
         self._lock = asyncio.Lock()
         self._handshake_done = asyncio.Event()
@@ -513,6 +514,8 @@ class EugsterProtocol:
             status = self._brand.parse_status(
                 self._family, payload, status_profile_key=self._status_profile_key,
             )
+            if len(payload) >= 8:
+                self.last_valid_status_at = time.time()
             if self._on_status:
                 self._on_status(status)
 

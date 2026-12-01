@@ -251,6 +251,16 @@ brew_freestyle:
       default: "Custom"
       selector:
         text:
+    source_recipe_id:
+      name: Source DirectKey recipe ID
+      description: "When resizing a saved drink, preserve machine-specific component settings from this machine's cached DirectKey recipe."
+      required: false
+      example: 302
+      selector:
+        number:
+          min: 0
+          max: 65535
+          mode: box
     process1:
       name: Component 1 Process
       description: "Process type: coffee, milk, water"
@@ -329,7 +339,7 @@ brew_freestyle:
             - "three"
     blend1:
       name: Component 1 Bean Hopper
-      description: "Bean hopper for the first component (dual-hopper Barista TS only): hopper_1 or hopper_2"
+      description: "Bean selection for the first component. Use machine_default to preserve the saved machine-default selection, or choose hopper_1 or hopper_2."
       required: false
       default: "hopper_1"
       selector:
@@ -337,6 +347,7 @@ brew_freestyle:
           options:
             - "hopper_1"
             - "hopper_2"
+            - "machine_default"
     process2:
       name: Component 2 Process
       description: "Process type for second component: none, coffee, milk, water"
@@ -411,7 +422,7 @@ brew_freestyle:
             - "three"
     blend2:
       name: Component 2 Bean Hopper
-      description: "Bean hopper for the second component (dual-hopper Barista TS only): hopper_1 or hopper_2"
+      description: "Bean selection for the second component. Use machine_default to preserve the saved machine-default selection, or choose hopper_1 or hopper_2."
       required: false
       default: "hopper_1"
       selector:
@@ -419,6 +430,7 @@ brew_freestyle:
           options:
             - "hopper_1"
             - "hopper_2"
+            - "machine_default"
     two_cups:
       name: Two Cups
       description: "Brew two cups (2x mode)"

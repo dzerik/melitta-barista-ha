@@ -89,7 +89,7 @@ export function isRenderableSpec(spec) {
     && typeof spec === "object"
     && spec.spec_version === 1
     && Array.isArray(spec.layers)
-    && spec.layers.length > 0,
+    && (spec.layers.length > 0 || (spec.foam?.role === "milk_foam" && spec.foam.fraction > 0)),
   );
 }
 
@@ -167,16 +167,17 @@ class MelittaDrinkIcon extends LitElement {
       if (h <= 0) return;
       y -= h;
       const rectY = i === plan.entries.length - 1 ? y : y - 0.15; // seam overlap
+      const rectHeight = (y + h - rectY).toFixed(2);
       const fill = entry.colorHint
         || (Object.hasOwn(ROLE_FILLS, entry.role) ? ROLE_FILLS[entry.role] : null)
         || NEUTRAL_FILL; // unknown role → neutral grey layer
       rects.push(svg`<rect x="0" y=${rectY.toFixed(2)} width="24"
-        height=${(glass.bottom - rectY).toFixed(2)} fill=${fill}
+        height=${rectHeight} fill=${fill}
         fill-opacity=${entry.role === "water" ? 0.55 : 1}></rect>`);
       // intensity as darkness: black overlay scaled by the hint value.
       if (entry.intensity > 0 && entry.role !== "milk_foam") {
         rects.push(svg`<rect x="0" y=${rectY.toFixed(2)} width="24"
-          height=${(glass.bottom - rectY).toFixed(2)} fill="#000000"
+          height=${rectHeight} fill="#000000"
           fill-opacity=${(0.45 * entry.intensity).toFixed(3)}></rect>`);
       }
       // crema: thin band on top of the flagged coffee layer.

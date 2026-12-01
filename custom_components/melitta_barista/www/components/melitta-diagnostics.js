@@ -107,6 +107,21 @@ class MelittaDiagnostics extends LitElement {
       [this._t("diag.poll_interval"),
         d.poll_interval ? `${d.poll_interval} s` : this._t("common.unknown")],
     ];
+    if (d.bluetooth) {
+      const link = d.bluetooth;
+      const scanner = source => d.scanner_names?.[source] || source || this._t("common.unknown");
+      const adv = link.last_advertisement;
+      rows.push(
+        [this._t("diag.last_advertisement"), adv
+          ? `${scanner(adv.source)} · ${this._formatTimestamp(adv.timestamp)}`
+          : this._t("common.never")],
+        [this._t("diag.active_connection"), link.connected
+          ? `${this._t("status.connected")} · ${scanner(link.active_source)}`
+          : this._t("status.disconnected")],
+        [this._t("diag.bound_adapter"), scanner(link.bound_source)],
+        [this._t("diag.last_hx"), this._formatTimestamp(link.last_valid_status_at)],
+      );
+    }
     return html`
       <div class="grid">
         ${rows.map(([k, v]) => html`

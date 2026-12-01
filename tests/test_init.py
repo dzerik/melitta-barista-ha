@@ -589,6 +589,37 @@ async def test_cached_presence_does_not_report_an_advertisement(hass, mock_entry
     assert client._reconnect_event.is_set()
 
 
+async def test_passive_advertisement_is_remembered_without_waking_reconnect(hass, mock_entry):
+    """Only connectable callbacks can adopt a device or wake the BLE transport."""
+    transport = MelittaBleClient(MOCK_ADDRESS)
+    transport._external_loop_active = True
+    setup_client = _mock_client()
+    setup_client.set_ble_device.side_effect = transport.set_ble_device
+    setup_client.record_ble_sighting.side_effect = transport.record_ble_sighting
+    mock_entry.add_to_hass(hass)
+    client_patch, cache_patch, callbacks_patch = _setup_patches(setup_client)
+    with client_patch, cache_patch, callbacks_patch as register:
+        assert await hass.config_entries.async_setup(mock_entry.entry_id)
+        await hass.async_block_till_done()
+
+    def advertise(source, connectable):
+        info = MagicMock(source=source, connectable=connectable, time=10.0)
+        for call in register.call_args_list:
+            _, listener, matcher, _ = call.args
+            if connectable or not matcher.get("connectable", True):
+                listener(info, None)
+
+    with patch("custom_components.melitta_barista.observation_timestamp", return_value=100.0):
+        advertise("passive", False)
+        assert transport.seen_ble_sources == {"passive": 100.0}
+        assert transport.ble_device_source is None
+        assert not transport._reconnect_event.is_set()
+        advertise("active", True)
+    assert transport.ble_device_source == "active"
+    assert transport._reconnect_event.is_set()
+    setup_client.set_ble_device.assert_called_once()
+
+
 async def test_quiet_unrelated_scanner_cannot_trigger_recovery(hass, mock_entry):
     client = await _setup_entry_with_client(hass, mock_entry)
     starved = client.set_scanner_starved_callback.call_args.args[0]
@@ -856,7 +887,13 @@ async def test_handle_brew_freestyle_success(
     hass: HomeAssistant, mock_entry: MockConfigEntry
 ) -> None:
     """Test brew_freestyle service handler calls client.brew_freestyle."""
+    from custom_components.melitta_barista.protocol import MachineRecipe, RecipeComponent
+
     client = _mock_client()
+    client.directkey_recipes = {0: {0: MachineRecipe(
+        recipe_id=302, component1=RecipeComponent(process=1, reserve=17),
+        component2=RecipeComponent(process=1, reserve=23),
+    )}}
     client.brew_freestyle = AsyncMock(return_value=True)
     await _setup_entry_with_client(hass, mock_entry, client)
 
@@ -874,6 +911,7 @@ async def test_handle_brew_freestyle_success(
         {
             "entity_id": entity_id,
             "name": "TestBrew",
+            "source_recipe_id": 302,
             "process1": "coffee",
             "intensity1": "medium",
             "aroma1": "standard",
@@ -881,6 +919,7 @@ async def test_handle_brew_freestyle_success(
             "temperature1": "normal",
             "shots1": "one",
             "process2": "none",
+            "blend1": "machine_default",
             "two_cups": False,
         },
         blocking=True,
@@ -890,6 +929,20 @@ async def test_handle_brew_freestyle_success(
     kw = client.brew_freestyle.call_args
     assert kw.kwargs["name"] == "TestBrew"
     assert kw.kwargs["two_cups"] is False
+    assert kw.kwargs["component1"].reserve == 17
+    assert kw.kwargs["component2"].reserve == 0  # changed process uses Freestyle defaults
+    assert kw.kwargs["component1"].blend == 0  # exact saved machine default
+    assert kw.kwargs["component2"].blend == 1  # existing omitted-field default
+
+    # A stale editor must not dispatch a different or default recipe.
+    from homeassistant.exceptions import ServiceValidationError
+    with pytest.raises(ServiceValidationError, match="source recipe"):
+        await hass.services.async_call(
+            DOMAIN, "brew_freestyle", {"entity_id": entity_id, "source_recipe_id": 382},
+            blocking=True,
+        )
+    client.brew_freestyle.assert_awaited_once()
+
 
 
 async def test_handle_brew_freestyle_client_not_found(

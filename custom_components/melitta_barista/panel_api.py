@@ -43,6 +43,7 @@ from .const import (
     TEMPERATURE_MAP,
     get_directkey_id,
 )
+from .scanner_reach import async_scanner_sightings, bluetooth_observations
 from .ui_contract import (
     ContractNotReadyError,
     build_icon_spec,
@@ -490,11 +491,14 @@ def _ws_diagnostics(hass: HomeAssistant, connection, msg) -> None:
         source = details.get("source") or details.get("path")
         proxy = "remote" if source and ":" in str(source) else "local"
 
+    sightings = async_scanner_sightings(hass, client.address)
     payload = {
         "available": True,
         "address": client.address,
         "brand": entry.data.get("brand"),
         "proxy": proxy,
+        "bluetooth": bluetooth_observations(client, sightings),
+        "scanner_names": {item.source: item.name for item in sightings},
         "poll_interval": getattr(client, "_poll_interval", None),
         "ble_connect_timeout": getattr(client, "_ble_connect_timeout", None),
         "frame_timeout": getattr(client, "_frame_timeout", None),

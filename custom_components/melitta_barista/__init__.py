@@ -41,6 +41,7 @@ from homeassistant.util import dt as dt_util
 from .ble_client import MelittaBleClient, UnpairOutcome
 from .bond_state import BondState, BondStateMachine
 from .milk_mode import MILK_MODES, component_shots
+from .scanner_reach import observation_timestamp
 # Imported at module level on purpose: HA loads this package in the import
 # executor, so the pydantic chain (panel_api → pydantic) is pulled in off
 # the event loop. A first-time lazy import inside async_setup_entry trips
@@ -1236,8 +1237,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         @callback
         def _async_update_ble(service_info, change) -> None:
             """Update BLEDevice when new advertisement arrives."""
+            stamp = observation_timestamp(service_info.time)
             client.set_ble_device(
-                service_info.device, source=getattr(service_info, "source", None),
+                service_info.device, source=service_info.source,
+                advertisement=stamp is not None, observed_at=stamp,
             )
 
         entry.async_on_unload(
@@ -1246,6 +1249,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 _async_update_ble,
                 {"address": address},
                 bluetooth.BluetoothScanningMode.ACTIVE,
+            )
+        )
+
+        @callback
+        def _async_observe_passive(service_info, change) -> None:
+            """Record advertisement-only scanners without adopting their BLEDevice."""
+            if not service_info.connectable:
+                stamp = observation_timestamp(service_info.time)
+                if stamp is not None:
+                    client.record_ble_sighting(service_info.source, stamp)
+
+        entry.async_on_unload(
+            bluetooth.async_register_callback(
+                hass, _async_observe_passive, {"address": address, "connectable": False},
+                bluetooth.BluetoothScanningMode.PASSIVE,
             )
         )
         _LOGGER.debug("Bluetooth callback registered for %s", address)
@@ -1806,7 +1824,7 @@ _INTENSITY_MAP = INTENSITY_MAP
 _AROMA_MAP = AROMA_MAP
 _TEMPERATURE_MAP = TEMPERATURE_MAP
 _SHOTS_MAP = SHOTS_MAP
-_BLEND_MAP = BLEND_MAP
+_FREESTYLE_SERVICE_BLENDS = {**BLEND_MAP, "machine_default": Blend.BARISTA_T}
 
 _DIRECTKEY_CATEGORIES = [
     "espresso", "cafe_creme", "cappuccino",
@@ -1869,6 +1887,7 @@ SAVE_DIRECTKEY_SCHEMA = vol.Schema({
 })
 
 BREW_FREESTYLE_SCHEMA = vol.Schema({
+    vol.Optional("source_recipe_id"): cv.positive_int,
     vol.Optional("milk_mode1"): vol.In(MILK_MODES),
     vol.Optional("milk_mode2"): vol.In(MILK_MODES),
     vol.Required("entity_id"): cv.entity_id,
@@ -1879,14 +1898,14 @@ BREW_FREESTYLE_SCHEMA = vol.Schema({
     vol.Optional("portion1_ml", default=40): vol.All(int, vol.Range(min=5, max=250)),
     vol.Optional("temperature1", default="normal"): vol.In(_TEMPERATURE_MAP),
     vol.Optional("shots1", default="one"): vol.In(_SHOTS_MAP),
-    vol.Optional("blend1", default="hopper_1"): vol.In(_BLEND_MAP),
+    vol.Optional("blend1", default="hopper_1"): vol.In(_FREESTYLE_SERVICE_BLENDS),
     vol.Optional("process2", default="none"): vol.In(_PROCESS_MAP),
     vol.Optional("intensity2", default="medium"): vol.In(_INTENSITY_MAP),
     vol.Optional("aroma2", default="standard"): vol.In(_AROMA_MAP),
     vol.Optional("portion2_ml", default=0): vol.All(int, vol.Range(min=0, max=250)),
     vol.Optional("temperature2", default="normal"): vol.In(_TEMPERATURE_MAP),
     vol.Optional("shots2", default="none"): vol.In(_SHOTS_MAP),
-    vol.Optional("blend2", default="hopper_1"): vol.In(_BLEND_MAP),
+    vol.Optional("blend2", default="hopper_1"): vol.In(_FREESTYLE_SERVICE_BLENDS),
     vol.Optional("two_cups", default=False): cv.boolean,
 })
 
@@ -1962,7 +1981,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
             process=_PROCESS_MAP[call.data["process1"]],
             shots=component_shots(call.data["process1"], call.data.get("shots1", "one"),
                                   call.data.get("milk_mode1")),
-            blend=_BLEND_MAP.get(call.data.get("blend1", "hopper_1"), Blend.BLEND_1),
+            blend=_FREESTYLE_SERVICE_BLENDS.get(call.data.get("blend1", "hopper_1"), Blend.BLEND_1),
             intensity=_INTENSITY_MAP[call.data.get("intensity1", "medium")],
             aroma=_AROMA_MAP[call.data.get("aroma1", "standard")],
             temperature=_TEMPERATURE_MAP[call.data.get("temperature1", "normal")],
@@ -1973,12 +1992,25 @@ def _async_register_services(hass: HomeAssistant) -> None:
             process=_PROCESS_MAP[call.data.get("process2", "none")],
             shots=component_shots(call.data.get("process2", "none"), call.data.get("shots2", "none"),
                                   call.data.get("milk_mode2"), default=0),
-            blend=_BLEND_MAP.get(call.data.get("blend2", "hopper_1"), Blend.BLEND_1),
+            blend=_FREESTYLE_SERVICE_BLENDS.get(call.data.get("blend2", "hopper_1"), Blend.BLEND_1),
             intensity=_INTENSITY_MAP[call.data.get("intensity2", "medium")],
             aroma=_AROMA_MAP[call.data.get("aroma2", "standard")],
             temperature=_TEMPERATURE_MAP[call.data.get("temperature2", "normal")],
             portion=call.data.get("portion2_ml", 0) // 5,
         )
+
+        if (source_id := call.data.get("source_recipe_id")) is not None:
+            source = next((
+                recipe for slots in client.directkey_recipes.values()
+                for recipe in slots.values() if recipe is not None and recipe.recipe_id == source_id
+            ), None)
+            if source is None:
+                raise ServiceValidationError("The source recipe is no longer available. Reload the recipes.")
+            # Keep machine-provided component data when resizing a saved drink.
+            # A different process uses the normal Freestyle defaults.
+            for component, original in ((comp1, source.component1), (comp2, source.component2)):
+                if component.process == original.process:
+                    component.reserve = original.reserve
 
         from .const import FREESTYLE_RECIPE_TYPE  # noqa: PLC0415
         two_cups = call.data.get("two_cups", False)
