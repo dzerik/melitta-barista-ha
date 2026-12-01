@@ -11,7 +11,7 @@ export async function harness() {
   async function load(url, real = false) {
     if (modules.has(url)) return modules.get(url);
     let module;
-    if (real || url.endsWith("/i18n/server-strings.js")) {
+    if (real || url.endsWith("/i18n/server-strings.js") || url.endsWith("/ui/melitta-drink-icon.js")) {
       module = new vm.SourceTextModule(await readFile(new URL(url), "utf8"), { context, identifier: url });
     } else {
       const exports = {
@@ -19,6 +19,7 @@ export async function harness() {
         html: (strings, ...values) => ({ strings, values,
           toString: () => strings.reduce((out, s, i) => out + s + (values[i] ?? ""), "") }),
         css: () => "", t: (key, _lang, params) => params ? `${key} ${JSON.stringify(params)}` : key,
+        svg: (strings, ...values) => ({ strings, values }),
         panelStateKey: () => null,
         readPanelState: () => null, writePanelState: () => {},
       };
@@ -36,5 +37,5 @@ export async function harness() {
   element._connected = () => true;
   const strings = modules.get(new URL("i18n/server-strings.js", www).href).namespace;
   strings.setServerStrings({ "values.directkey_category.espresso": "Espresso" });
-  return { element, strings };
+  return { element, strings, icon: new (elements.get("melitta-drink-icon"))() };
 }

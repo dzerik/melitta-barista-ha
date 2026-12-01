@@ -12,7 +12,9 @@ from .coffee_platform.contract import CoffeeMachineClient
 from .const import DOMAIN
 from .event import lifecycle_detector_key
 from .lifecycle import BrewIntent
-from .scanner_reach import advertisement_only_scanner_names, async_scanner_sightings
+from .scanner_reach import (
+    ScannerSighting, advertisement_only_scanner_names, async_scanner_sightings, bluetooth_observations,
+)
 
 
 def _redact_address(address: str) -> str:
@@ -125,7 +127,7 @@ def _narration_diagnostics(
     }
 
 
-def _bluetooth_reach(hass: HomeAssistant, address: str) -> dict[str, Any]:
+def _bluetooth_reach(sightings: list[ScannerSighting]) -> dict[str, Any]:
     """Every scanner currently seeing the machine, with its connectability.
 
     Answers "the machine is visible but never connects" in one download: a
@@ -134,7 +136,6 @@ def _bluetooth_reach(hass: HomeAssistant, address: str) -> dict[str, Any]:
     are left out because remote-scanner names embed the scanner's MAC; the
     class name identifies the kind of scanner without it.
     """
-    sightings = async_scanner_sightings(hass, address) if address else []
     return {
         "scanners": [
             {
@@ -211,12 +212,21 @@ async def async_get_config_entry_diagnostics(
     if isinstance(bond, BondStateMachine):
         recovery["bond"] = bond.as_dict()
 
+    sightings = async_scanner_sightings(hass, address) if address else []
+    link = bluetooth_observations(client, sightings)
     seen_sources = getattr(client, "seen_ble_sources", {})
     if not isinstance(seen_sources, dict):
         # Test doubles and older runtime clients may not expose the new
         # mapping yet. Diagnostics must remain downloadable during upgrades.
         seen_sources = {}
+    latest = link["last_advertisement"]
     bluetooth_affinity = {
+        "active_source": _redact_source(link["active_source"]),
+        "last_valid_status_at": link["last_valid_status_at"],
+        "last_advertisement": (
+            {"source": _redact_source(latest["source"]), "timestamp": latest["timestamp"]}
+            if latest else None
+        ),
         "affinity_source": _redact_source(
             getattr(client, "ble_source_affinity", None),
         ),
@@ -244,7 +254,7 @@ async def async_get_config_entry_diagnostics(
         },
         "recovery": recovery,
         "bluetooth_affinity": bluetooth_affinity,
-        "bluetooth_reach": _bluetooth_reach(hass, address),
+        "bluetooth_reach": _bluetooth_reach(sightings),
         "narration": _narration_diagnostics(hass, entry, client),
         "domain_entries": {
             "count": len(domain_entries),

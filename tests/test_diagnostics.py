@@ -49,6 +49,7 @@ def _make_mock_client(
     type(client).ble_source_affinity = PropertyMock(return_value=None)
     type(client).ble_device_source = PropertyMock(return_value=None)
     type(client).last_connected_source = PropertyMock(return_value=None)
+    client.last_valid_status_at = None
     type(client).source_migration_pending = PropertyMock(return_value=False)
     type(client).seen_ble_sources = PropertyMock(return_value={})
     return client
@@ -186,11 +187,35 @@ async def test_diagnostics_bluetooth_affinity_redacts_mac_sources(
     assert affinity["affinity_source"] == "11:22:**:**:**:**:66"
     assert affinity["current_device_source"] == "11:22:**:**:**:**:66"
     assert affinity["last_connected_source"] == "11:22:**:**:**:**:66"
+    assert affinity["active_source"] == affinity["last_connected_source"]
+    assert affinity["last_advertisement"] == {"source": "proxy-kitchen", "timestamp": 456.0}
+    assert affinity["last_valid_status_at"] is None
     assert affinity["migration_pending"] is True
     assert affinity["seen_sources"] == {
         "11:22:**:**:**:**:66": 123.0,
         "proxy-kitchen": 456.0,
     }
+
+
+async def test_panel_bluetooth_observations(hass: HomeAssistant) -> None:
+    from custom_components.melitta_barista.panel_api import _ws_diagnostics
+
+    client = _make_mock_client(connected=False)
+    client.address = MOCK_ADDRESS
+    client.last_valid_status_at = 100.0
+    type(client).last_connected_source = PropertyMock(return_value="owner")
+    type(client).ble_source_affinity = PropertyMock(return_value="owner")
+    type(client).seen_ble_sources = PropertyMock(return_value={"owner": 98.0, "neighbor": 101.0})
+    entry = _make_entry(runtime_data=client)
+    entry.add_to_hass(hass)
+    conn = MagicMock()
+    _ws_diagnostics(hass, conn, {"id": 42, "entry_id": entry.entry_id})
+    link = conn.send_result.call_args.args[1]["bluetooth"]
+    assert link["connected"] is False
+    assert link["active_source"] is None
+    assert link["bound_source"] == "owner"
+    assert link["last_advertisement"] == {"source": "neighbor", "timestamp": 101.0}
+    assert link["last_valid_status_at"] == 100.0
 
 
 async def test_diagnostics_bluetooth_reach_flags_advertisement_only(

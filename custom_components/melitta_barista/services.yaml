@@ -251,6 +251,16 @@ brew_freestyle:
       default: "Custom"
       selector:
         text:
+    source_recipe_id:
+      name: Source DirectKey recipe ID
+      description: "When resizing a saved drink, reuse the saved bean selection and machine-specific component settings from this machine's cached DirectKey recipe."
+      required: false
+      example: 302
+      selector:
+        number:
+          min: 0
+          max: 65535
+          mode: box
     process1:
       name: Component 1 Process
       description: "Process type: coffee, milk, water"

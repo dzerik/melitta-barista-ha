@@ -41,6 +41,7 @@ from homeassistant.util import dt as dt_util
 from .ble_client import MelittaBleClient, UnpairOutcome
 from .bond_state import BondState, BondStateMachine
 from .milk_mode import MILK_MODES, component_shots
+from .scanner_reach import observation_timestamp
 # Imported at module level on purpose: HA loads this package in the import
 # executor, so the pydantic chain (panel_api → pydantic) is pulled in off
 # the event loop. A first-time lazy import inside async_setup_entry trips
@@ -1236,8 +1237,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         @callback
         def _async_update_ble(service_info, change) -> None:
             """Update BLEDevice when new advertisement arrives."""
+            stamp = observation_timestamp(service_info.time)
             client.set_ble_device(
-                service_info.device, source=getattr(service_info, "source", None),
+                service_info.device, source=service_info.source,
+                advertisement=stamp is not None, observed_at=stamp,
             )
 
         entry.async_on_unload(
@@ -1246,6 +1249,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 _async_update_ble,
                 {"address": address},
                 bluetooth.BluetoothScanningMode.ACTIVE,
+            )
+        )
+
+        @callback
+        def _async_observe_passive(service_info, change) -> None:
+            """Record advertisement-only scanners without adopting their BLEDevice."""
+            if not service_info.connectable:
+                stamp = observation_timestamp(service_info.time)
+                if stamp is not None:
+                    client.record_ble_sighting(service_info.source, stamp)
+
+        entry.async_on_unload(
+            bluetooth.async_register_callback(
+                hass, _async_observe_passive, {"address": address, "connectable": False},
+                bluetooth.BluetoothScanningMode.PASSIVE,
             )
         )
         _LOGGER.debug("Bluetooth callback registered for %s", address)
@@ -1869,6 +1887,7 @@ SAVE_DIRECTKEY_SCHEMA = vol.Schema({
 })
 
 BREW_FREESTYLE_SCHEMA = vol.Schema({
+    vol.Optional("source_recipe_id"): cv.positive_int,
     vol.Optional("milk_mode1"): vol.In(MILK_MODES),
     vol.Optional("milk_mode2"): vol.In(MILK_MODES),
     vol.Required("entity_id"): cv.entity_id,
@@ -1979,6 +1998,21 @@ def _async_register_services(hass: HomeAssistant) -> None:
             temperature=_TEMPERATURE_MAP[call.data.get("temperature2", "normal")],
             portion=call.data.get("portion2_ml", 0) // 5,
         )
+
+        if (source_id := call.data.get("source_recipe_id")) is not None:
+            source = next((
+                recipe for slots in client.directkey_recipes.values()
+                for recipe in slots.values() if recipe is not None and recipe.recipe_id == source_id
+            ), None)
+            if source is None:
+                raise ServiceValidationError("The source recipe is no longer available. Reload the recipes.")
+            # Keep machine-provided component data when resizing a saved drink.
+            # A different process uses the normal Freestyle defaults.
+            for component, original in ((comp1, source.component1), (comp2, source.component2)):
+                if component.process == original.process:
+                    component.reserve = original.reserve
+                    if original.blend in (Blend.BARISTA_T, Blend.BLEND_1, Blend.BLEND_2):
+                        component.blend = original.blend
 
         from .const import FREESTYLE_RECIPE_TYPE  # noqa: PLC0415
         two_cups = call.data.get("two_cups", False)

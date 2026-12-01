@@ -12,10 +12,14 @@ for the setup flow and for diagnostics (issue #44).
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass
+from typing import Any
 
 from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant
+
+from .coffee_platform.contract import CoffeeMachineClient
 
 _LOGGER = logging.getLogger("melitta_barista")
 
@@ -29,6 +33,14 @@ class ScannerSighting:
     scanner_type: str
     connectable: bool
     rssi: int | None
+    observed_at: float | None = None
+
+
+def observation_timestamp(monotonic_stamp: float | None) -> float | None:
+    """Convert HA's original scan time to Unix seconds, including cached packets."""
+    if not isinstance(monotonic_stamp, (int, float)) or monotonic_stamp <= 0:
+        return None
+    return time.time() - max(0.0, time.monotonic() - monotonic_stamp)
 
 
 def async_scanner_sightings(
@@ -43,6 +55,13 @@ def async_scanner_sightings(
         scanner_devices = bluetooth.async_scanner_devices_by_address(
             hass, address, connectable=False,
         )
+        # Local Bleak scanners may keep per-device times only in HA's
+        # manager history. It advances even for duplicate advertisements.
+        history = {}
+        for connectable in (True, False):
+            info = bluetooth.async_last_service_info(hass, address, connectable=connectable)
+            if info is not None and (stamp := observation_timestamp(info.time)) is not None:
+                history[info.source] = max(stamp, history.get(info.source, 0.0))
     except Exception:  # noqa: BLE001 — registry probing must never break callers
         _LOGGER.debug("Scanner sighting lookup failed", exc_info=True)
         return []
@@ -52,6 +71,10 @@ def async_scanner_sightings(
         scanner = scanner_device.scanner
         source = str(getattr(scanner, "source", "") or "")
         rssi = getattr(scanner_device.advertisement, "rssi", None)
+        timestamps = getattr(scanner, "discovered_device_timestamps", {})
+        observed_at = observation_timestamp(timestamps.get(address))
+        if source in history:
+            observed_at = max(history[source], observed_at or 0.0)
         sightings.append(
             ScannerSighting(
                 source=source,
@@ -59,9 +82,31 @@ def async_scanner_sightings(
                 scanner_type=type(scanner).__name__,
                 connectable=bool(getattr(scanner, "connectable", False)),
                 rssi=rssi if isinstance(rssi, int) else None,
+                observed_at=observed_at,
             )
         )
     return sightings
+
+
+def bluetooth_observations(client: CoffeeMachineClient, sightings: list[ScannerSighting]) -> dict[str, Any]:
+    """Summarize scanner evidence, the authenticated link and valid status independently."""
+    reported = getattr(client, "seen_ble_sources", {})
+    observed = reported.copy() if isinstance(reported, dict) else {}
+    remember = getattr(client, "record_ble_sighting", None)
+    for sighting in sightings:
+        if sighting.source and sighting.observed_at is not None:
+            if remember is not None:
+                remember(sighting.source, sighting.observed_at)
+            observed[sighting.source] = max(observed.get(sighting.source, 0), sighting.observed_at)
+    latest = max(observed, key=observed.get) if observed else None
+    connected = client.connected
+    return {
+        "connected": connected,
+        "active_source": getattr(client, "last_connected_source", None) if connected else None,
+        "bound_source": getattr(client, "ble_source_affinity", None),
+        "last_advertisement": {"source": latest, "timestamp": observed[latest]} if latest else None,
+        "last_valid_status_at": getattr(client, "last_valid_status_at", None),
+    }
 
 
 def advertisement_only_scanner_names(sightings: list[ScannerSighting]) -> list[str]:

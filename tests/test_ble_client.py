@@ -104,6 +104,30 @@ class TestClientInit:
 class TestClientBLEDevice:
     """Test BLEDevice management."""
 
+    def test_cached_device_and_replayed_advertisement_times(self):
+        """Neither the constructor nor a cache refresh is a new sighting."""
+        device = BLEDevice("AA:BB:CC:DD:EE:FF", "machine", {})
+        client = MelittaBleClient(device.address, ble_device=device, ble_device_source="owner")
+        assert client.seen_ble_sources == {}
+        client.set_ble_device(device, source="owner", advertisement=False)
+        assert client.seen_ble_sources == {}
+        with patch.object(client, "_schedule_reconnect"):
+            client.set_ble_device(device, source="other", observed_at=100.0)
+            client.set_ble_device(device, source="other", observed_at=90.0)
+        assert client.seen_ble_sources == {"other": 100.0}
+
+    def test_status_time_only_advances_for_a_complete_hx(self):
+        client = MelittaBleClient("AA:BB:CC:DD:EE:FF")
+        client._protocol.set_status_callback(client._on_status)
+        assert client.last_valid_status_at is None
+        client._protocol._dispatch_frame("HX", bytes(3))
+        assert client.last_valid_status_at is None
+        with patch("time.time", return_value=200.0):
+            client._protocol._dispatch_frame("HX", bytes(8))
+        client._protocol._dispatch_frame("HA", bytes(8))
+        client._protocol._dispatch_frame("HX", bytes(3))
+        assert client.last_valid_status_at == 200.0
+
     async def test_set_ble_device(self):
         client = MelittaBleClient("AA:BB:CC:DD:EE:FF")
         device = BLEDevice("AA:BB:CC:DD:EE:FF", "test", {})

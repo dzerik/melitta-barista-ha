@@ -57,6 +57,7 @@ const FALLBACK_FREESTYLE = {
   temperature: ["cold", "normal", "high"],
   shots: ["none", "one", "two", "three"],
   milk_mode: ["warm_milk", "milk_froth"],
+  blend: ["hopper_1"],
 };
 
 /** Fallback portion clamps matching the service schema defaults. */
@@ -64,6 +65,9 @@ const FALLBACK_PORTION_LIMITS = {
   c1: { min: 5, max: 250, step: 5 },
   c2: { min: 0, max: 250, step: 5 },
 };
+
+// recipes/list returns the numeric hopper selection, including machine default (0).
+const FREESTYLE_HOPPERS = [undefined, "hopper_1", "hopper_2"];
 
 /**
  * Fallback component defaults for empty slots, mirroring the service
@@ -260,8 +264,9 @@ class MelittaRecipes extends LitElement {
     const { min, max, step } = { ...FALLBACK_PORTION_LIMITS[comp], ...this._portionLimits(comp) };
     let v = Number(value);
     if (!Number.isFinite(v)) v = min;
-    v = Math.round(v / step) * step;
-    return Math.min(max, Math.max(min, v));
+    const last = min + Math.floor((max - min) / step) * step;
+    v = min + Math.round((v - min) / step) * step;
+    return Math.min(last, Math.max(min, v));
   }
 
   /**
@@ -364,16 +369,21 @@ class MelittaRecipes extends LitElement {
    * services. Prefers device-registry scoping to the active config entry;
    * falls back to the brew wizard's suffix convention.
    */
-  _findServiceEntity() {
+  _findServiceEntity(requireSelectedEntry = false) {
     const states = this.hass?.states || {};
     const entities = this.hass?.entities || {};
     const devices = this.hass?.devices || {};
     const buttons = Object.keys(states).filter((id) => id.startsWith("button."));
     const scoped = buttons.find((id) => {
       const device = devices[entities[id]?.device_id];
-      return Boolean(device?.config_entries?.includes?.(this.entryId));
+      const entity = entities[id];
+      if (entity?.platform && entity.platform !== "melitta_barista") return false;
+      return entity?.config_entry_id
+        ? entity.config_entry_id === this.entryId
+        : Boolean(device?.config_entries?.includes?.(this.entryId));
     });
     if (scoped) return scoped;
+    if (requireSelectedEntry) return null;
     const ids = buttons.filter((id) => id.endsWith("confirm_prompt"));
     if (ids.length <= 1) return ids[0] || null;
     return ids.find((id) => entities[id]?.platform === "melitta_barista") || ids[0];
@@ -446,6 +456,148 @@ class MelittaRecipes extends LitElement {
       ...this._editing,
       [slot]: { ...this._editing[slot], [key]: value },
     };
+    if (this._editing.freestyle && (key === "portion_ml" || key === "process")) {
+      this._resetCupRatio();
+    }
+  }
+
+  _freestyleLabel() {
+    return labelFor("actions.brew_freestyle.label", "Freestyle", "freestyle");
+  }
+
+  _openFreestyle(recipe) {
+    if (!this.contract?.capabilities?.supports_freestyle || !this._connected() || this._busy) return;
+    const components = recipe?.components || [];
+    const form = (index, slot) => {
+      const component = components[index];
+      const result = this._componentForm(component, this._componentDefaults(slot));
+      if (component && Object.hasOwn(component, "blend")) {
+        // source_recipe_id preserves the original hopper, including the machine default (0).
+        result.blend = Number.isInteger(component.blend) && component.blend >= 0
+          && component.blend < FREESTYLE_HOPPERS.length ? FREESTYLE_HOPPERS[component.blend] : null;
+        result.needsBlendChoice = result.blend === null;
+      }
+      if (component && Object.hasOwn(component, "milk_mode")) result.milk_mode = component.milk_mode;
+      else if (component?.process === "milk" && component.shots === null) result.milk_mode = null;
+      return result;
+    };
+    this._editing = {
+      freestyle: true,
+      name: recipe ? this._recipeLabel(recipe) : this._freestyleLabel(),
+      recipeId: recipe?.id ?? null,
+      c1: form(0, "c1"),
+      c2: form(1, "c2"),
+    };
+    this._resetCupRatio();
+  }
+
+  /** Active liquid amounts in pouring order, with this machine's legal steps. */
+  _cupPortions() {
+    const portions = [];
+    const range = this.contract?.parameters?.portion_ml;
+    for (const slot of ["c1", "c2"]) {
+      const component = this._editing[slot];
+      const { min, max, step, unit } = { ...FALLBACK_PORTION_LIMITS[slot], ...this._portionLimits(slot) };
+      if ((unit ?? range?.unit ?? "ml") !== "ml"
+          || !["coffee", "milk", "water"].includes(component.process)
+          || !this._vocab("process").includes(component.process)
+          || !(component.portion_ml > 0) || !(step > 0)) continue;
+      const first = min > 0 ? min : step;
+      const last = min + Math.floor((max - min) / step) * step;
+      if (first <= last) portions.push({ slot, ml: component.portion_ml, first, last, step });
+    }
+    return portions;
+  }
+
+  /** Keep original proportions through successive cup edits until the composition changes. */
+  _resetCupRatio() {
+    const basis = this._cupPortions();
+    const total = basis.reduce((sum, part) => sum + part.ml, 0);
+    this._editing = { ...this._editing, basis, cupMl: String(total) };
+  }
+
+  _resizeCup(input) {
+    const draft = this._editing;
+    if (!draft?.freestyle) return;
+    const target = Number(input);
+    const next = { ...draft, cupMl: input };
+    if (Number.isSafeInteger(target) && target > 0 && draft.basis.length) {
+      // Keep the scale as a fraction: 15 * (245 / 30) would round an exact
+      // 122.5 ml tie down because the ratio is a repeating decimal.
+      let numerator = target;
+      let denominator = draft.basis.reduce((sum, part) => sum + part.ml, 0);
+      for (const { ml, first, last } of draft.basis) {
+        if (ml * numerator < first * denominator) {
+          numerator = first;
+          denominator = ml;
+        } else if (ml * numerator > last * denominator) {
+          numerator = last;
+          denominator = ml;
+        }
+      }
+      for (const { slot, ml, first, last, step } of draft.basis) {
+        const increments = (ml * numerator - first * denominator) / (step * denominator);
+        const snapped = first + Math.round(increments) * step;
+        next[slot] = { ...draft[slot], portion_ml: Math.min(last, Math.max(first, snapped)) };
+      }
+    }
+    this._editing = next;
+  }
+
+  _canBrewFreestyle() {
+    const draft = this._editing;
+    if (!draft?.freestyle || !this._connected() || !this.contract?.capabilities?.supports_freestyle
+        || !Number.isSafeInteger(Number(draft.cupMl)) || !(Number(draft.cupMl) > 0)) return false;
+    const portions = this._cupPortions();
+    if (portions.some(({ slot }) => draft[slot].process === "milk" && !this._milkMode(draft[slot]))) return false;
+    if (portions.some(({ slot }) => draft[slot].process === "coffee" && draft[slot].blend === null)) return false;
+    if (portions.some(({ ml, first, last, step }) => ml < first || ml > last || (ml - first) % step !== 0)) {
+      return false;
+    }
+    const slots = portions.map(part => part.slot);
+    return slots.includes("c1") && (slots.includes("c2") || draft.c2.process === "none"
+      || (draft.c2.portion_ml === 0 && this._vocab("process").includes(draft.c2.process)));
+  }
+
+  async _brewFreestyle() {
+    if (this._busy || !this._canBrewFreestyle()) return;
+    const entityId = this._findServiceEntity(true);
+    if (!entityId) {
+      this._showToast(this._t("recipes.no_entity"), "error");
+      return;
+    }
+    const draft = this._editing;
+    const scope = this._scopeVersion;
+    const data = { entity_id: entityId, name: draft.name };
+    if (draft.recipeId != null) data.source_recipe_id = draft.recipeId;
+    for (const n of [1, 2]) {
+      const comp = draft[`c${n}`];
+      for (const key of ["process", "intensity", "aroma", "temperature", "blend"]) {
+        if (comp[key] != null) data[`${key}${n}`] = comp[key];
+      }
+      data[`shots${n}`] = this._componentShots(comp);
+      data[`portion${n}_ml`] = comp.portion_ml;
+    }
+    this._busy = true;
+    try {
+      await this.hass.callService("melitta_barista", "brew_freestyle", data);
+      if (scope !== this._scopeVersion) return;
+      this._closeEditor();
+      this._showToast(this._t("sommelier.brew_ok"));
+    } catch (err) {
+      if (scope === this._scopeVersion) this._showToast(err?.message || this._t("sommelier.brew_failed"), "error");
+    } finally {
+      if (scope === this._scopeVersion) this._busy = false;
+    }
+  }
+
+  /** Preserve explicit unknown preparation, otherwise use the contract's legacy shots mapping. */
+  _milkMode(component) {
+    if (component.milk_mode === null || FALLBACK_FREESTYLE.milk_mode.includes(component.milk_mode)) {
+      return component.milk_mode;
+    }
+    if (component.shots === "none") return "milk_froth";
+    return ["one", "two", "three"].includes(component.shots) ? "warm_milk" : null;
   }
 
   /** Resolve an explicitly chosen milk mode without mutating coffee shots. */
@@ -459,7 +611,7 @@ class MelittaRecipes extends LitElement {
 
   async _save() {
     const e = this._editing;
-    if (!e || this._busy) return;
+    if (!e || e.freestyle || this._busy) return;
     const entityId = this._findServiceEntity();
     if (!entityId) {
       this._error = this._t("recipes.no_entity");
@@ -596,12 +748,14 @@ class MelittaRecipes extends LitElement {
   _renderSelect(slot, key, options, disabled) {
     const component = this._editing?.[slot];
     const current = key === "milk_mode"
-      ? component?.milk_mode ?? (component?.shots === "none" ? "milk_froth" : "warm_milk")
+      ? this._milkMode(component)
       : component?.[key];
     return html`
-      <label>${this._t(`recipes.${key}`)}
+      <label>${this._t(key === "blend" ? "beans.hopper" : `recipes.${key}`)}
         <select ?disabled=${disabled}
           @change=${(e) => this._updateComponent(slot, key, e.target.value)}>
+          ${current === null ? html`<option value="" selected disabled>
+            ${this._t("common.unknown")}</option>` : ""}
           ${options.map((opt) => html`
             <option value=${opt} ?selected=${opt === current}>
               ${this._optionLabel(key, opt)}
@@ -648,14 +802,114 @@ class MelittaRecipes extends LitElement {
             ? this._renderSelect(slot, "milk_mode", this._vocab("milk_mode"), rest)
             : this._renderSelect(slot, "shots", this._vocab("shots"), rest || form?.process !== "coffee")}
           ${this._renderPortion(slot, comp, rest)}
+          ${form?.process === "coffee" && form.needsBlendChoice
+            ? this._renderSelect(slot, "blend", this._vocab("blend"), false) : ""}
         </div>
       </fieldset>
+    `;
+  }
+
+  /** UI Contract §4 liquid layers, with the selected cup's capacity as a lower bound. */
+  _cupIcon(parts, total) {
+    const draft = this._editing;
+    const cup = Math.max(total, Number(draft.cupMl) || 0);
+    const milkFirst = parts.length === 2 && draft[parts[0].slot].process === "milk"
+      && draft[parts[1].slot].process === "coffee";
+    const glass = cup > 200 || milkFirst ? "tall_glass" : cup <= 60 ? "espresso_cup" : "cup";
+    const nominal = { espresso_cup: 60, cup: 220, tall_glass: 320 }[glass];
+    const layers = [];
+    let foamMl = 0;
+    let steam = false;
+    for (const { slot, ml } of parts) {
+      const comp = draft[slot];
+      let body = ml;
+      let intensity = 0;
+      if (comp.process === "milk") {
+        const mode = this._milkMode(comp);
+        if (mode !== "warm_milk") {
+          const dominant = parts.length === 1 && (mode === "milk_froth" || comp.temperature === "high");
+          // build_icon_spec rounds symbolic foam to the nearest 5 ml, ties to even.
+          const steps = ml / (dominant ? 10 : 25);
+          const rounded = steps % 2 === 0.5 ? Math.floor(steps) : Math.round(steps);
+          const foam = Math.min(ml, Math.max(10, rounded * 5));
+          foamMl += foam;
+          body -= foam;
+        }
+      } else if (comp.process === "coffee") {
+        const index = FALLBACK_FREESTYLE.intensity.indexOf(comp.intensity);
+        const shots = FALLBACK_FREESTYLE.shots.indexOf(comp.shots);
+        const darkness = 300 + 125 * (index < 0 ? 2 : index)
+          + 100 * Math.max(0, shots - 1) + (comp.aroma === "intense" ? 50 : 0);
+        intensity = Math.round(Math.min(1000, darkness) / 10) / 100;
+        steam ||= comp.temperature !== "cold";
+      }
+      if (body > 0) layers.push({ role: comp.process, ml: body, fraction: Math.round(body * 100 / total) / 100, intensity });
+    }
+    if (!foamMl && layers.at(-1)?.role === "coffee") layers.at(-1).crema = true;
+    return {
+      spec_version: 1, glass, total_ml: total, fill_level: total / Math.max(cup, nominal),
+      layers, steam, foam: foamMl ? { role: "milk_foam", ml: foamMl, fraction: Math.round(foamMl * 100 / total) / 100 } : null,
+    };
+  }
+
+  _renderFreestyleEditor() {
+    const draft = this._editing;
+    const recipes = (this._profile()?.recipes || []).filter(recipe => recipe.components?.[0]);
+    const parts = this._cupPortions();
+    const total = parts.reduce((sum, part) => sum + part.ml, 0);
+    const measure = new Intl.NumberFormat(this.lang || "en", { style: "unit", unit: "milliliter" });
+    const icon = this._cupIcon(parts, total);
+    const composition = parts.map(({ slot, ml }) => {
+      const component = draft[slot];
+      const mode = component.process === "milk" && this._milkMode(component);
+      const label = mode ? this._optionLabel("milk_mode", mode) : this._optionLabel("process", component.process);
+      return `${label} ${measure.format(ml)}`;
+    });
+    return html`
+      <melitta-modal .open=${true} .title=${this._freestyleLabel()}
+        @close=${() => this._closeEditor()}>
+        <div class="form">
+          ${recipes.length ? html`
+            <label>${this._t("recipes.name")}
+              <select class="recipe-source" ?disabled=${this._busy}
+                @change=${e => this._openFreestyle(recipes.find(r => String(r.id) === e.target.value))}>
+                <option value="" ?selected=${draft.recipeId == null}>${this._freestyleLabel()}</option>
+                ${recipes.map(r => html`<option value=${r.id} ?selected=${r.id === draft.recipeId}>
+                  ${this._recipeLabel(r)}
+                </option>`)}
+              </select>
+            </label>` : ""}
+          <div class="cup-preview">
+            ${total > 0 ? html`<melitta-drink-icon .spec=${icon} size="68"></melitta-drink-icon>` : ""}
+            <label>${this._t("freestyle.cup_size")} (${measure.formatToParts(1).find(p => p.type === "unit").value})
+              <input type="number" min="1" step="1" inputmode="numeric"
+                id="cup-size" aria-describedby="actual-volume"
+                .value=${draft.cupMl} ?disabled=${this._busy || !parts.length}
+                @input=${e => this._resizeCup(e.target.value)} />
+            </label>
+            <output id="actual-volume" for="cup-size" aria-live="polite">
+              ${this._t("freestyle.actual_volume", { volume: measure.format(total) })}
+              <small>${composition.join(" · ")}</small>
+            </output>
+          </div>
+          ${this._renderComponentBlock("c1", "recipes.component1")}
+          ${this._renderComponentBlock("c2", "recipes.component2")}
+          <div class="form-actions">
+            <span class="spacer"></span>
+            <button class="ghost" ?disabled=${this._busy}
+              @click=${() => this._closeEditor()}>${this._t("common.cancel")}</button>
+            <button class="primary" ?disabled=${this._busy || !this._canBrewFreestyle()}
+              @click=${() => this._brewFreestyle()}>${this._t("favorites.brew")}</button>
+          </div>
+        </div>
+      </melitta-modal>
     `;
   }
 
   _renderEditor() {
     const e = this._editing;
     if (!e) return "";
+    if (e.freestyle) return this._renderFreestyleEditor();
     return html`
       <melitta-modal .open=${true}
         .title=${this._t("recipes.edit_title", { category: this._recipeLabel(e) })}
@@ -748,6 +1002,9 @@ class MelittaRecipes extends LitElement {
           <h2>${this._t("recipes.editor_title")}</h2>
           <div class="head-actions">
             ${this._renderProfilePicker()}
+            ${this.contract?.capabilities?.supports_freestyle ? html`
+              <button class="action" ?disabled=${!this._connected() || this._busy}
+                @click=${() => this._openFreestyle()}>${this._freestyleLabel()}</button>` : ""}
             <button class="action" ?disabled=${this._loading}
               @click=${() => this._load()}>${this._t("common.refresh")}</button>
           </div>
@@ -869,6 +1126,14 @@ class MelittaRecipes extends LitElement {
 
       /* editor form (inside modal) */
       .form { display: flex; flex-direction: column; gap: 12px; }
+      .cup-preview {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+      }
+      .cup-preview label { flex: 0 1 9em; }
+      .cup-preview small { display: block; color: var(--secondary-text-color); }
       .editor-head {
         display: flex;
         align-items: center;

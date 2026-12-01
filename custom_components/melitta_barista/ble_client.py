@@ -308,8 +308,6 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         self._source_migration_pending = bool(source_migration_pending)
         self._last_connected_source: str | None = None
         self._seen_sources: dict[str, float] = {}
-        if ble_device_source:
-            self._seen_sources[ble_device_source] = time.time()
         self._source_learned_callback: Callable[[str], Any] | None = None
         self._source_available_callback: Callable[[str], bool] | None = None
         self._connect_cycle_device: BLEDevice | None = None
@@ -406,6 +404,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         self._write_lock = asyncio.Lock()
         self._brew_lock = asyncio.Lock()
         self._status: MachineStatus | None = None
+        self._last_valid_status_at: float | None = None
         self._status_connection = None
         self._firmware: str | None = None
         self._serial: str | None = None
@@ -593,9 +592,19 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         return self._last_connected_source
 
     @property
+    def last_valid_status_at(self) -> float | None:
+        """Unix timestamp of the last complete HX status, including earlier connections."""
+        return self._last_valid_status_at
+
+    @property
     def seen_ble_sources(self) -> dict[str, float]:
         """Return a copy of scanner sources that recently saw the machine."""
         return dict(self._seen_sources)
+
+    def record_ble_sighting(self, source: str, observed_at: float) -> None:
+        """Remember a scanner observation without changing the connection or waking a retry."""
+        if source:
+            self._seen_sources[source] = max(observed_at, self._seen_sources.get(source, 0.0))
 
     def set_ble_source_affinity(self, source: str | None) -> None:
         """Restrict future authenticated connections to ``source``.
@@ -879,10 +888,12 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
 
     def set_ble_device(
         self, ble_device: BLEDevice, *, source: str | None = None, advertisement: bool = True,
+        observed_at: float | None = None,
     ) -> bool:
         """Update the connectable BLEDevice from an advertisement or a cache lookup.
 
-        Only a delivered advertisement records a sighting or wakes a waiter.
+        Only advertisements record sightings. HA may replay a packet, in which
+        case ``observed_at`` is its original observation time in Unix seconds.
 
         When source affinity is active, advertisements from other scanners are
         deliberately *observed but not adopted*. A ``BLEDevice`` contains
@@ -899,7 +910,8 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
                 if raw_source:
                     source = str(raw_source)
         if source and advertisement:
-            self._seen_sources[source] = time.time()
+            timestamp = time.time() if observed_at is None else observed_at
+            self.record_ble_sighting(source, timestamp)
 
         affinity = self._ble_source_affinity
         preferred_source = affinity or self._ble_source_hint
@@ -966,6 +978,8 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
             pass
 
     def _on_status(self, status: MachineStatus) -> None:
+        if self._protocol.last_valid_status_at is not None:
+            self._last_valid_status_at = self._protocol.last_valid_status_at
         prev = self._status
         if (
             self._status_connection is not self._client
@@ -1795,8 +1809,12 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
             # mode the callback still persists the successful source so a
             # later switch back to Automatic keeps the migrated bond owner.
             connected_source = self._connect_cycle_source or self._ble_device_source
+            scanner = getattr(self._client, "_connected_scanner", None)
+            active_source = getattr(scanner, "source", None)
+            self._last_connected_source = (
+                active_source if isinstance(active_source, str) else connected_source
+            )
             if connected_source:
-                self._last_connected_source = connected_source
                 self._source_migration_pending = False
                 if self._ble_source_affinity is None:
                     self.set_ble_source_affinity(connected_source)

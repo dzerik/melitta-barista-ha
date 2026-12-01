@@ -4,6 +4,17 @@ All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
 ## [Unreleased]
 
+## [0.97.0b2] — 2026-12-01 (beta)
+
+### Added
+
+- Bluetooth diagnostics now show the last observed advertisement and scanner, the active connection and adapter, the bound adapter, and the time of the last complete HX machine status. The panel and downloadable diagnostics use existing observations without extra BLE requests (#70, #75).
+- Open Freestyle in the panel's Recipes tab on supported machines. Start with a new composition or a DirectKey recipe, enter a cup size, and review the actual amounts before brewing. Active ingredients scale together up to the machine limits and round to their supported steps. The saved recipe, milk mode and hopper selection are preserved (#60).
+
+### Fixed
+
+- Show both ingredient layers in panel drink previews.
+
 ## [0.96.1b3] — 2026-11-30 (beta)
 
 ### Fixed

@@ -7,10 +7,12 @@ from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
 
+from custom_components.melitta_barista.ble_client import MelittaBleClient
 from custom_components.melitta_barista.scanner_reach import (
     ScannerSighting,
     advertisement_only_scanner_names,
     async_scanner_sightings,
+    bluetooth_observations,
 )
 
 from . import MOCK_ADDRESS
@@ -75,6 +77,50 @@ async def test_sightings_include_non_connectable_scanners(
             scanner_type="HaScanner", connectable=True, rssi=None,
         ),
     ]
+
+
+async def test_cached_proxy_packet_keeps_its_original_age(hass: HomeAssistant) -> None:
+    scanner = HaScanner("hall", "Hall proxy")
+    scanner.discovered_device_timestamps = {MOCK_ADDRESS: 900.0}
+    with (
+        patch(_LOOKUP, return_value=[_scanner_device(scanner)]),
+        patch("custom_components.melitta_barista.scanner_reach.time") as clock,
+    ):
+        clock.monotonic.return_value = 1000.0
+        clock.time.return_value = 5000.0
+        assert async_scanner_sightings(hass, MOCK_ADDRESS)[0].observed_at == 4900.0
+        clock.monotonic.return_value += 60
+        clock.time.return_value += 60
+        assert async_scanner_sightings(hass, MOCK_ADDRESS)[0].observed_at == 4900.0
+
+
+def test_last_registry_observation_survives_scanner_cache_expiry() -> None:
+    client = MelittaBleClient(MOCK_ADDRESS)
+    scanner = ShellyBLEScanner("hall", "Hall")
+    sighting = ScannerSighting(scanner.source, scanner.name, "Shelly", False, -70, 100.0)
+    expected = {"source": "hall", "timestamp": 100.0}
+    assert bluetooth_observations(client, [sighting])["last_advertisement"] == expected
+    assert bluetooth_observations(client, [])["last_advertisement"] == expected
+    assert client.ble_device_source is None
+    assert not client._reconnect_event.is_set()
+
+
+async def test_local_scanner_uses_original_time_from_matching_manager_history(hass: HomeAssistant) -> None:
+    devices = [
+        _scanner_device(HaScanner("local", "Local")),
+        _scanner_device(ShellyBLEScanner("other", "Other")),
+    ]
+    latest = SimpleNamespace(source="local", time=850.0)
+    with (
+        patch(_LOOKUP, return_value=devices),
+        patch("custom_components.melitta_barista.scanner_reach.bluetooth.async_last_service_info",
+              return_value=latest),
+        patch("custom_components.melitta_barista.scanner_reach.time") as clock,
+    ):
+        clock.monotonic.return_value = 1000.0
+        clock.time.return_value = 5000.0
+        sightings = async_scanner_sightings(hass, MOCK_ADDRESS)
+    assert [s.observed_at for s in sightings] == [4850.0, None]
 
 
 async def test_sightings_survive_a_missing_bluetooth_manager(

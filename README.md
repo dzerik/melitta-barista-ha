@@ -812,6 +812,12 @@ Configure the integration via **Settings → Devices & Services → Melitta Bari
 
 **Tracking**: see open issues tagged `sommelier` in the [issue tracker](https://github.com/dzerik/melitta-barista-ha/issues).
 
+### Freestyle cup size and Bluetooth diagnostics
+
+On machines that support Freestyle, open **Recipes → Freestyle** in the sidebar panel. Choose a DirectKey recipe or build a drink, then enter your cup size. For example, resizing 40 ml of coffee and 80 ml of milk to 180 ml gives 60 ml and 120 ml. The preview shows the actual quantities after applying the machine’s limits and steps. Press **Brew** to make the resized drink. The saved slot keeps its original recipe.
+
+For intermittent Bluetooth problems, open **Diagnostics** for the affected machine. Compare the time and scanner of its last advertisement with the current connection, bound adapter and last valid machine status (HX). Download the integration diagnostics near the time of a disconnection to include these observations in an issue report.
+
 ### Remembered panel preferences
 
 The built-in sidebar panel remembers the selected machine and tab, the DirectKey
