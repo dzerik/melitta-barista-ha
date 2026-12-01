@@ -213,11 +213,12 @@ test("small froth-only portions render even when there is no body layer", async 
 
 test("the machine-default hopper is preserved, and an unknown coffee hopper requires a selection", async () => {
   const { element, calls } = await panel();
-  for (const [raw, token] of [[0, "machine_default"], [1, "hopper_1"], [2, "hopper_2"]]) {
+  for (const [raw, token] of [[0, undefined], [1, "hopper_1"], [2, "hopper_2"]]) {
     element._openFreestyle({ ...recipe, components: [{ ...coffee, blend: raw }, milk] });
     element._resizeCup("180");
     await element._brewFreestyle();
     assert.equal(calls.at(-1)[2].blend1, token);
+    assert.equal(calls.at(-1)[2].source_recipe_id, 322);
   }
   element._openFreestyle({ ...recipe, components: [{ ...coffee, blend: 77 }, milk] });
   await element._brewFreestyle();

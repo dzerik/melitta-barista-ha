@@ -67,7 +67,7 @@ const FALLBACK_PORTION_LIMITS = {
 };
 
 // recipes/list returns the numeric hopper selection, including machine default (0).
-const FREESTYLE_HOPPERS = ["machine_default", "hopper_1", "hopper_2"];
+const FREESTYLE_HOPPERS = [undefined, "hopper_1", "hopper_2"];
 
 /**
  * Fallback component defaults for empty slots, mirroring the service
@@ -472,7 +472,9 @@ class MelittaRecipes extends LitElement {
       const component = components[index];
       const result = this._componentForm(component, this._componentDefaults(slot));
       if (component && Object.hasOwn(component, "blend")) {
-        result.blend = Number.isInteger(component.blend) ? FREESTYLE_HOPPERS[component.blend] ?? null : null;
+        // source_recipe_id preserves the original hopper, including the machine default (0).
+        result.blend = Number.isInteger(component.blend) && component.blend >= 0
+          && component.blend < FREESTYLE_HOPPERS.length ? FREESTYLE_HOPPERS[component.blend] : null;
         result.needsBlendChoice = result.blend === null;
       }
       if (component && Object.hasOwn(component, "milk_mode")) result.milk_mode = component.milk_mode;

@@ -1812,7 +1812,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
             scanner = getattr(self._client, "_connected_scanner", None)
             active_source = getattr(scanner, "source", None)
             self._last_connected_source = (
-                active_source if isinstance(active_source, str) else self._connect_cycle_source
+                active_source if isinstance(active_source, str) else connected_source
             )
             if connected_source:
                 self._source_migration_pending = False

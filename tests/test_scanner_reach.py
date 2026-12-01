@@ -105,6 +105,24 @@ def test_last_registry_observation_survives_scanner_cache_expiry() -> None:
     assert not client._reconnect_event.is_set()
 
 
+async def test_local_scanner_uses_original_time_from_matching_manager_history(hass: HomeAssistant) -> None:
+    devices = [
+        _scanner_device(HaScanner("local", "Local")),
+        _scanner_device(ShellyBLEScanner("other", "Other")),
+    ]
+    latest = SimpleNamespace(source="local", time=850.0)
+    with (
+        patch(_LOOKUP, return_value=devices),
+        patch("custom_components.melitta_barista.scanner_reach.bluetooth.async_last_service_info",
+              return_value=latest),
+        patch("custom_components.melitta_barista.scanner_reach.time") as clock,
+    ):
+        clock.monotonic.return_value = 1000.0
+        clock.time.return_value = 5000.0
+        sightings = async_scanner_sightings(hass, MOCK_ADDRESS)
+    assert [s.observed_at for s in sightings] == [4850.0, None]
+
+
 async def test_sightings_survive_a_missing_bluetooth_manager(
     hass: HomeAssistant,
 ) -> None:

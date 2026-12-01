@@ -55,6 +55,13 @@ def async_scanner_sightings(
         scanner_devices = bluetooth.async_scanner_devices_by_address(
             hass, address, connectable=False,
         )
+        # Local Bleak scanners may keep per-device times only in HA's
+        # manager history. It advances even for duplicate advertisements.
+        history = {}
+        for connectable in (True, False):
+            info = bluetooth.async_last_service_info(hass, address, connectable=connectable)
+            if info is not None and (stamp := observation_timestamp(info.time)) is not None:
+                history[info.source] = max(stamp, history.get(info.source, 0.0))
     except Exception:  # noqa: BLE001 — registry probing must never break callers
         _LOGGER.debug("Scanner sighting lookup failed", exc_info=True)
         return []
@@ -66,6 +73,8 @@ def async_scanner_sightings(
         rssi = getattr(scanner_device.advertisement, "rssi", None)
         timestamps = getattr(scanner, "discovered_device_timestamps", {})
         observed_at = observation_timestamp(timestamps.get(address))
+        if source in history:
+            observed_at = max(history[source], observed_at or 0.0)
         sightings.append(
             ScannerSighting(
                 source=source,

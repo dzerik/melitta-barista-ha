@@ -891,7 +891,7 @@ async def test_handle_brew_freestyle_success(
 
     client = _mock_client()
     client.directkey_recipes = {0: {0: MachineRecipe(
-        recipe_id=302, component1=RecipeComponent(process=1, reserve=17),
+        recipe_id=302, component1=RecipeComponent(process=1, blend=0, reserve=17),
         component2=RecipeComponent(process=1, reserve=23),
     )}}
     client.brew_freestyle = AsyncMock(return_value=True)
@@ -919,7 +919,6 @@ async def test_handle_brew_freestyle_success(
             "temperature1": "normal",
             "shots1": "one",
             "process2": "none",
-            "blend1": "machine_default",
             "two_cups": False,
         },
         blocking=True,
@@ -942,7 +941,6 @@ async def test_handle_brew_freestyle_success(
             blocking=True,
         )
     client.brew_freestyle.assert_awaited_once()
-
 
 
 async def test_handle_brew_freestyle_client_not_found(

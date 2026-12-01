@@ -4,7 +4,7 @@ All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
 ## [Unreleased]
 
-## [0.97.0b1] — 2026-12-01 (beta)
+## [0.97.0b2] — 2026-12-01 (beta)
 
 ### Added
 
