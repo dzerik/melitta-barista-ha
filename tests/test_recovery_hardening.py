@@ -445,6 +445,77 @@ class TestPowerOffEpisodeSuppression:
         client.set_presence_callback(lambda: True)
         assert client._should_attempt_connect()
 
+    @pytest.mark.parametrize("after_setup", [True, False])
+    async def test_trusted_machine_visible_but_timing_out_retries_slowly(self, after_setup, caplog):
+        """A scanner can retain an off machine; both loops must keep probing quietly."""
+        from custom_components.melitta_barista import _async_connect_and_poll
+
+        client = MelittaBleClient(ADDRESS, pair_settle_delay=0, repair_after_failures=2,
+                                  reconnect_delay=5, reconnect_max_delay=300)
+        client.bond.on_handshake_success()
+        client.set_presence_callback(lambda: True)
+        repair = MagicMock()
+        client.set_repair_callback(repair)
+        waits = []
+
+        async def wait(delay):
+            waits.append(delay)
+            return False
+
+        attempts = 0
+
+        async def available_on_fourth_probe():
+            nonlocal attempts
+            attempts += 1
+            if attempts == 4:
+                return True
+            return await client._connect_impl()
+
+        with patch.object(client, "_establish_connection", new=AsyncMock(side_effect=TimeoutError())), \
+                patch.object(client, "connect", side_effect=available_on_fourth_probe), \
+                patch.object(client, "_wait_backoff", side_effect=wait), \
+                patch.object(client, "start_polling") as poll:
+            if after_setup:
+                await _async_connect_and_poll(client, initial_delay=0, reconnect_max_delay=300)
+            else:
+                await client._reconnect_loop()
+        assert waits[-2:] == [300, 300]
+        repair.assert_not_called()
+        poll.assert_called_once()
+        warnings = [r for r in caplog.records if r.levelname == "WARNING" and "BLE pairing/connect failed" in r.message]
+        assert len(warnings) <= 2
+
+    async def test_established_link_timeout_is_not_standby(self):
+        client = MelittaBleClient(ADDRESS, pair_settle_delay=0, repair_after_failures=2)
+        client.bond.on_handshake_success()
+        client.set_presence_callback(lambda: True)
+        repair = MagicMock()
+        client.set_repair_callback(repair)
+        peer = MagicMock(is_connected=True)
+        with patch.object(client, "_establish_connection", new=AsyncMock(return_value=peer)), \
+                patch.object(client, "_start_notify", new=AsyncMock(side_effect=TimeoutError())), \
+                patch.object(client, "_safe_disconnect", new=AsyncMock()):
+            assert not await client._connect_impl()
+        client._note_connect_failure()
+        await self._fail_cycle(client, TimeoutError())
+        repair.assert_called_once()
+
+    async def test_non_timeout_rung_still_triggers_recovery_after_standby(self):
+        client = MelittaBleClient(ADDRESS, pair_settle_delay=0, repair_after_failures=2)
+        client.bond.on_handshake_success()
+        client.set_presence_callback(lambda: True)
+        repair = MagicMock()
+        client.set_repair_callback(repair)
+        for _ in range(2):
+            await self._fail_cycle(client, TimeoutError())
+        repair.assert_not_called()
+        with patch.object(client, "_establish_connection", new=AsyncMock(
+            side_effect=[BleakError("connection dropped"), TimeoutError()],
+        )):
+            assert not await client._connect_impl()
+        client._note_connect_failure()
+        repair.assert_called_once()
+
     async def test_timeout_threshold_does_not_announce_a_wedge_before_presence_check(self, caplog):
         client = MelittaBleClient(
             ADDRESS, pair_settle_delay=0, repair_after_failures=1, ble_source_affinity="proxy",

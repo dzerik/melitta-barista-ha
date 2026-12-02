@@ -396,6 +396,8 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         # composition, device off the air) from a genuine wedge and skip
         # the false-alarm pairing_wedged card (issue #10, svillar).
         self._episode_failure_classes: set[str] = set()
+        # A later pre-link timeout must not erase a link opened earlier in the outage.
+        self._episode_link_seen = False
         # Explicit bond-health authority (0.88). __init__.py replaces this
         # default with a persisted instance wired to repair-issue and
         # HA-event listeners; standalone/test usage keeps the bare one.
@@ -1347,7 +1349,8 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         except (BleakError, OSError, asyncio.TimeoutError) as err:
             self._record_connect_failure(err)
             if pair:
-                _LOGGER.warning(
+                log = _LOGGER.debug if self.waiting_for_machine else _LOGGER.warning
+                log(
                     "BLE pairing/connect failed for %s via %s "
                     "(class=%s, %s: %s)",
                     self._address,
@@ -1368,6 +1371,8 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
             return False
 
         if not self._client.is_connected:
+            self._last_failure_class = FAILURE_LINK
+            self._episode_failure_classes.add(FAILURE_LINK)
             _LOGGER.debug("BLE client not connected after establish (pair=%s)", pair)
             self._client = None
             return False
@@ -1376,6 +1381,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         # Evidence for _suspect_stale_bond: the radio path works, so any
         # failure from here on is auth/handshake-class, not unreachability.
         self._ble_link_seen = True
+        self._episode_link_seen = True
 
         try:
             await self._start_notify(self._client)
@@ -1426,6 +1432,10 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         """Record the classified failure; AUTH-class arms the unpair gate."""
         cls = self._classify_connect_error(err)
         self._last_failure_class = cls
+        # Both pairing attempts belong to this outage, even when only the last
+        # error determines the outcome of the cycle for the bond state machine.
+        if cls != FAILURE_AUTH or not self._source_migration_pending:
+            self._episode_failure_classes.add(cls)
         if cls == FAILURE_AUTH:
             self._auth_fail_seen = True
 
@@ -1631,6 +1641,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
 
         self._ble_link_seen = False
         self._auth_fail_seen = False
+        self._last_failure_class = None
 
         # Cancel any pending reconnect task to avoid interference with retry logic
         # (but skip if WE are the reconnect task — otherwise we cancel ourselves)
@@ -1799,6 +1810,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
             # the finished episode is discarded.
             self._unpaired_this_episode = False
             self._episode_failure_classes.clear()
+            self._episode_link_seen = False
             self._was_absent = False
             # The encrypted handshake proves the bond — back to TRUSTED.
             self.bond.on_handshake_success()
@@ -1986,6 +1998,18 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
                 self._was_absent = False
                 return True
 
+    @property
+    def waiting_for_machine(self) -> bool:
+        """Whether repeated pre-link timeouts on a trusted bond warrant slow probes."""
+        threshold = self._repair_after_failures or DEFAULT_REPAIR_AFTER_FAILURES
+        return (
+            self.bond.state is BondState.TRUSTED
+            and not self._source_migration_pending
+            and self._consecutive_connect_failures >= threshold
+            and not self._episode_link_seen
+            and self._episode_failure_classes == {FAILURE_TIMEOUT}
+        )
+
     def _silent_scanner_needs_probe(self) -> bool:
         """Allow recovery during pairing or after concrete pairing failures.
 
@@ -2105,6 +2129,10 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
             self._consecutive_connect_failures,
             self._repair_after_failures,
         )
+        # Keep the counter: clearing it here would let ordinary advertisements
+        # bypass backoff and immediately restart the connection ladder.
+        if self.waiting_for_machine:
+            return
         if (
             self._repair_after_failures > 0
             and self._consecutive_connect_failures >= self._repair_after_failures
@@ -2170,9 +2198,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
             if not connect_ok:
                 self._note_connect_failure()
             delay = min(delay * 2, self._reconnect_max_delay)
-            if self.bond.state is BondState.PAIRING_REQUIRED:
-                # The bond is destroyed and only user action (machine-side
-                # re-pair) can fix it — no point retrying quickly.
+            if self.waiting_for_machine or self.bond.state is BondState.PAIRING_REQUIRED:
                 delay = self._reconnect_max_delay
 
     async def disconnect(self) -> None:

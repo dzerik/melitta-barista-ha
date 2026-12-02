@@ -51,6 +51,7 @@ def _mock_client():
     client.last_connected_source = None
     client.source_migration_pending = False
     client.seen_ble_sources = {}
+    client.waiting_for_machine = False
     client.episode_looks_like_power_off = MagicMock(return_value=False)
     client.set_source_learned_callback = MagicMock()
     client.set_source_available_callback = MagicMock()
@@ -361,6 +362,24 @@ async def test_non_power_off_episode_still_fires_card_and_reload(
         for call in create_issue.call_args_list
     )
     repair.assert_awaited_once_with(hass, mock_entry)
+
+
+@pytest.mark.parametrize(("proxy", "action"), [
+    (None, "local BLE reconnect"), ("esphome", "ESPHome proxy entry reload"),
+])
+async def test_recovery_limit_reports_attempts_and_transport(
+    hass, mock_entry, caplog, proxy, action,
+):
+    client = await _setup_entry_with_client(hass, mock_entry)
+    repair_cb = client.set_repair_callback.call_args.args[0]
+    with patch("custom_components.melitta_barista._find_proxy_entry_for_address", return_value=proxy), \
+            patch("custom_components.melitta_barista._async_repair_pairing", new=AsyncMock()) as repair:
+        for _ in range(4):
+            repair_cb()
+        await hass.async_block_till_done()
+    assert repair.await_count == 3
+    assert f"Skipping {action}" in caplog.text
+    assert "3 automatic recovery attempts" in caplog.text
 
 
 async def test_pre_affinity_bond_destruction_still_surfaces_reset_issue(

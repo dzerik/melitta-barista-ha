@@ -4,6 +4,12 @@ All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
 ## [Unreleased]
 
+## [0.97.0b3] — 2026-12-02 (beta)
+
+### Fixed
+
+- A previously paired machine that stays visible but repeatedly times out before a BLE connection opens now uses slow background probes. Home Assistant keeps the bond and avoids automatic pairing repairs in this case. Recovery-limit messages identify local reconnects and ESPHome entry reloads (#75).
+
 ## [0.97.0b2] — 2026-12-01 (beta)
 
 ### Added

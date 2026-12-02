@@ -1472,7 +1472,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # ESPHome proxy entry after N consecutive failed connect()s. The
     # threshold itself lives on the client (configurable via Options).
     pairing_issue_id = f"pairing_wedged_{address}"
-    proxy_reload_times: list[float] = []
+    recovery_attempt_times: list[float] = []
 
     def _trigger_repair() -> None:
         """Escalate a connect-failure threshold crossing to repair UX.
@@ -1533,19 +1533,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 address, client.bond.state.value,
             )
             return
-        # Circuit breaker: at most 3 automatic proxy reloads per hour.
+        # Limit automatic recoveries, including local reconnects, to three per hour.
         now = _time_monotonic()
-        proxy_reload_times[:] = [
-            t for t in proxy_reload_times if now - t < 3600
+        recovery_attempt_times[:] = [
+            t for t in recovery_attempt_times if now - t < 3600
         ]
-        if len(proxy_reload_times) >= 3:
+        if len(recovery_attempt_times) >= 3:
+            proxy = _find_proxy_entry_for_address(hass, address, client.ble_source_affinity)
+            action = "ESPHome proxy entry reload" if proxy is not None else "local BLE reconnect"
             _LOGGER.warning(
-                "Skipping proxy reload for %s: circuit breaker open "
-                "(3 reloads in the last hour) — reloading is not helping",
-                address,
+                "Skipping %s for %s: 3 automatic recovery attempts in the last hour",
+                action, address,
             )
             return
-        proxy_reload_times.append(now)
+        recovery_attempt_times.append(now)
         hass.async_create_task(
             _async_repair_pairing(hass, entry),
             name=f"melitta_barista_repair_trigger_{address}",
@@ -1772,10 +1773,6 @@ async def _async_connect_and_poll(
                         _LOGGER.info("Connected to %s, starting polling", client.address)
                         client.start_polling(interval=poll_interval)
                         return
-                    _LOGGER.warning(
-                        "Connection to %s failed, retrying in %.0fs",
-                        client.address, delay,
-                    )
             except (BleakError, OSError, asyncio.TimeoutError):
                 _LOGGER.debug(
                     "Connection error for %s, retrying in %.0fs",
@@ -1788,9 +1785,10 @@ async def _async_connect_and_poll(
                 )
             if attempted and not connect_ok:
                 client._note_connect_failure()  # noqa: SLF001
-                if client.bond.state is BondState.PAIRING_REQUIRED:
-                    # Bond destroyed — user action required; retry slowly.
+                if client.waiting_for_machine or client.bond.state is BondState.PAIRING_REQUIRED:
                     delay = reconnect_max_delay
+                log = _LOGGER.debug if client.waiting_for_machine else _LOGGER.warning
+                log("Connection to %s failed, retrying in %.0fs", client.address, delay)
             # Serve the backoff; advertisement wake-ups are honored only
             # outside a failure episode (see MelittaBleClient._wait_backoff).
             if await client._wait_backoff(delay):  # noqa: SLF001
