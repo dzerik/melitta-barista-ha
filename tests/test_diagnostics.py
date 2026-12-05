@@ -679,3 +679,30 @@ async def test_diagnostics_brew_intent_reports_facts_but_redacts_names(
     blob = json.dumps(result["narration"])
     assert "Anna" not in blob
     assert "nightcap" not in blob
+
+
+async def test_nicr778_care_comparison_uses_published_states_without_ble(hass):
+    from homeassistant.helpers import entity_registry as er
+
+    client = _make_mock_client()
+    client.capabilities = get_profile("nivona").capabilities_for_dis_model({"model": "NICR 778"})
+    client.address = MOCK_ADDRESS
+    entry = _make_entry(runtime_data=client, address=MOCK_ADDRESS)
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    for key, state in (("filter_warning", "1"), ("care_flag_642", "0")):
+        entity = registry.async_get_or_create(
+            "sensor", DOMAIN, f"{MOCK_ADDRESS}_stat_{key}", config_entry=entry,
+            suggested_object_id=f"renamed_{key}",
+        )
+        hass.states.async_set(entity.entity_id, state)
+    diagnostic = await async_get_config_entry_diagnostics(hass, entry)
+    readings = diagnostic["care_sensor_states"]
+    assert set(readings) == {"105", "215", "217", "620", "621", "630", "640", "641", "642"}
+    assert readings["641"]["state"] == "1"
+    assert readings["642"]["state"] == "0"
+    assert readings["641"]["last_changed"] == hass.states.get("sensor.renamed_filter_warning").last_changed.isoformat()
+    assert readings["630"]["state"] is None
+    client.read_statistic.assert_not_called()
+    client.capabilities = get_profile("nivona").capabilities_for("700")
+    assert "care_sensor_states" not in await async_get_config_entry_diagnostics(hass, entry)

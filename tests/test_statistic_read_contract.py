@@ -131,3 +131,50 @@ async def test_795_reads_rinse_counters_first_at_next_clear_ready(hass, statisti
         assert registers.count(216) == registers.count(217) == 1
     finally:
         coordinator.close()
+
+
+async def test_nicr778_care_signals_can_be_compared_independently(hass, statistic_client):
+    client = statistic_client
+    caps = client.brand.capabilities_for_dis_model({"model": "NICR 778"})
+    assert caps is not None
+    client._capabilities = caps
+    readings = {105: 1, 620: 90, 621: 0, 630: 1, 640: 30, 641: 1, 642: 0}
+    client._protocol.read_numerical.side_effect = lambda _write, register: readings.get(register)
+    coordinator = BrandStatsCoordinator(hass, client)
+    coordinator.set_descriptors(caps.stats)
+    try:
+        await coordinator.request_refresh()
+        assert {k: coordinator.values.get(k) for k in readings} == readings
+        ids = {d.key: d.stat_id for d in caps.stats}
+        assert ids["frother_clean_warning"] == 621
+        assert ids["frother_rinse_warning"] == 630
+        assert ids["filter_warning"] == 641
+        assert ids["care_flag_642"] == 642
+        for register in (630, 642):
+            with pytest.raises(ValueError):
+                await client.write_setting(register, 1)
+        client._protocol.write_numerical.assert_not_awaited()
+    finally:
+        coordinator.close()
+
+
+@pytest.mark.parametrize("model", ["NICR 779", "NICR 756", None])
+def test_unconfirmed_models_keep_the_family_care_reads(model):
+    profile = NivonaProfile()
+    caps = profile.capabilities_for_dis_model({"model": model}) if model else profile.capabilities_for("700")
+    assert caps is not None
+    assert {d.stat_id for d in caps.stats}.isdisjoint({630, 642})
+
+
+def test_nicr778_care_sensor_follows_live_model(statistic_client):
+    from unittest.mock import MagicMock
+    from custom_components.melitta_barista.sensor import BrandStatSensor
+
+    client = statistic_client
+    caps = client.brand.capabilities_for_dis_model({"model": "NICR 778"})
+    client._capabilities = caps
+    care = next(stat for stat in caps.stats if stat.stat_id == 642)
+    sensor = BrandStatSensor(client, MagicMock(), "Coffee", care, MagicMock())
+    assert sensor.available
+    client._capabilities = client.brand.capabilities_for("700")
+    assert not sensor.available

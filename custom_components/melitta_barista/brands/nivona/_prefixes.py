@@ -18,6 +18,7 @@ share the leading digits with ``NICR 8xxx``-class hypothetical models).
 
 from __future__ import annotations
 
+from ._family_700 import STATS_778
 from ._options import _PROFILE_STANDARD_OPTIONS
 
 # Per-model overrides applied on top of the family default.
@@ -42,7 +43,10 @@ _MODEL_OVERRIDES: dict[str, dict] = {
     # 5-band strength range (hardware parity with 788/789 and up).
     "768": {"my_coffee_slots": 1, "strength_levels": 5},
     "769": {"my_coffee_slots": 1, "strength_levels": 5},
-    "778": {"my_coffee_slots": 1, "strength_levels": 5},
+    "778": {
+        "my_coffee_slots": 1, "strength_levels": 5, "stats": STATS_778,
+        "care_diagnostic_ids": (105, 215, 217, 620, 621, 630, 640, 641, 642),
+    },
     "779": {"my_coffee_slots": 1, "strength_levels": 5},
     # NICR 700 (five-slot variants)
     "788": {"my_coffee_slots": 5, "strength_levels": 5},
