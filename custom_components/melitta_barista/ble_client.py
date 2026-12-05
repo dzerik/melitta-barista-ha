@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from .brands.base import BrandProfile, MachineCapabilities
+    from .debug_trace import TraceBuffer
     from .lifecycle import BrewIntent
 
 from bleak import BleakClient, BleakScanner
@@ -1093,6 +1094,12 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         if self._auto_reconnect:
             self._schedule_reconnect()
 
+    def set_debug_trace(self, trace: TraceBuffer | None) -> None:
+        """Attach or detach one passive application trace on this client's connection."""
+        if trace is not None:
+            trace.configure(self._capabilities)
+        self._protocol.debug_trace = trace
+
     def _on_notification(self, _sender: int, data: bytearray) -> None:
         self._protocol.on_ble_data(bytes(data))
         # Keep a short hex preview for the diagnostics tab. We avoid storing
@@ -1336,7 +1343,12 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
 
         Returns True on success, False on failure (cleans up client).
         """
+        trace = self._protocol.debug_trace
+        self._protocol.debug_trace = None
         self._protocol = MelittaProtocol(frame_timeout=self._frame_timeout, brand=self._brand)
+        if trace is not None:
+            trace.configure(None)
+            self._protocol.debug_trace = trace
         self._protocol.set_status_callback(self._on_status)
 
         try:
@@ -1865,6 +1877,8 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
 
             # Resolve capabilities via brand (advertisement + DIS + override).
             self._capabilities = self._resolve_capabilities()
+            if self._protocol.debug_trace is not None:
+                self._protocol.debug_trace.configure(self._capabilities)
             if self._capabilities is not None:
                 _LOGGER.info(
                     "Resolved capabilities: %s (family=%s, slots=%d)",
@@ -1909,6 +1923,8 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
                 fallback = self._fallback_capabilities()
                 if fallback is not None:
                     self._capabilities = fallback
+                    if self._protocol.debug_trace is not None:
+                        self._protocol.debug_trace.configure(fallback)
                     self._protocol.set_family(
                         fallback.family_key, status_profile_key=fallback.status_profile_key,
                     )

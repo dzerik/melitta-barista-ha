@@ -89,6 +89,7 @@
         "title": "Pokročilé nastavenia",
         "description": "Parametre BLE pripojenia (meňte len pri problémoch s pripojením)",
         "data": {
+          "ble_debugger": "Povoliť ladenie BLE pre tento kávovar",
           "ble_connect_timeout": "Časový limit BLE pripojenia (sekundy)",
           "pair_timeout": "Časový limit párovania (sekundy)",
           "recipe_retries": "Opakovanie čítania/zápisu receptov",
@@ -98,6 +99,7 @@
           "auto_sync_daily_time": "Denný čas automatickej synchronizácie (HH:MM)"
         },
         "data_description": {
+          "ble_debugger": "⚠ Príkazy sa odosielajú priamo do kávovaru. Zmena nastavenia môže ovplyvniť jeho nasledujúcu činnosť. Pred odoslaním skontrolujte kávovar a príkaz.",
           "ble_connect_timeout": "Časový limit na nadviazanie BLE pripojenia (predvolené: 15 s)",
           "pair_timeout": "Časový limit BLE párovania počas nastavenia (predvolené: 30 s)",
           "recipe_retries": "Počet opakovaných pokusov o čítanie/zápis receptov (predvolené: 3)",

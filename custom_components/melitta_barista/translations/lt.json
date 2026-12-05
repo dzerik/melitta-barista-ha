@@ -89,6 +89,7 @@
         "title": "Išplėstiniai nustatymai",
         "description": "Konfigūruokite BLE ryšio parametrus (keiskite tik esant ryšio problemoms)",
         "data": {
+          "ble_debugger": "Įjungti šio aparato BLE derinimą",
           "ble_connect_timeout": "BLE ryšio skirtasis laikas (sekundės)",
           "pair_timeout": "Susiejimo skirtasis laikas (sekundės)",
           "recipe_retries": "Recepto skaitymo/rašymo bandymai",
@@ -98,6 +99,7 @@
           "auto_sync_daily_time": "Kasdienio automatinio sinchronizavimo laikas (HH:MM)"
         },
         "data_description": {
+          "ble_debugger": "⚠ Komandos siunčiamos tiesiai į kavos aparatą. Pakeista nuostata gali paveikti kitą jo veiksmą. Prieš siųsdami patikrinkite aparatą ir komandą.",
           "ble_connect_timeout": "BLE ryšio užmezgimo skirtasis laikas (numatytasis: 15s)",
           "pair_timeout": "BLE susiejimo skirtasis laikas sąrankos metu (numatytasis: 30s)",
           "recipe_retries": "Pakartotinių bandymų skaičius recepto skaitymo/rašymo operacijoms (numatytasis: 3)",

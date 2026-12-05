@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .brands.base import BrandProfile
+    from .debug_trace import TraceBuffer
 from dataclasses import dataclass, field
 
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
@@ -210,6 +211,13 @@ class AlphanumericValue:
         return cls(vid, val)
 
 
+def encode_numerical_request(register: int, value: int | None = None) -> bytes:
+    """Encode the application payload shared by HR/HW requests and previews."""
+    if value is None:
+        return struct.pack(">h", register)
+    return struct.pack(">hi", register, value)
+
+
 class CommandAborted(Exception):
     """A queued write no longer satisfies its transmission precondition."""
 
@@ -262,7 +270,9 @@ class EugsterProtocol:
         self._frame_futures: dict[str, asyncio.Future] = {}
         self._frame_response_ids: dict[str, int] = {}
         self._ack_future: asyncio.Future | None = None
+        self._last_action_ack: asyncio.Future | None = None
         self.last_valid_status_at: float | None = None
+        self._last_status_monotonic: float | None = None
         self._on_status: Callable[[MachineStatus], None] | None = None
         self._lock = asyncio.Lock()
         self._handshake_done = asyncio.Event()
@@ -270,6 +280,7 @@ class EugsterProtocol:
         # Decoded-frame ring buffer for diagnostics (post-RC4 payloads).
         # Bounded at 200 entries to keep memory predictable.
         self._frame_log: deque[dict] = deque(maxlen=200)
+        self.debug_trace: TraceBuffer | None = None
         self._init_encryption()
 
     @property
@@ -480,6 +491,14 @@ class EugsterProtocol:
 
     def _dispatch_frame(self, command: str, payload: bytes) -> None:
         """Dispatch parsed frame to handler."""
+        if self.debug_trace is not None:
+            expected = self._frame_response_ids.get(command)
+            pending = self._ack_future if command in (CMD_ACK, CMD_NACK) else self._frame_futures.get(command)
+            matching = pending is not None and not pending.done() and (
+                expected is None or payload[:2] == struct.pack(">h", expected)
+            )
+            self.debug_trace.record(self._brand.brand_slug, "rx", command, payload,
+                                    "possible_response" if matching else "unsolicited_or_late")
         # Record every decoded frame in the ring buffer so the diagnostics
         # download captures a recent trace. ACK / NACK have empty payloads
         # and are skipped to keep the buffer focused on data frames.
@@ -516,6 +535,9 @@ class EugsterProtocol:
             )
             if len(payload) >= 8:
                 self.last_valid_status_at = time.time()
+                self._last_status_monotonic = time.monotonic()
+                if self._last_action_ack is not None and self._last_action_ack.done():
+                    self._last_action_ack = None
             if self._on_status:
                 self._on_status(status)
 
@@ -625,13 +647,24 @@ class EugsterProtocol:
             _LOGGER.error("HU handshake timeout")
             return False
 
+    def has_recent_status(self, max_age: float) -> bool:
+        """Check the age of this connection's last complete HX against a monotonic clock."""
+        received = self._last_status_monotonic
+        return received is not None and 0 <= time.monotonic() - received <= max_age
+
+    @property
+    def awaiting_action_status(self) -> bool:
+        """A machine action needs a new, full HX after its acknowledgement or timeout."""
+        return self._last_action_ack is not None
+
     async def send_and_wait_ack(
         self,
         command: str,
         payload: bytes | None,
         write_func: Callable[[bytes], Awaitable[None]],
         retries: int = 2,
-        *, send_guard: Callable[[], bool] | None = None,
+        *, send_guard: Callable[[], bool] | None = None, raise_on_timeout: bool = False,
+        changes_process: bool = False,
     ) -> bool:
         """Send a write command, checking any guard inside the lock on every attempt."""
         frame = self.build_frame(command, payload)
@@ -643,10 +676,13 @@ class EugsterProtocol:
                     return False
                 loop = asyncio.get_running_loop()
                 self._ack_future = loop.create_future()
+                if changes_process:
+                    # Keep this attempt's future until HX follows its ACK (or timeout).
+                    # A later setting write may already own the shared _ack_future.
+                    self._last_action_ack = self._ack_future
 
                 try:
-                    for chunk in chunks:
-                        await write_func(chunk)
+                    await self._write_application_frame(command, payload, chunks, write_func)
                     return await asyncio.wait_for(self._ack_future, timeout=self._frame_timeout)
                 except CommandAborted:
                     return False
@@ -661,8 +697,21 @@ class EugsterProtocol:
                 _LOGGER.debug("ACK timeout for %s, retrying (%d/%d)", command, attempt + 1, retries)
                 await asyncio.sleep(0.3)
 
+        if raise_on_timeout:
+            raise TimeoutError("No acknowledgement received")
         _LOGGER.warning("ACK timeout for %s after %d attempts", command, retries)
         return False
+
+    async def _write_application_frame(
+        self, command: str, payload: bytes | None, chunks: list[bytes],
+        write_func: Callable[[bytes], Awaitable[None]],
+    ) -> None:
+        """Observe submission only when transport accepts all chunks in the same trace."""
+        trace = self.debug_trace
+        for chunk in chunks:
+            await write_func(chunk)
+        if trace is not None and trace is self.debug_trace:
+            trace.record(self._brand.brand_slug, "tx", command, payload or b"", "request")
 
     async def send_and_wait_response(
         self,
@@ -691,8 +740,7 @@ class EugsterProtocol:
             try:
                 frame = self.build_frame(command, payload)
                 chunks = self.chunk_for_ble(frame)
-                for chunk in chunks:
-                    await write_func(chunk)
+                await self._write_application_frame(command, payload, chunks, write_func)
 
                 return await asyncio.wait_for(future, timeout=effective_timeout)
             except asyncio.TimeoutError:
@@ -752,7 +800,7 @@ class EugsterProtocol:
 
     async def read_numerical(self, write_func, value_id: int) -> int | None:
         """Read a numeric register, ignoring late replies for other IDs."""
-        payload = struct.pack(">h", value_id)
+        payload = encode_numerical_request(value_id)
         data = await self.send_and_wait_response(
             CMD_READ_NUMERICAL, payload, write_func, expected_id=value_id,
         )
@@ -786,8 +834,15 @@ class EugsterProtocol:
             return result
         return None
 
-    async def write_numerical(self, write_func, value_id: int, value: int) -> bool:
-        payload = struct.pack(">hi", value_id, value)
+    async def write_numerical(
+        self, write_func, value_id: int, value: int, *, single_attempt: bool = False,
+    ) -> bool:
+        """Write a numeric setting, optionally reporting a single attempt's timeout."""
+        payload = encode_numerical_request(value_id, value)
+        if single_attempt:
+            return await self.send_and_wait_ack(
+                CMD_WRITE_NUMERICAL, payload, write_func, retries=1, raise_on_timeout=True,
+            )
         return await self.send_and_wait_ack(CMD_WRITE_NUMERICAL, payload, write_func)
 
     async def write_alphanumeric(self, write_func, value_id: int, value: str) -> bool:
@@ -841,7 +896,9 @@ class EugsterProtocol:
         if two_cups:
             struct.pack_into(">h", he_data, 6, 1)  # two cups flag
         payload = struct.pack(">h", process_value) + bytes(he_data)
-        return await self.send_and_wait_ack(CMD_START_PROCESS, payload, write_func)
+        return await self.send_and_wait_ack(
+            CMD_START_PROCESS, payload, write_func, changes_process=True,
+        )
 
     async def start_process_nivona(
         self, write_func, recipe_selector: int, brew_mode: int = 0x0B,
@@ -873,7 +930,7 @@ class EugsterProtocol:
         payload[5] = 0x00 if chilled or not use_temp_recipe else 0x01
         # Starting a drink is not idempotent: a lost ACK must not brew twice.
         return await self.send_and_wait_ack(
-            CMD_START_PROCESS, bytes(payload), write_func, retries=1,
+            CMD_START_PROCESS, bytes(payload), write_func, retries=1, changes_process=True,
         )
 
     async def execute_command(self, write_func, command_id: int) -> bool:
@@ -890,7 +947,9 @@ class EugsterProtocol:
         NOT NIVO 8000).
         """
         payload = _build_he_command_payload(command_id)
-        return await self.send_and_wait_ack(CMD_START_PROCESS, payload, write_func)
+        return await self.send_and_wait_ack(
+            CMD_START_PROCESS, payload, write_func, changes_process=True,
+        )
 
     async def prepare_write(self, write_func, process_code: int) -> bool:
         """Await one preparation ACK without retrying a physical operation."""
@@ -901,8 +960,11 @@ class EugsterProtocol:
         )
 
     async def cancel_process(self, write_func, process_value: int) -> bool:
+        """Cancel a process and require a subsequent status for debugger traffic."""
         payload = struct.pack(">h", process_value) + b"\x00\x00"
-        return await self.send_and_wait_ack(CMD_CANCEL_PROCESS, payload, write_func)
+        return await self.send_and_wait_ack(
+            CMD_CANCEL_PROCESS, payload, write_func, changes_process=True,
+        )
 
     async def reset_default(self, write_func, value_id: int) -> bool:
         """Send HD command to reset a register to its factory default.
@@ -926,7 +988,7 @@ class EugsterProtocol:
         """
         return await self.send_and_wait_ack(
             CMD_CONFIRM_PROMPT, b"\x00\x00\x00\x00", write_func,
-            send_guard=send_guard,
+            send_guard=send_guard, changes_process=True,
         )
 
 

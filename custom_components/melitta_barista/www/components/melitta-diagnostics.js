@@ -59,6 +59,8 @@ class MelittaDiagnostics extends LitElement {
 
   async _load() {
     if (!this.hass || !this.entryId) return;
+    const entryId = this.entryId;
+    const request = this._request = (this._request || 0) + 1;
     try {
       const [diag, llm] = await Promise.all([
         this.hass.callWS({
@@ -67,11 +69,13 @@ class MelittaDiagnostics extends LitElement {
         }),
         this.hass.callWS({ type: "melitta_barista/diagnostics/llm_calls" }),
       ]);
+      if (request !== this._request || this.entryId !== entryId || !this.isConnected) return;
+      this._loadedEntry = entryId;
       this._data = diag;
       this._llmCalls = llm.llm_calls || [];
       this._error = "";
     } catch (e) {
-      this._error = e.message || String(e);
+      if (request === this._request && this.entryId === entryId) this._error = e.message || String(e);
     }
   }
 
@@ -223,7 +227,7 @@ class MelittaDiagnostics extends LitElement {
     if (this._error) {
       return html`<div class="error">${this._t("common.error")}: ${this._error}</div>`;
     }
-    if (!this._data) {
+    if (!this._data || this._loadedEntry !== this.entryId) {
       return html`<div class="hint">${this._t("common.loading")}</div>`;
     }
     if (!this._data.available) {
@@ -239,6 +243,10 @@ class MelittaDiagnostics extends LitElement {
           </button>
         </header>
         ${this._renderConfig()}
+        ${this._data.debugger_available ? html`<melitta-ble-debugger
+          .hass=${this.hass} .entryId=${this.entryId} .lang=${this.lang}
+          .brand=${this._data.brand} .model=${this._data.debugger_model}
+          .connected=${!!this._data.bluetooth?.connected}></melitta-ble-debugger>` : ""}
 
         <h3>${this._t("diag.recent_errors")}</h3>
         ${this._renderErrors()}

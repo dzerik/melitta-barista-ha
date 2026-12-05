@@ -89,6 +89,7 @@
         "title": "Geavanceerde instellingen",
         "description": "BLE-verbindingsparameters configureren (wijzig alleen bij verbindingsproblemen)",
         "data": {
+          "ble_debugger": "BLE-debugger voor deze machine inschakelen",
           "ble_connect_timeout": "BLE-verbindingstimeout (seconden)",
           "pair_timeout": "Koppelings-timeout (seconden)",
           "recipe_retries": "Recept lees-/schrijfpogingen",
@@ -98,6 +99,7 @@
           "auto_sync_daily_time": "Dagelijkse synchronisatietijd (HH:MM)"
         },
         "data_description": {
+          "ble_debugger": "⚠ Opdrachten worden rechtstreeks naar de koffiemachine gestuurd. Een gewijzigde instelling kan de volgende handeling beïnvloeden. Controleer de machine en opdracht vóór het verzenden.",
           "ble_connect_timeout": "Timeout voor het opzetten van de BLE-verbinding (standaard: 15s)",
           "pair_timeout": "Timeout voor BLE-koppeling tijdens installatie (standaard: 30s)",
           "recipe_retries": "Aantal pogingen voor recept lees-/schrijfbewerkingen (standaard: 3)",

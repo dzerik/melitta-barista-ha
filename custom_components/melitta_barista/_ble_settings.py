@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
+from functools import partial
 from typing import TYPE_CHECKING
 
 from bleak.exc import BleakError
@@ -25,26 +27,42 @@ class BleSettingsMixin(_MixinBase):
 
     # Numerical settings
 
-    async def read_setting(self, setting_id: int) -> int | None:
+    async def read_setting(
+        self, setting_id: int, *, send_guard: Callable[[], bool] | None = None,
+    ) -> int | None:
         """Read a setting only when its model-specific meaning is known."""
         if not self.connected or not self._brand.can_read_setting(self._capabilities, setting_id):
             return None
-        return await self._protocol.read_numerical(self._write_ble, setting_id)
+        writer = partial(self._write_ble, send_guard=send_guard) if send_guard else self._write_ble
+        return await self._protocol.read_numerical(writer, setting_id)
 
-    async def read_statistic(self, stat_id: int) -> int | None:
+    async def read_statistic(
+        self, stat_id: int, *, send_guard: Callable[[], bool] | None = None,
+    ) -> int | None:
         """Read an unmodified HR value declared by the current model's statistics."""
         caps = self._capabilities
         if not self.connected or caps is None or not any(
             descriptor.stat_id == stat_id for descriptor in caps.stats
         ):
             return None
-        return await self._protocol.read_numerical(self._write_ble, stat_id)
+        writer = partial(self._write_ble, send_guard=send_guard) if send_guard else self._write_ble
+        return await self._protocol.read_numerical(writer, stat_id)
 
-    async def write_setting(self, setting_id: int, value: int) -> bool:
-        """Validate setting codes and serialize any preparation with the write."""
+    async def write_setting(
+        self, setting_id: int, value: int, *, send_guard: Callable[[], bool] | None = None,
+    ) -> bool:
+        """Validate settings and serialize preparation; guarded writes get a single attempt."""
         if not self.connected:
             return False
         value = self._brand.validate_setting(self._capabilities, setting_id, value)
+        if send_guard is not None:
+            writer = partial(self._write_ble, send_guard=send_guard)
+            async with self._brew_lock:
+                if not await self._prepare_recipe_write(writer):
+                    return False
+                return await self._protocol.write_numerical(
+                    writer, setting_id, value, single_attempt=True,
+                )
         if self._capabilities and self._capabilities.recipe_write_precondition is not None:
             async with self._brew_lock:
                 if not await self._prepare_recipe_write():

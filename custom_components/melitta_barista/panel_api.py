@@ -28,6 +28,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 
+from . import debug_ws
 from .ai_recipes import LLM_TIMEOUT
 from .const import (
     API_VERSION,
@@ -497,6 +498,8 @@ def _ws_diagnostics(hass: HomeAssistant, connection, msg) -> None:
         "address": client.address,
         "brand": entry.data.get("brand"),
         "proxy": proxy,
+        "debugger_available": debug_ws.available(entry),
+        "debugger_model": getattr(client, "model_name", None),
         "bluetooth": bluetooth_observations(client, sightings),
         "scanner_names": {item.source: item.name for item in sightings},
         "poll_interval": getattr(client, "_poll_interval", None),
@@ -2284,6 +2287,7 @@ def async_register_panel_websocket(hass: HomeAssistant) -> None:
     if domain_data.get("panel_api_registered"):
         return
 
+    debug_ws.register_commands(hass)
     async_register_command(hass, _ws_api_info)
     async_register_command(hass, _wrap_sync_with_schema(_ws_status, _STATUS_SCHEMA))
     async_register_command(

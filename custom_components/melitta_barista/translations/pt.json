@@ -89,6 +89,7 @@
         "title": "Definições avançadas",
         "description": "Configurar parâmetros de conexão BLE (alterar apenas se tiver problemas de conexão)",
         "data": {
+          "ble_debugger": "Ativar o depurador BLE desta máquina",
           "ble_connect_timeout": "Tempo limite de conexão BLE (segundos)",
           "pair_timeout": "Tempo limite de emparelhamento (segundos)",
           "recipe_retries": "Tentativas de leitura/escrita de receita",
@@ -98,6 +99,7 @@
           "auto_sync_daily_time": "Hora diária da sincronização automática (HH:MM)"
         },
         "data_description": {
+          "ble_debugger": "⚠ Os comandos são enviados diretamente para a máquina de café. Alterar uma definição pode afetar a operação seguinte. Verifique a máquina e o comando antes de enviar.",
           "ble_connect_timeout": "Tempo limite para o estabelecimento da conexão BLE (predefinido: 15s)",
           "pair_timeout": "Tempo limite para emparelhamento BLE durante a configuração (predefinido: 30s)",
           "recipe_retries": "Número de tentativas para operações de leitura/escrita de receita (predefinido: 3)",

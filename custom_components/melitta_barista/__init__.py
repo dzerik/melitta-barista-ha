@@ -8,6 +8,7 @@ import os.path
 import pathlib
 from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
+from functools import partial
 from typing import Any
 
 from bleak.exc import BleakError
@@ -47,7 +48,7 @@ from .scanner_reach import observation_timestamp
 # the event loop. A first-time lazy import inside async_setup_entry trips
 # HA's blocking-call detector (issue #34). Module (not symbol) imports keep
 # `mock.patch("...sommelier_api._async_get_db")`-style test patches working.
-from . import panel_api, sommelier_api
+from . import debug_ws, panel_api, sommelier_api
 from .const import (
     DOMAIN,
     DEFAULT_POLL_INTERVAL,
@@ -59,6 +60,8 @@ from .const import (
     CONF_MAX_CONSECUTIVE_ERRORS,
     CONF_FRAME_TIMEOUT,
     CONF_BLE_CONNECT_TIMEOUT,
+    CONF_BLE_DEBUGGER,
+    CONF_PAIR_TIMEOUT,
     CONF_RECIPE_RETRIES,
     CONF_INITIAL_CONNECT_DELAY,
     CONF_AUTO_CONFIRM_PROMPTS,
@@ -73,6 +76,7 @@ from .const import (
     DEFAULT_MAX_CONSECUTIVE_ERRORS,
     DEFAULT_FRAME_TIMEOUT,
     DEFAULT_BLE_CONNECT_TIMEOUT,
+    DEFAULT_PAIR_TIMEOUT,
     DEFAULT_RECIPE_RETRIES,
     DEFAULT_INITIAL_CONNECT_DELAY,
     DEFAULT_AUTO_CONFIRM_PROMPTS,
@@ -1742,7 +1746,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await _async_register_panel(hass)
     _LOGGER.debug("[TIMING] %s register_panel: %.0fms", address, (_time_perf_counter() - _t0) * 1000)
 
-    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    listener = partial(_async_update_listener, configured=_runtime_configuration(entry))
+    entry.async_on_unload(entry.add_update_listener(listener))
 
     # Connect in a *background* task so HA's startup doesn't wait for our
     # infinite reconnect loop to finish. async_create_task tracks tasks in
@@ -2347,6 +2352,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
+    debug_ws.clear_entry(hass, entry.entry_id, unload=True)
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
     if unload_ok:
@@ -2392,12 +2398,30 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return unload_ok
 
 
-async def _async_update_listener(
-    hass: HomeAssistant, entry: ConfigEntry
-) -> None:
-    """Handle options update.
+def _runtime_configuration(entry: ConfigEntry) -> dict[str, Any]:
+    """Return effective entry settings that require recreating the BLE client."""
+    config = entry.as_dict()
+    config.pop("modified_at", None)
+    # HA materializes every default shown on the advanced form on submission.
+    # Switching only the debugger should leave the existing connection running.
+    config["options"] = {
+        CONF_BLE_CONNECT_TIMEOUT: DEFAULT_BLE_CONNECT_TIMEOUT,
+        CONF_PAIR_TIMEOUT: DEFAULT_PAIR_TIMEOUT,
+        CONF_RECIPE_RETRIES: DEFAULT_RECIPE_RETRIES,
+        CONF_INITIAL_CONNECT_DELAY: DEFAULT_INITIAL_CONNECT_DELAY,
+        CONF_AUTO_SYNC_CLOCK: DEFAULT_AUTO_SYNC_CLOCK,
+        CONF_AUTO_SYNC_DRIFT_MINUTES: DEFAULT_AUTO_SYNC_DRIFT_MINUTES,
+        CONF_AUTO_SYNC_DAILY_TIME: DEFAULT_AUTO_SYNC_DAILY_TIME,
+        **entry.options,
+    }
+    config["options"].pop(CONF_BLE_DEBUGGER, None)
+    return config
 
-    Triggers a full reload of the config entry, which destroys and
-    recreates the ClockSyncCoordinator with the new options.
-    """
-    await hass.config_entries.async_reload(entry.entry_id)
+
+async def _async_update_listener(
+    hass: HomeAssistant, entry: ConfigEntry, *, configured: dict[str, Any]
+) -> None:
+    """Revoke debugger sessions and reload when the runtime configuration changes."""
+    debug_ws.clear_entry(hass, entry.entry_id)
+    if _runtime_configuration(entry) != configured:
+        await hass.config_entries.async_reload(entry.entry_id)

@@ -89,6 +89,7 @@
         "title": "Lisäasetukset",
         "description": "Määritä BLE-yhteysparametrit (muuta vain yhteysongelmissa)",
         "data": {
+          "ble_debugger": "Ota tämän koneen BLE-virheenkorjaus käyttöön",
           "ble_connect_timeout": "BLE-yhteyden aikakatkaisu (sekuntia)",
           "pair_timeout": "Pariliitoksen aikakatkaisu (sekuntia)",
           "recipe_retries": "Reseptin luku-/kirjoitusyritykset",
@@ -98,6 +99,7 @@
           "auto_sync_daily_time": "Automaattisynkronoinnin päivittäinen aika (HH:MM)"
         },
         "data_description": {
+          "ble_debugger": "⚠ Komennot lähetetään suoraan kahvikoneelle. Asetuksen muuttaminen voi vaikuttaa seuraavaan toimintoon. Tarkista kone ja komento ennen lähettämistä.",
           "ble_connect_timeout": "BLE-yhteyden muodostuksen aikakatkaisu (oletus: 15s)",
           "pair_timeout": "BLE-pariliitoksen aikakatkaisu asennuksen aikana (oletus: 30s)",
           "recipe_retries": "Uudelleenyritysten määrä reseptin luku-/kirjoitusoperaatioille (oletus: 3)",

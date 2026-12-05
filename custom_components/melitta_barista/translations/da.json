@@ -89,6 +89,7 @@
         "title": "Avancerede indstillinger",
         "description": "Konfigurér BLE-forbindelsesparametre (ændr kun ved forbindelsesproblemer)",
         "data": {
+          "ble_debugger": "Aktivér BLE-fejlfinding for denne maskine",
           "ble_connect_timeout": "BLE-forbindelsestimeout (sekunder)",
           "pair_timeout": "Parringstimeout (sekunder)",
           "recipe_retries": "Opskrift læse-/skriveforsøg",
@@ -98,6 +99,7 @@
           "auto_sync_daily_time": "Dagligt tidspunkt for automatisk synkronisering (HH:MM)"
         },
         "data_description": {
+          "ble_debugger": "⚠ Kommandoer sendes direkte til kaffemaskinen. En ændret indstilling kan påvirke dens næste handling. Kontrollér maskinen og kommandoen, før du sender.",
           "ble_connect_timeout": "Timeout for etablering af BLE-forbindelse (standard: 15s)",
           "pair_timeout": "Timeout for BLE-parring under opsætning (standard: 30s)",
           "recipe_retries": "Antal genforsøg for opskrift læse-/skriveoperationer (standard: 3)",

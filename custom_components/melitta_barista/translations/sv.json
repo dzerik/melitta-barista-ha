@@ -89,6 +89,7 @@
         "title": "Avancerade inställningar",
         "description": "Konfigurera BLE-anslutningsparametrar (ändra bara vid anslutningsproblem)",
         "data": {
+          "ble_debugger": "Aktivera BLE-felsökning för den här maskinen",
           "ble_connect_timeout": "BLE-anslutningstimeout (sekunder)",
           "pair_timeout": "Parkopplingstimeout (sekunder)",
           "recipe_retries": "Receptläs-/skrivförsök",
@@ -98,6 +99,7 @@
           "auto_sync_daily_time": "Daglig synkronisering (HH:MM)"
         },
         "data_description": {
+          "ble_debugger": "⚠ Kommandon skickas direkt till kaffemaskinen. En ändrad inställning kan påverka nästa åtgärd. Kontrollera maskinen och kommandot innan du skickar.",
           "ble_connect_timeout": "Timeout för BLE-anslutningsetablering (standard: 15s)",
           "pair_timeout": "Timeout för BLE-parkoppling vid installation (standard: 30s)",
           "recipe_retries": "Antal försök för receptläsning/-skrivning (standard: 3)",

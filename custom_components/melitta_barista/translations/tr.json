@@ -89,6 +89,7 @@
         "title": "Gelişmiş Ayarlar",
         "description": "BLE bağlantı parametrelerini yapılandırın (yalnızca bağlantı sorunları yaşıyorsanız değiştirin)",
         "data": {
+          "ble_debugger": "Bu makine için BLE hata ayıklayıcısını etkinleştir",
           "ble_connect_timeout": "BLE bağlantı zaman aşımı (saniye)",
           "pair_timeout": "Eşleştirme zaman aşımı (saniye)",
           "recipe_retries": "Tarif okuma/yazma denemeleri",
@@ -98,6 +99,7 @@
           "auto_sync_daily_time": "Otomatik eşitlemenin günlük saati (HH:MM)"
         },
         "data_description": {
+          "ble_debugger": "⚠ Komutlar doğrudan kahve makinesine gönderilir. Bir ayarı değiştirmek sonraki işlemi etkileyebilir. Göndermeden önce makineyi ve komutu kontrol edin.",
           "ble_connect_timeout": "BLE bağlantı kurulumu zaman aşımı (varsayılan: 15s)",
           "pair_timeout": "Kurulum sırasında BLE eşleştirme zaman aşımı (varsayılan: 30s)",
           "recipe_retries": "Tarif okuma/yazma işlemleri için yeniden deneme sayısı (varsayılan: 3)",

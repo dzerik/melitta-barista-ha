@@ -152,6 +152,7 @@
         "title": "Advanced Settings",
         "description": "Configure BLE connection parameters (change only if you experience connection issues)",
         "data": {
+          "ble_debugger": "Enable the BLE debugger for this machine",
           "ble_connect_timeout": "BLE connection timeout (seconds)",
           "pair_timeout": "Pairing timeout (seconds)",
           "recipe_retries": "Recipe read/write retries",
@@ -161,6 +162,7 @@
           "auto_sync_daily_time": "Auto-sync daily time (HH:MM)"
         },
         "data_description": {
+          "ble_debugger": "⚠ Live commands communicate with your coffee machine. Changing a setting can affect its next operation. Check the selected machine and command before sending.",
           "ble_connect_timeout": "Timeout for BLE connection establishment (default: 15s)",
           "pair_timeout": "Timeout for BLE pairing during setup (default: 30s)",
           "recipe_retries": "Number of retry attempts for recipe read/write operations (default: 3)",
