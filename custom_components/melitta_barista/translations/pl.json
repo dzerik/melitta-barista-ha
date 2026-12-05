@@ -490,14 +490,17 @@
       },
       "language": {
         "name": "language"
+      },
+      "energy_saving": {
+        "name": "Opóźnienie trybu oszczędzania energii"
+      },
+      "auto_off_after": {
+        "name": "Automatyczne wyłączenie po"
       }
     },
     "number": {
       "water_hardness": {
         "name": "Twardość wody"
-      },
-      "auto_off_after": {
-        "name": "Automatyczne wyłączenie po"
       },
       "brew_temperature": {
         "name": "Temperatura parzenia"
@@ -522,9 +525,6 @@
       }
     },
     "switch": {
-      "energy_saving": {
-        "name": "Oszczędzanie energii"
-      },
       "auto_bean_select": {
         "name": "Automatyczny wybór ziaren"
       },

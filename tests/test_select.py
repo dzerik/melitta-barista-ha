@@ -190,3 +190,85 @@ async def test_blend_selects_hidden_for_single_hopper(
     await _setup_integration(hass, mock_entry, client)
 
     assert _blend_unique_ids(hass) == []
+
+
+@pytest.mark.parametrize(
+    ("key", "register", "options"),
+    [
+        ("auto_off_after", 13, ["9 min", "30 min", "1 h", "4 h", "8 h", "16 h"]),
+        ("energy_saving", 12, ["3 min", "30 min", "1 h", "2 h", "4 h"]),
+    ],
+)
+async def test_melitta_power_timer_reads_and_writes_presets(hass, mock_entry, key, register, options):
+    client = _mock_client()
+    client.firmware_version = "02590029014"
+    client.read_setting = AsyncMock(side_effect=lambda setting_id: 4 if setting_id == register else None)
+    client.write_setting = AsyncMock(return_value=True)
+    await _setup_integration(hass, mock_entry, client)
+
+    state = next((s for s in hass.states.async_all("select") if s.entity_id.endswith("_" + key)), None)
+    assert state is not None
+    assert state.state == options[4]
+    assert state.attributes["options"] == options
+    for code, label in enumerate(options):
+        await hass.services.async_call("select", "select_option", {"entity_id": state.entity_id, "option": label}, blocking=True)
+        client.write_setting.assert_awaited_with(register, code)
+        assert hass.states.get(state.entity_id).state == label
+    client.write_setting.return_value = False
+    await hass.services.async_call("select", "select_option", {"entity_id": state.entity_id, "option": options[0]}, blocking=True)
+    assert hass.states.get(state.entity_id).state == options[-1]
+
+
+@pytest.mark.parametrize(("firmware", "last_option"), [
+    ("02590021007", "Off"), ("02590021008", "16 h"), (None, None),
+])
+async def test_auto_off_firmware_dependent_code(hass, mock_entry, firmware, last_option):
+    client = _mock_client()
+    client.firmware_version = firmware
+    client.read_setting = AsyncMock(side_effect=lambda setting_id: 5 if setting_id == 13 else None)
+    await _setup_integration(hass, mock_entry, client)
+    state = next((s for s in hass.states.async_all("select") if s.entity_id.endswith("_auto_off_after")), None)
+    assert state is not None
+    assert state.state == (last_option or "unknown")
+    assert state.attributes["options"][5:] == ([last_option] if last_option else [])
+
+
+@pytest.mark.parametrize("register,value", [(13, 60), (13, -1), (12, 5), (12, 1.5)])
+def test_melitta_rejects_invalid_power_timer_codes(register, value):
+    from custom_components.melitta_barista.brands import MelittaProfile
+    with pytest.raises(ValueError):
+        MelittaProfile.validate_setting(None, register, value)
+
+
+async def test_auto_off_options_refresh_on_existing_entity_after_reconnect(hass, mock_entry):
+    client = _mock_client()
+    client.firmware_version = None
+    client.read_setting = AsyncMock(side_effect=lambda setting_id: 5 if setting_id == 13 else None)
+    client.write_setting = AsyncMock(return_value=True)
+    await _setup_integration(hass, mock_entry, client)
+
+    state = next(s for s in hass.states.async_all("select") if s.entity_id.endswith("_auto_off_after"))
+    assert state.state == "unknown"
+    from custom_components.melitta_barista.select import MelittaTimerSelect
+
+    reconnect = next(
+        callback for (callback,), _ in client.add_connection_callback.call_args_list
+        if isinstance(getattr(callback, "__self__", None), MelittaTimerSelect)
+        and callback.__self__.unique_id.endswith("_auto_off_after")
+    )
+    for firmware, option in (("02590021007", "Off"), ("02590029014", "16 h")):
+        client.connected = False
+        reconnect(False)
+        assert hass.states.get(state.entity_id).state == "unavailable"
+        client.firmware_version = firmware
+        client.connected = True
+        reconnect(True)
+        await hass.async_block_till_done()
+        updated = hass.states.get(state.entity_id)
+        assert updated.state == option
+        assert updated.attributes["options"][-1] == option
+        await hass.services.async_call(
+            "select", "select_option", {"entity_id": state.entity_id, "option": option},
+            blocking=True,
+        )
+        client.write_setting.assert_awaited_with(13, 5)

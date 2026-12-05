@@ -27,19 +27,19 @@ PARALLEL_UPDATES = 0  # BLE: single connection, serialize via locks
 
 _LOGGER = logging.getLogger("melitta_barista")
 
-# Boolean machine-setting entities, derived from the shared
-# MELITTA_SETTING_TABLES in const.py (single source for entities and the
-# UI-contract settings builder — UI Contract §5.2 rule 9 / §9.1.2.5).
-# Entity ids, names, icons and behaviour are byte-identical to the
-# pre-move hand-coded list.
-SWITCH_DEFINITIONS: list[dict] = [
-    {
+def _switch_definition(row: dict) -> dict:
+    """Translate a switch setting row into a Home Assistant entity definition."""
+    return {
         "id": row["id"],
         "name": row["name"],
         "icon": row["icon"],
         "category": EntityCategory.CONFIG,
         "ts_only": row["ts_only"],
     }
+
+
+SWITCH_DEFINITIONS: list[dict] = [
+    _switch_definition(row)
     for row in MELITTA_SETTING_TABLES
     if row["control"] == "switch"
 ]
@@ -83,9 +83,13 @@ async def async_setup_entry(
     client.add_connection_callback(on_connected)
     entry.async_on_unload(lambda: client.remove_connection_callback(on_connected))
 
+    definitions = SWITCH_DEFINITIONS + [
+        _switch_definition(row) for row in client.brand.additional_generic_settings
+        if row["control"] == "switch"
+    ]
     entities = [
         MelittaSettingSwitch(client, entry, name, defn)
-        for defn in SWITCH_DEFINITIONS
+        for defn in definitions
         if int(defn["id"]) not in excluded and not (
             defn["ts_only"]
             and client.machine_type == MachineType.BARISTA_T

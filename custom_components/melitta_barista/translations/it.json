@@ -490,14 +490,17 @@
       },
       "language": {
         "name": "language"
+      },
+      "energy_saving": {
+        "name": "Ritardo del risparmio energetico"
+      },
+      "auto_off_after": {
+        "name": "Spegnimento auto dopo"
       }
     },
     "number": {
       "water_hardness": {
         "name": "Durezza dell'acqua"
-      },
-      "auto_off_after": {
-        "name": "Spegnimento auto dopo"
       },
       "brew_temperature": {
         "name": "Temperatura di erogazione"
@@ -522,9 +525,6 @@
       }
     },
     "switch": {
-      "energy_saving": {
-        "name": "Risparmio energetico"
-      },
       "auto_bean_select": {
         "name": "Selezione auto chicchi"
       },

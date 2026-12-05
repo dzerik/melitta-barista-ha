@@ -158,6 +158,7 @@ class MelittaBaristaConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the config flow for Melitta and Nivona coffee machines."""
 
     VERSION = 3
+    MINOR_VERSION = 2
 
     @staticmethod
     @callback

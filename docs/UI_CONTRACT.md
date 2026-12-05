@@ -2415,8 +2415,8 @@ Rules:
   Nivona is 0-based (`0→soft … 3→very_hard`) — resolving the cross-surface
   divergence as data instead of client special-casing.
 * `options[].label` **mirrors the select entity's current option strings,
-  derived at build time from the descriptor tables in
-  `brands/nivona/_options.py`** (single source; the byte-equality pytest is
+  derived at build time from the same setting tables as the entities**
+  (including Melitta's firmware-dependent timer choices; the byte-equality pytest is
   structural, not aspirational). Changing an option string is an
   **entity-layer breaking change** (users' HA automations match on it),
   governed outside this contract; contract clients are unaffected by any
@@ -2435,14 +2435,16 @@ Rules:
   fan-out costs **zero** extra i18n keys. All other option tables ship
   `token: null` + label-only in 0.93; tokenizing further tables later is
   additive.
-* A number entry without `levels` (e.g. `auto_off_after`, `language`) is a
+* A number entry without `levels` (e.g. `language`) is a
   plain numeric control; clients MUST NOT invent level labels for it.
 
 #### 9.1.2 Token, binding, and gating rules (normative)
 
 1. `setting` tokens are byte-equal to the entity suffixes clients already
    address — **and this equality is test-enforced, not "by construction"**:
-   * *Melitta:* suffixes derive from slugified English entity names; the Zone
+   * *Melitta:* suffixes match the slugified English names in the settings
+     table. Timer selects explicitly set this suffix as their suggested
+     object ID so their entity names can be translated. The Zone
      I-J pytest pins `slugify(name) == token` for every
      `MELITTA_SETTING_TABLES` row (`energy_saving`, `auto_bean_select`,
      `rinsing_disabled`, `water_hardness`, `auto_off_after`,
@@ -2508,7 +2510,7 @@ Rules:
    parity is structural, and the §9.1.3 table below documents it. Nivona
    descriptor entries serve `mdi:tune`.
 
-#### 9.1.3 Contents served in 0.93 (normative tables)
+#### 9.1.3 Settings descriptors (normative tables)
 
 Group order: `brew, water, power, system`, then unknown groups in served
 order. Group headers localize via `settings._groups.<group>`.
@@ -2522,12 +2524,20 @@ order. Group headers localize via `settings._groups.<group>`.
 | `water_hardness` | 11 | number | water | `number` / `water_hardness` | 1–4/1, slider, levels `soft medium hard very_hard` | mdi:water-opacity |
 | `filter` | 91 | number | water | `number` / `filter` | 0–1/1, slider, levels `off on` | mdi:filter-outline |
 | `rinsing_disabled` | 18 | switch | water | `switch` / `rinsing_disabled` | | mdi:water-off |
-| `energy_saving` | 12 | switch | power | `switch` / `energy_saving` | | mdi:leaf |
-| `auto_off_after` | 13 | number | power | `number` / `auto_off_after` | 15–240/15, box, unit `min`, no levels | mdi:timer-off-outline |
+| `energy_saving` | 12 | select | power | `select` / `energy_saving` | 0 = 3 min, 1 = 30 min, 2 = 1 h, 3 = 2 h, 4 = 4 h | mdi:leaf |
+| `auto_off_after` | 13 | select | power | `select` / `auto_off_after` | 0 = 9 min, 1 = 30 min, 2 = 1 h, 3 = 4 h, 4 = 8 h; code 5 depends on firmware | mdi:timer-off-outline |
 | `language` | 15 | number | system | `number` / `language` | 0–15/1, box, **no levels** (register mapping unverified — issue #10 79x precedent; served numeric-only) | mdi:translate |
 
+Both Melitta timers measure inactivity. For auto-off, firmware builds below
+21008 expose code 5 as `Off` (token `off`). Builds starting at 21008 expose
+the same code as `16 h`. Until the build is known, the descriptor offers only
+codes 0–4. Duration options have `token: null`. Clients display the served
+labels and send the selected label to `select.select_option` (§9.1.6).
+Existing automations using the former switch or number must target the select
+and send a preset label.
+
 The icon column mirrors the entity icons in `MELITTA_SETTING_TABLES` (the
-values `switch.py`/`number.py` register today — including `mdi:water-opacity`
+values the entity platforms register, including `mdi:water-opacity`
 and `mdi:filter-outline`, which earlier drafts misquoted). Errata rule
 (extends the §6.2.2 errata precedent): where a client bundle icon differs
 (card `energy_saving` mdi:lightning-bolt), the served value — identical to
@@ -2575,7 +2585,7 @@ Seeding sources (reuse-first, per the §6.3.4 discipline):
 | keyspace | tokens | 29-language source today | 0.93 action |
 | --- | --- | --- | --- |
 | `settings.<setting>.label` | ~30 (8 Melitta + ~22 Nivona-key union) | integration dormant `entity.{switch,number,select}.<key>.name` blocks in `translations/*.json` — complete ×29 (the *dormant translated* blocks; distinct from the anchored name strings frozen by §9.1.2.1) | **port** under token keys |
-| `settings.<setting>.description` | 6 (`energy_saving`, `auto_bean_select`, `rinsing_disabled`, `water_hardness`, `auto_off_after`, `brew_temperature`) | PWA `src/locales` en/de/ru (switch descriptions + the number-setting `*_desc` keys the PWA already renders) | port 6 × 3 locales; sparse-others (allowed by §6.3.3 — en is complete) |
+| `settings.<setting>.description` | 6 (`energy_saving`, `auto_bean_select`, `rinsing_disabled`, `water_hardness`, `auto_off_after`, `brew_temperature`) | The two timer descriptions are authored in the integration for all 29 languages. The other four originated in the PWA's en/de/ru `src/locales` bundles. | The current served strings cover all 29 locales (§6.3.7). |
 | `settings.water_hardness.levels.*` (4), `settings.brew_temperature.levels.*` (3) | 7 | card `localize/languages/*.json` `settings.levels.*` — ×29, numeric-keyed | **port + re-key** numeric→token (`1`→`soft`, `0`→`low`, …); Nivona `water_hardness` options reuse the same 4 keys free |
 | `settings._levels.off` / `settings._levels.on` | 2 | none | **newly author** (trivial) + translate 29-way — covers filter + all ~10 off/on Nivona selects via the shared tier |
 | `settings._groups.*` | 4 | none | **newly author** + translate 29-way |
@@ -2614,11 +2624,15 @@ the test pins all eight):
                 { "value": 2, "token": "medium" },
                 { "value": 3, "token": "hard" },
                 { "value": 4, "token": "very_hard" } ] },
-  { "setting": "auto_off_after", "control": "number", "group": "power",
+  { "setting": "auto_off_after", "control": "select", "group": "power",
     "icon": "mdi:timer-off-outline",
-    "entity": { "domain": "number", "entity_suffix": "auto_off_after" },
-    "writable": true, "min": 15, "max": 240, "step": 15,
-    "unit": "min", "display": "box" }
+    "entity": { "domain": "select", "entity_suffix": "auto_off_after" },
+    "writable": true,
+    "options": [ { "value": 0, "token": null, "label": "9 min" },
+                 { "value": 1, "token": null, "label": "30 min" },
+                 { "value": 2, "token": null, "label": "1 h" },
+                 { "value": 3, "token": null, "label": "4 h" },
+                 { "value": 4, "token": null, "label": "8 h" } ] }
 ]
 ```
 
@@ -3131,7 +3145,10 @@ slot 312 still uses category `espresso` / profile 1, never base recipe 202.
 
 ### 9.4 Fingerprint, `strings_version`, and propagation
 
-* Per the §5.1 delta: **no new fingerprint inputs.** `settings` and
+* Melitta's auto-off preset list contributes to the fingerprint. Once the
+  firmware build resolves, clients refetch the contract to receive the
+  matching code-5 choice. Builds with identical choices share this input.
+* Other `settings` and
   `directkey` changes (machine-type refinement flipping `auto_bean_select` or
   the milk button; a release editing a table) are delivered through existing
   inputs (`machine_type`, `family_key`, `model_name`, `supported_extensions`,

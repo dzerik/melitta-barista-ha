@@ -490,14 +490,17 @@
       },
       "language": {
         "name": "language"
+      },
+      "energy_saving": {
+        "name": "Energijos taupymo delsa"
+      },
+      "auto_off_after": {
+        "name": "Auto išjungimas po"
       }
     },
     "number": {
       "water_hardness": {
         "name": "Vandens kietumas"
-      },
-      "auto_off_after": {
-        "name": "Auto išjungimas po"
       },
       "brew_temperature": {
         "name": "Ruošimo temperatūra"
@@ -522,9 +525,6 @@
       }
     },
     "switch": {
-      "energy_saving": {
-        "name": "Energijos taupymas"
-      },
       "auto_bean_select": {
         "name": "Automatinis pupelių pasirinkimas"
       },

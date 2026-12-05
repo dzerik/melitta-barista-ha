@@ -931,6 +931,43 @@ async def _async_repair_pairing(
     return True
 
 
+@callback
+def _async_migrate_timer_entities(
+    hass: HomeAssistant, entry: ConfigEntry, address: str,
+) -> None:
+    """Move local preferences from the retired timer controls to their selects."""
+    registry = er.async_get(hass)
+    replacements = {
+        ("switch", f"{address}_switch_12"): "energy_saving",
+        ("number", f"{address}_setting_13"): "auto_off_after",
+    }
+    for old in er.async_entries_for_config_entry(registry, entry.entry_id):
+        key = replacements.get((old.domain, old.unique_id))
+        if old.platform != DOMAIN or key is None:
+            continue
+        unique_id = f"{address}_setting_{key}"
+        if registry.async_get_entity_id("select", DOMAIN, unique_id) is None:
+            object_id = old.entity_id.split(".", 1)[1]
+            # Recent HA can regenerate the default ID from its saved naming metadata.
+            # Older registries cannot distinguish a custom prefix from the device name.
+            regenerate = getattr(registry, "async_regenerate_entity_id", None)
+            preserve_id = regenerate is None or regenerate(old) != old.entity_id
+            preferences = {
+                field: value for field in ("name", "icon", "aliases", "area_id", "labels", "categories")
+                if (value := getattr(old, field, None))
+            }
+            if preserve_id or preferences or old.disabled_by or old.hidden_by or entry.pref_disable_new_entities:
+                new = registry.async_get_or_create(
+                    "select", DOMAIN, unique_id, config_entry=entry, device_id=old.device_id,
+                    suggested_object_id=object_id, disabled_by=old.disabled_by, hidden_by=old.hidden_by,
+                )
+                if new.disabled_by != old.disabled_by:
+                    preferences["disabled_by"] = old.disabled_by
+                if preferences:
+                    registry.async_update_entity(new.entity_id, **preferences)
+        registry.async_remove(old.entity_id)
+
+
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Migrate config entries forward.
 
@@ -943,6 +980,8 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     therefore the wire reads) are unchanged; only the entity
     ``unique_id`` and slug change, so HA's statistics history follows
     the renames.
+
+    v3.1 → v3.2: move Melitta timer registry customizations to the replacement selects.
     """
     from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
 
@@ -1002,6 +1041,12 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         hass.config_entries.async_update_entry(entry, version=3)
         _LOGGER.info("Migrated entry %s to v3 (stat sensor slug renames)", entry.entry_id)
+
+    if entry.version == 3 and entry.minor_version < 2:
+        address = entry.data.get(CONF_ADDRESS, "")
+        if address and entry.data.get(CONF_BRAND, DEFAULT_BRAND) == DEFAULT_BRAND:
+            _async_migrate_timer_entities(hass, entry, address)
+        hass.config_entries.async_update_entry(entry, minor_version=2)
 
     return True
 

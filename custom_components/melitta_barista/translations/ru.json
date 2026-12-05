@@ -499,14 +499,17 @@
           "constant": "Постоянный",
           "intense": "Интенсивный"
         }
+      },
+      "energy_saving": {
+        "name": "Переход в энергосбережение через"
+      },
+      "auto_off_after": {
+        "name": "Автоотключение через"
       }
     },
     "number": {
       "water_hardness": {
         "name": "Жёсткость воды"
-      },
-      "auto_off_after": {
-        "name": "Автоотключение через"
       },
       "brew_temperature": {
         "name": "Температура"
@@ -531,9 +534,6 @@
       }
     },
     "switch": {
-      "energy_saving": {
-        "name": "Энергосбережение"
-      },
       "auto_bean_select": {
         "name": "Автовыбор зёрен"
       },

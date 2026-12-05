@@ -453,9 +453,33 @@ class MachineSettingId(IntEnum):
 # Melitta machine-setting tables (UI Contract §9.1, moved per §5.2 rule 9)
 # ---------------------------------------------------------------------------
 
-# Single source of truth for the Melitta switch/number setting entities
+MELITTA_TIMER_PRESETS = {
+    MachineSettingId.ENERGY_SAVING: (
+        (0, "3 min"), (1, "30 min"), (2, "1 h"), (3, "2 h"), (4, "4 h"),
+    ),
+    MachineSettingId.AUTO_OFF_AFTER: (
+        (0, "9 min"), (1, "30 min"), (2, "1 h"), (3, "4 h"), (4, "8 h"), (5, "Off"),
+    ),
+}
+
+
+def melitta_timer_options(setting_id: int, firmware: str | None) -> tuple[tuple[int, str], ...]:
+    """Resolve the timer presets, including the firmware-specific last Auto Off choice."""
+    options = MELITTA_TIMER_PRESETS[setting_id]
+    if setting_id != MachineSettingId.AUTO_OFF_AFTER:
+        return options
+    # HV starts with a four-character model identifier, followed by the build.
+    build = firmware[4:] if isinstance(firmware, str) else ""
+    if not build.isascii() or not build.isdecimal():
+        return options[:-1]
+    if int(build) >= 21008:
+        return (*options[:-1], (5, "16 h"))
+    return options
+
+
+# Single source of truth for the Melitta switch, number and select entities
 # AND the contract `settings` block (UI Contract §9.1.2.5 predicate
-# equality). Consumed by switch.py / number.py (entity registration) and
+# equality). Consumed by the entity platforms and
 # ui_contract.build_settings_block — never hand-copied. Pure data: no
 # homeassistant imports; `display` is the contract hint ("slider"/"box",
 # mapped to NumberMode by number.py) and `unit` the contract unit token
@@ -484,12 +508,13 @@ MELITTA_SETTING_TABLES: tuple[dict, ...] = (
      "control": "switch", "group": "water", "name": "Rinsing Disabled",
      "icon": "mdi:water-off", "ts_only": False},
     {"setting": "energy_saving", "id": MachineSettingId.ENERGY_SAVING,
-     "control": "switch", "group": "power", "name": "Energy Saving",
+     "control": "select", "group": "power", "name": "Energy Saving",
+     "options": MELITTA_TIMER_PRESETS[MachineSettingId.ENERGY_SAVING],
      "icon": "mdi:leaf", "ts_only": False},
     {"setting": "auto_off_after", "id": MachineSettingId.AUTO_OFF_AFTER,
-     "control": "number", "group": "power", "name": "Auto Off After",
-     "icon": "mdi:timer-off-outline", "ts_only": False,
-     "min": 15, "max": 240, "step": 15, "unit": "min", "display": "box"},
+     "control": "select", "group": "power", "name": "Auto Off After",
+     "options": MELITTA_TIMER_PRESETS[MachineSettingId.AUTO_OFF_AFTER],
+     "icon": "mdi:timer-off-outline", "ts_only": False},
     # LANGUAGE stays a plain numeric control: the register mapping is
     # unverified (issue #10 79x precedent) — served numeric-only, no levels.
     {"setting": "language", "id": MachineSettingId.LANGUAGE,

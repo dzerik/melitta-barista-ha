@@ -23,13 +23,13 @@ v3 (0.93, UI Contract §9.1.4/§9.2.5) adds the ``settings.*`` and
 ``sommelier.*`` domains:
 
 * ``settings.<setting>.label`` — Melitta tokens ported ×29 from the
-  translated ``entity.{switch,number}`` blocks; Nivona-only tokens are
+  translated ``entity.{switch,number,select}`` blocks; Nivona-only tokens are
   seeded into en.json ONLY (their anchored entity-name strings are
   test-frozen to English in all 29 ``translations/`` files per §9.1.2.1,
   so a mechanical ×29 port would just duplicate English — sparse locales
   overlay en per §6.3.3);
-* ``settings.<setting>.description`` — 6 tokens ported en/de/ru from the
-  PWA ``src/locales`` (sparse-others, §6.3.3);
+* ``settings.<setting>.description`` — four tokens ported en/de/ru from the
+  PWA ``src/locales``, plus the two Melitta timer descriptions authored ×29;
 * ``settings.{water_hardness,brew_temperature}.levels.*`` — ported ×29
   from the card ``settings.levels.*`` bundles, re-keyed numeric→token;
 * ``settings._levels.{off,on}``, ``settings._groups.*`` — newly authored
@@ -395,13 +395,13 @@ AUTHORED: dict[str, tuple[str, ...]] = {
 # v3 (0.93): settings + sommelier domains (§9.1.4/§9.2.5)
 # ---------------------------------------------------------------------------
 
-# Melitta setting tokens → dormant translated entity-name blocks (×29).
+# Melitta setting tokens → translated entity-name blocks (×29).
 MELITTA_SETTING_LABELS = {
-    "energy_saving": ("switch", "energy_saving"),
+    "energy_saving": ("select", "energy_saving"),
     "auto_bean_select": ("switch", "auto_bean_select"),
     "rinsing_disabled": ("switch", "rinsing_disabled"),
     "water_hardness": ("number", "water_hardness"),
-    "auto_off_after": ("number", "auto_off_after"),
+    "auto_off_after": ("select", "auto_off_after"),
     "brew_temperature": ("number", "brew_temperature"),
     "language": ("number", "language"),
     "filter": ("number", "filter"),
@@ -473,11 +473,9 @@ PWA_SOMMELIER = {
     "sommelier.mode.custom": "sommelier.custom",
 }
 PWA_SETTING_DESCRIPTIONS = {
-    "settings.energy_saving.description": "settings.energy_saving_desc",
     "settings.auto_bean_select.description": "settings.auto_bean_desc",
     "settings.rinsing_disabled.description": "settings.rinsing_desc",
     "settings.water_hardness.description": "settings.water_hardness_desc",
-    "settings.auto_off_after.description": "settings.auto_off_desc",
     "settings.brew_temperature.description": "settings.brew_temp_desc",
 }
 
@@ -496,95 +494,155 @@ _AUTHORED_V3_KEYS = (
     "sommelier.extras_kind.syrup",
     "sommelier.extras_kind.topping",
     "sommelier.extras_kind.liqueur",
+    "settings.energy_saving.description",
+    "settings.auto_off_after.description",
 )
 
 AUTHORED_V3: dict[str, tuple[str, ...]] = {
     "en": ("Off", "On", "Brewing", "Water", "Power", "System",
-           "Save DirectKey Recipe", "Syrup", "Topping", "Liqueur"),
+           "Save DirectKey Recipe", "Syrup", "Topping", "Liqueur",
+           "Idle time before the machine enters energy-saving mode",
+           "Idle time before the machine switches off automatically"),
     "bg": ("Изключено", "Включено", "Приготвяне", "Вода", "Захранване",
            "Система", "Запази рецепта Direct Key",
-           "Сироп", "Топинг", "Ликьор"),
+           "Сироп", "Топинг", "Ликьор",
+           "Време на бездействие преди включване на енергоспестяващия режим",
+           "Време на бездействие преди автоматично изключване"),
     "bs": ("Isključeno", "Uključeno", "Priprema", "Voda", "Napajanje",
            "Sistem", "Sačuvaj Direct Key recept",
-           "Sirup", "Preliv", "Liker"),
+           "Sirup", "Preliv", "Liker",
+           "Vrijeme mirovanja prije prelaska u režim uštede energije",
+           "Vrijeme mirovanja prije automatskog isključivanja"),
     "cs": ("Vypnuto", "Zapnuto", "Příprava", "Voda", "Napájení",
            "Systém", "Uložit recept Direct Key",
-           "Sirup", "Topping", "Likér"),
+           "Sirup", "Topping", "Likér",
+           "Doba nečinnosti před přechodem do úsporného režimu",
+           "Doba nečinnosti před automatickým vypnutím"),
     "da": ("Fra", "Til", "Brygning", "Vand", "Strøm",
            "System", "Gem Direct Key-opskrift",
-           "Sirup", "Topping", "Likør"),
+           "Sirup", "Topping", "Likør",
+           "Tid uden aktivitet før skift til energisparetilstand",
+           "Tid uden aktivitet før automatisk slukning"),
     "de": ("Aus", "Ein", "Brühen", "Wasser", "Energie",
            "System", "Direct-Key-Rezept speichern",
-           "Sirup", "Topping", "Likör"),
+           "Sirup", "Topping", "Likör",
+           "Dauer der Inaktivität bis zum Wechsel in den Energiesparmodus",
+           "Dauer der Inaktivität bis zur automatischen Abschaltung"),
     "el": ("Ανενεργό", "Ενεργό", "Παρασκευή", "Νερό", "Τροφοδοσία",
            "Σύστημα", "Αποθήκευση συνταγής Direct Key",
-           "Σιρόπι", "Γαρνιτούρα", "Λικέρ"),
+           "Σιρόπι", "Γαρνιτούρα", "Λικέρ",
+           "Χρόνος αδράνειας πριν από την ενεργοποίηση της εξοικονόμησης ενέργειας",
+           "Χρόνος αδράνειας πριν από την αυτόματη απενεργοποίηση"),
     "es": ("Apagado", "Encendido", "Preparación", "Agua", "Alimentación",
            "Sistema", "Guardar receta Direct Key",
-           "Sirope", "Topping", "Licor"),
+           "Sirope", "Topping", "Licor",
+           "Tiempo de inactividad antes de pasar al modo de ahorro de energía",
+           "Tiempo de inactividad antes del apagado automático"),
     "et": ("Väljas", "Sees", "Valmistamine", "Vesi", "Toide",
            "Süsteem", "Salvesta Direct Key retsept",
-           "Siirup", "Kate", "Liköör"),
+           "Siirup", "Kate", "Liköör",
+           "Jõudeaeg enne energiasäästurežiimi lülitumist",
+           "Jõudeaeg enne automaatset väljalülitumist"),
     "fi": ("Pois", "Päällä", "Valmistus", "Vesi", "Virta",
            "Järjestelmä", "Tallenna Direct Key -resepti",
-           "Siirappi", "Täyte", "Likööri"),
+           "Siirappi", "Täyte", "Likööri",
+           "Aika käyttämättä ennen energiansäästötilaan siirtymistä",
+           "Aika käyttämättä ennen automaattista sammutusta"),
     "fr": ("Désactivé", "Activé", "Préparation", "Eau", "Alimentation",
            "Système", "Enregistrer la recette Direct Key",
-           "Sirop", "Garniture", "Liqueur"),
+           "Sirop", "Garniture", "Liqueur",
+           "Durée d’inactivité avant le passage en mode économie d’énergie",
+           "Durée d’inactivité avant l’arrêt automatique"),
     "hr": ("Isključeno", "Uključeno", "Priprema", "Voda", "Napajanje",
            "Sustav", "Spremi Direct Key recept",
-           "Sirup", "Preljev", "Liker"),
+           "Sirup", "Preljev", "Liker",
+           "Vrijeme mirovanja prije prelaska u način rada za uštedu energije",
+           "Vrijeme mirovanja prije automatskog isključivanja"),
     "hu": ("Ki", "Be", "Főzés", "Víz", "Tápellátás",
            "Rendszer", "Direct Key recept mentése",
-           "Szirup", "Feltét", "Likőr"),
+           "Szirup", "Feltét", "Likőr",
+           "Az energiatakarékos mód bekapcsolásáig tétlenül eltelt idő",
+           "Az automatikus kikapcsolásig tétlenül eltelt idő"),
     "it": ("Spento", "Acceso", "Preparazione", "Acqua", "Alimentazione",
            "Sistema", "Salva ricetta Direct Key",
-           "Sciroppo", "Topping", "Liquore"),
+           "Sciroppo", "Topping", "Liquore",
+           "Tempo di inattività prima del passaggio alla modalità di risparmio energetico",
+           "Tempo di inattività prima dello spegnimento automatico"),
     "lt": ("Išjungta", "Įjungta", "Ruošimas", "Vanduo", "Maitinimas",
            "Sistema", "Išsaugoti Direct Key receptą",
-           "Sirupas", "Užpilas", "Likeris"),
+           "Sirupas", "Užpilas", "Likeris",
+           "Neveikimo trukmė iki energijos taupymo režimo įjungimo",
+           "Neveikimo trukmė iki automatinio išjungimo"),
     "lv": ("Izslēgts", "Ieslēgts", "Gatavošana", "Ūdens", "Barošana",
            "Sistēma", "Saglabāt Direct Key recepti",
-           "Sīrups", "Papildinājums", "Liķieris"),
+           "Sīrups", "Papildinājums", "Liķieris",
+           "Dīkstāves laiks pirms pārejas uz enerģijas taupīšanas režīmu",
+           "Dīkstāves laiks pirms automātiskas izslēgšanās"),
     "mk": ("Исклучено", "Вклучено", "Подготовка", "Вода", "Напојување",
            "Систем", "Зачувај Direct Key рецепт",
-           "Сируп", "Прелив", "Ликер"),
+           "Сируп", "Прелив", "Ликер",
+           "Време на мирување пред вклучување на режимот за заштеда на енергија",
+           "Време на мирување пред автоматското исклучување"),
     "nb": ("Av", "På", "Brygging", "Vann", "Strøm",
            "System", "Lagre Direct Key-oppskrift",
-           "Sirup", "Topping", "Likør"),
+           "Sirup", "Topping", "Likør",
+           "Tid uten aktivitet før maskinen går i strømsparemodus",
+           "Tid uten aktivitet før maskinen slår seg av automatisk"),
     "nl": ("Uit", "Aan", "Bereiding", "Water", "Energie",
            "Systeem", "Direct Key-recept opslaan",
-           "Siroop", "Topping", "Likeur"),
+           "Siroop", "Topping", "Likeur",
+           "Tijd zonder activiteit voordat de machine naar de energiebesparingsstand gaat",
+           "Tijd zonder activiteit voordat de machine automatisch uitschakelt"),
     "pl": ("Wyłączone", "Włączone", "Parzenie", "Woda", "Zasilanie",
            "System", "Zapisz przepis Direct Key",
-           "Syrop", "Topping", "Likier"),
+           "Syrop", "Topping", "Likier",
+           "Czas bezczynności przed przejściem w tryb oszczędzania energii",
+           "Czas bezczynności przed automatycznym wyłączeniem"),
     "pt": ("Desligado", "Ligado", "Preparação", "Água", "Energia",
            "Sistema", "Guardar receita Direct Key",
-           "Xarope", "Topping", "Licor"),
+           "Xarope", "Topping", "Licor",
+           "Tempo de inatividade antes de entrar no modo de poupança de energia",
+           "Tempo de inatividade antes de desligar automaticamente"),
     "ro": ("Oprit", "Pornit", "Preparare", "Apă", "Alimentare",
            "Sistem", "Salvează rețeta Direct Key",
-           "Sirop", "Topping", "Lichior"),
+           "Sirop", "Topping", "Lichior",
+           "Durata de inactivitate înainte de intrarea în modul de economisire a energiei",
+           "Durata de inactivitate înainte de oprirea automată"),
     "ru": ("Выкл", "Вкл", "Приготовление", "Вода", "Питание",
            "Система", "Сохранить рецепт Direct Key",
-           "Сироп", "Топинг", "Ликёр"),
+           "Сироп", "Топинг", "Ликёр",
+           "Время бездействия до перехода в режим энергосбережения",
+           "Время бездействия до автоматического выключения"),
     "sk": ("Vypnuté", "Zapnuté", "Príprava", "Voda", "Napájanie",
            "Systém", "Uložiť recept Direct Key",
-           "Sirup", "Posýpka", "Likér"),
+           "Sirup", "Posýpka", "Likér",
+           "Čas nečinnosti pred prechodom do úsporného režimu",
+           "Čas nečinnosti pred automatickým vypnutím"),
     "sl": ("Izklopljeno", "Vklopljeno", "Priprava", "Voda", "Napajanje",
            "Sistem", "Shrani Direct Key recept",
-           "Sirup", "Preliv", "Liker"),
+           "Sirup", "Preliv", "Liker",
+           "Čas mirovanja pred prehodom v način varčevanja z energijo",
+           "Čas mirovanja pred samodejnim izklopom"),
     "sr": ("Искључено", "Укључено", "Припрема", "Вода", "Напајање",
            "Систем", "Сачувај Direct Key рецепт",
-           "Сируп", "Прелив", "Ликер"),
+           "Сируп", "Прелив", "Ликер",
+           "Време мировања пре преласка у режим уштеде енергије",
+           "Време мировања пре аутоматског искључивања"),
     "sv": ("Av", "På", "Bryggning", "Vatten", "Ström",
            "System", "Spara Direct Key-recept",
-           "Sirap", "Topping", "Likör"),
+           "Sirap", "Topping", "Likör",
+           "Tid utan aktivitet innan maskinen går över till energisparläge",
+           "Tid utan aktivitet innan maskinen stängs av automatiskt"),
     "tr": ("Kapalı", "Açık", "Hazırlama", "Su", "Güç",
            "Sistem", "Direct Key tarifini kaydet",
-           "Şurup", "Sos", "Likör"),
+           "Şurup", "Sos", "Likör",
+           "Enerji tasarrufu moduna geçmeden önceki boşta bekleme süresi",
+           "Otomatik kapanmadan önceki boşta bekleme süresi"),
     "uk": ("Вимк", "Увімк", "Приготування", "Вода", "Живлення",
            "Система", "Зберегти рецепт Direct Key",
-           "Сироп", "Топінг", "Лікер"),
+           "Сироп", "Топінг", "Лікер",
+           "Час бездіяльності до переходу в режим енергозбереження",
+           "Час бездіяльності до автоматичного вимкнення"),
 }
 
 # Newly authored ×26 (en/de/ru come from the PWA port instead): roast,
@@ -803,8 +861,8 @@ def build_locale(
     # ------------------------------------------------------------------
     # v3 (0.93): settings domain (§9.1.4)
     # ------------------------------------------------------------------
-    # settings.<setting>.label — Melitta ×29 from the translated dormant
-    # blocks; Nivona-only tokens en-only (anchored English, see docstring).
+    # settings.<setting>.label — Melitta ×29 from the translated
+    # entity blocks; Nivona-only tokens en-only (anchored English, see docstring).
     for token, (domain, key) in MELITTA_SETTING_LABELS.items():
         out[f"settings.{token}.label"] = entity[domain][key]["name"]
     if locale == "en":
@@ -826,7 +884,7 @@ def build_locale(
                 panel[f"sommelier.{panel_prefix}.{token}"]
             )
 
-    # PWA port (en/de/ru): roast/bean_type/origin/mode + the 6 setting
+    # PWA port (en/de/ru): roast/bean_type/origin/mode + four setting
     # descriptions; the other 26 locales use the authored table instead.
     if locale in PWA_LOCALES:
         app = load_app(app_repo, locale)
@@ -841,7 +899,7 @@ def build_locale(
         )
 
     # Newly authored ×29 (shared level tier, settings groups,
-    # save_directkey label, singular extras-kind labels).
+    # save_directkey label, singular extras-kind labels, timer descriptions).
     out.update(zip(_AUTHORED_V3_KEYS, AUTHORED_V3[locale], strict=True))
     return out
 

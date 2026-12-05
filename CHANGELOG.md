@@ -4,6 +4,19 @@ All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
 ## [Unreleased]
 
+## [0.97.0] — 2026-12-05
+
+### Melitta power timers (#79)
+
+- Auto Off After and Energy Saving now offer the delays supported by Barista T Smart and TS Smart machines. Reading preset 4 for Auto Off After shows 8 hours. Choosing 1 hour writes preset 2. Energy Saving offers 3 min, 30 min, 1 h, 2 h and 4 h.
+- On firmware builds from 21008, the last Auto Off After option is 16 h. Earlier builds offer Off. When the firmware version is unknown, the five unambiguous delays remain available.
+- **Upgrade:** Update dashboards, scripts and automations that use `number.<machine>_auto_off_after` or `switch.<machine>_energy_saving` to the corresponding `select` entity. Use `select.select_option` with the exact option label, for example `1 h`. The migration carries over user-assigned names, labels and areas. The timers programmed on the machine are preserved.
+
+### Other changes since 0.96.0
+
+- Added Bluetooth diagnostics and quieter automatic reconnection after power-off, and Freestyle cup sizing for supported machines (#75, #60).
+- Included the Nivona status, statistics, recipe and brew-profile fixes from the beta releases below, along with configured Melitta DirectKey drink names in brew events (#58, #59, #70, #72).
+
 ## [0.97.0b3] — 2026-12-02 (beta)
 
 ### Fixed

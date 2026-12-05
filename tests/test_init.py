@@ -1275,6 +1275,168 @@ def test_time_platform_included_in_platforms():
     assert Platform.TIME in PLATFORMS
 
 
+@pytest.mark.parametrize(("brand", "own_timers", "removed"), [
+    ("melitta", True, True),
+    ("nivona", True, False),
+    ("melitta", False, False),
+])
+async def test_migrate_timer_entities_on_setup_and_reload(
+    hass: HomeAssistant, brand: str, own_timers: bool, removed: bool,
+) -> None:
+    """Only retire the old timer controls belonging to the Melitta entry."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, version=3, minor_version=1,
+        data={**MOCK_CONFIG_DATA, "brand": brand},
+    )
+    entry.add_to_hass(hass)
+    other_entry = MockConfigEntry(domain=DOMAIN)
+    other_entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    old_controls = [
+        registry.async_get_or_create(
+            domain, DOMAIN, f"{MOCK_ADDRESS}_{suffix}",
+            config_entry=entry if own_timers else other_entry,
+            suggested_object_id=f"renamed_{suffix}",
+        )
+        for domain, suffix in (("switch", "switch_12"), ("number", "setting_13"))
+    ]
+    kept = [
+        registry.async_get_or_create(domain, DOMAIN, uid, config_entry=entry)
+        for domain, uid in (
+            ("select", f"{MOCK_ADDRESS}_setting_13"),
+            ("select", f"{MOCK_ADDRESS}_switch_12"),
+            ("number", f"{MOCK_ADDRESS}_setting_14"),
+            ("switch", f"{MOCK_ADDRESS}_switch_16"),
+            ("number", "11:22:33:44:55:66_setting_13"),
+        )
+    ]
+
+    with (
+        patch("custom_components.melitta_barista.async_setup_entry", return_value=True),
+        patch("custom_components.melitta_barista.async_unload_entry", return_value=True),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        assert all((registry.async_get(e.entity_id) is None) == removed for e in old_controls)
+        assert entry.minor_version == 2
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+    assert all((registry.async_get(e.entity_id) is None) == removed for e in old_controls)
+    assert all(registry.async_get(e.entity_id) is not None for e in kept)
+
+
+@pytest.mark.parametrize("collision", [False, True])
+async def test_migrate_timer_preserves_registry_preferences(hass, device_registry, collision):
+    """Keep the old timer's local settings and let HA resolve competing object IDs."""
+    from custom_components.melitta_barista import async_migrate_entry
+
+    entry = MockConfigEntry(domain=DOMAIN, version=3, minor_version=1, data=MOCK_CONFIG_DATA)
+    entry.add_to_hass(hass)
+    device = device_registry.async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, MOCK_ADDRESS)},
+    )
+    registry = er.async_get(hass)
+    old = registry.async_get_or_create(
+        "number", DOMAIN, f"{MOCK_ADDRESS}_setting_13", suggested_object_id="machine_auto_off_after",
+        config_entry=entry, device_id=device.id,
+    )
+    old = registry.async_update_entity(
+        old.entity_id, new_entity_id="number.night_timer", name="Night timer",
+        area_id="kitchen", labels={"coffee"}, aliases={"Brewer timer"}, icon="mdi:sleep",
+        hidden_by=er.RegistryEntryHider.USER, disabled_by=er.RegistryEntryDisabler.USER,
+    )
+    if collision:
+        occupied = registry.async_get_or_create("select", "other", "other_timer",
+                                                suggested_object_id="night_timer")
+
+    assert await async_migrate_entry(hass, entry)
+    entity_id = registry.async_get_entity_id("select", DOMAIN, f"{MOCK_ADDRESS}_setting_auto_off_after")
+    assert entity_id == ("select.night_timer_2" if collision else "select.night_timer")
+    new = registry.async_get(entity_id)
+    for key in ("config_entry_id", "device_id", "name", "area_id", "labels", "aliases",
+                "icon", "hidden_by", "disabled_by"):
+        assert getattr(new, key) == getattr(old, key)
+    assert registry.async_get(old.entity_id) is None
+    if collision:
+        assert registry.async_get(occupied.entity_id) == occupied
+
+
+@pytest.mark.parametrize("renamed", [True, False])
+async def test_migrate_timer_only_precreates_a_customized_select(hass, renamed):
+    """Preserve an object ID renamed on its own and let setup create untouched timers."""
+    from custom_components.melitta_barista import async_migrate_entry
+
+    entry = MockConfigEntry(domain=DOMAIN, version=3, minor_version=1, data=MOCK_CONFIG_DATA)
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    old = registry.async_get_or_create(
+        "switch", DOMAIN, f"{MOCK_ADDRESS}_switch_12", config_entry=entry,
+        suggested_object_id="machine_energy_saving",
+    )
+    if renamed:
+        registry.async_update_entity(old.entity_id, new_entity_id="switch.break_timer")
+    assert await async_migrate_entry(hass, entry)
+    assert registry.async_get_entity_id(
+        "select", DOMAIN, f"{MOCK_ADDRESS}_setting_energy_saving",
+    ) == ("select.break_timer" if renamed else None)
+
+
+async def test_migrate_timer_without_id_regeneration_keeps_machine_prefix(hass, monkeypatch):
+    """A user-chosen device prefix can still end with the standard setting name."""
+    from custom_components.melitta_barista import async_migrate_entry
+
+    entry = MockConfigEntry(domain=DOMAIN, version=3, minor_version=1, data=MOCK_CONFIG_DATA)
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    monkeypatch.delattr(type(registry), "async_regenerate_entity_id")
+    old = registry.async_get_or_create(
+        "number", DOMAIN, f"{MOCK_ADDRESS}_setting_13", config_entry=entry,
+        suggested_object_id="machine_auto_off_after",
+    )
+    registry.async_update_entity(old.entity_id, new_entity_id="number.kitchen_auto_off_after")
+    assert await async_migrate_entry(hass, entry)
+    assert registry.async_get_entity_id(
+        "select", DOMAIN, f"{MOCK_ADDRESS}_setting_auto_off_after",
+    ) == "select.kitchen_auto_off_after"
+
+
+async def test_migrate_timer_preserves_enabled_override(hass):
+    """An enabled timer stays enabled when the entry disables new entities."""
+    from custom_components.melitta_barista import async_migrate_entry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN, version=3, minor_version=1, data=MOCK_CONFIG_DATA,
+        pref_disable_new_entities=True,
+    )
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    old = registry.async_get_or_create(
+        "switch", DOMAIN, f"{MOCK_ADDRESS}_switch_12", config_entry=entry,
+        suggested_object_id="machine_energy_saving",
+    )
+    registry.async_update_entity(old.entity_id, disabled_by=None)
+    assert await async_migrate_entry(hass, entry)
+    entity_id = registry.async_get_entity_id("select", DOMAIN, f"{MOCK_ADDRESS}_setting_energy_saving")
+    assert entity_id is not None
+    assert registry.async_get(entity_id).disabled_by is None
+
+
+async def test_migrate_timer_keeps_existing_select_preferences(hass):
+    """A select already registered by its unique ID keeps its own preferences."""
+    from custom_components.melitta_barista import async_migrate_entry
+
+    entry = MockConfigEntry(domain=DOMAIN, version=3, minor_version=1, data=MOCK_CONFIG_DATA)
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    old = registry.async_get_or_create("switch", DOMAIN, f"{MOCK_ADDRESS}_switch_12", config_entry=entry)
+    registry.async_update_entity(old.entity_id, name="Old name")
+    existing = registry.async_get_or_create("select", DOMAIN, f"{MOCK_ADDRESS}_setting_energy_saving", config_entry=entry)
+    existing = registry.async_update_entity(existing.entity_id, name="Current name", labels={"keep"})
+    assert await async_migrate_entry(hass, entry)
+    assert registry.async_get(existing.entity_id) == existing
+    assert registry.async_get(old.entity_id) is None
+
+
 class TestMigrateEntryV2ToV3:
     """Entity-registry slug renames for Nivona stat sensors (PR B / v0.77.0).
 

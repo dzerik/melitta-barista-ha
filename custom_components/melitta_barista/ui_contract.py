@@ -41,6 +41,7 @@ from .const import (
     DirectKeyCategory,
     INTENSITY_MAP,
     MELITTA_SETTING_TABLES,
+    MachineSettingId,
     MachineType,
     PROCESS_MAP,
     PROMPT_MANIPULATIONS,
@@ -50,6 +51,7 @@ from .const import (
     SHOTS_MAP,
     TEMPERATURE_MAP,
     get_available_recipes,
+    melitta_timer_options,
 )
 
 _LOGGER = logging.getLogger("melitta_barista")
@@ -382,6 +384,9 @@ def compute_contract_fingerprint(client: Any) -> str | None:
     catalog-content changes shipped in a release refresh long-lived
     client sessions. `verified_maintenance_processes` (§6.2.6) joins too,
     because it feeds the served action catalog's `available` flags.
+
+    Melitta's firmware-dependent auto-off choices refresh the contract
+    when the build reported by the machine resolves the last preset.
     """
     caps = getattr(client, "capabilities", None)
     if caps is None:
@@ -410,6 +415,10 @@ def compute_contract_fingerprint(client: Any) -> str | None:
             None if verified is None else sorted(int(v) for v in verified)
         ),
     }
+    if brand.brand_slug == "melitta":
+        payload["auto_off_options"] = melitta_timer_options(
+            MachineSettingId.AUTO_OFF_AFTER, getattr(client, "firmware_version", None)
+        )
     blob = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:12]
 
@@ -656,7 +665,9 @@ def _group_sorted(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(entries, key=lambda entry: order.get(entry["group"], len(order)))
 
 
-def _melitta_setting_entries(caps: Any, machine_type: Any) -> list[dict[str, Any]]:
+def _melitta_setting_entries(
+    caps: Any, machine_type: Any, firmware_version: str | None,
+) -> list[dict[str, Any]]:
     """Melitta settings entries from the shared MELITTA_SETTING_TABLES.
 
     Evaluates the same gating data entity registration consumes (§9.1.2.5
@@ -695,6 +706,11 @@ def _melitta_setting_entries(caps: Any, machine_type: Any) -> list[dict[str, Any
                 entry["levels"] = [
                     {"value": value, "token": token} for value, token in levels
                 ]
+        elif row["control"] == "select":
+            entry["options"] = [
+                {"value": value, "token": "off" if label == "Off" else None, "label": label}
+                for value, label in melitta_timer_options(row["id"], firmware_version)
+            ]
         entries.append(entry)
     return entries
 
@@ -746,19 +762,20 @@ def _descriptor_setting_entries(caps: Any) -> list[dict[str, Any]]:
 
 
 def build_settings_block(
-    caps: Any, machine_type: Any, brand: Any,
+    caps: Any, machine_type: Any, brand: Any, firmware_version: str | None = None,
 ) -> list[dict[str, Any]]:
     """Build the v3 `settings` block (§9.1) for one machine.
 
     Melitta serves the shared `MELITTA_SETTING_TABLES` rows (TS-only and
-    `unsupported_generic_setting_ids` gating, §9.1.2.5); other brands
+    `unsupported_generic_setting_ids` gating, §9.1.2.5) with timer options
+    for the reported firmware. Other brands
     serve their post-exclusion `SettingDescriptor` tables. Served order
     is the normative render order: grouped per §9.1.3, original order
     preserved within each group. The block *describes* the entity
     surface — writes still go through the bound entities (§9.1.6.4).
     """
     if brand.brand_slug == "melitta":
-        entries = _melitta_setting_entries(caps, machine_type)
+        entries = _melitta_setting_entries(caps, machine_type, firmware_version)
     else:
         entries = _descriptor_setting_entries(caps)
     return _group_sorted(entries)
@@ -1456,8 +1473,8 @@ def build_ui_contract(entry: Any, client: Any) -> dict[str, Any]:
 
     0.93 (§9.0): the additive v3 blocks join — `settings` (§9.1, both
     brands) and `directkey` (§9.3, present iff the brand supports the HC
-    extension; absent = feature absent). Zero new fingerprint inputs
-    (§9.4): every value they derive from is already a §5.1 input.
+    extension; absent = feature absent). Melitta's settings include the
+    auto-off choices supported by the reported firmware (§9.4).
     """
     caps = getattr(client, "capabilities", None)
     if caps is None:
@@ -1506,7 +1523,9 @@ def build_ui_contract(entry: Any, client: Any) -> dict[str, Any]:
         "parameters": build_parameters(capabilities_block),
         "actions": build_action_catalog(client, capabilities_block),
         # v3 block (§9.1): additive within contract_version 1.
-        "settings": build_settings_block(caps, machine_type, brand),
+        "settings": build_settings_block(
+            caps, machine_type, brand, getattr(client, "firmware_version", None),
+        ),
         # §6.1.6: defined shape, empty content in 0.92 — always emitted
         # so clients need no presence special-case.
         "forbidden_combinations": [],

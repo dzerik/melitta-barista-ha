@@ -490,14 +490,17 @@
       },
       "language": {
         "name": "language"
+      },
+      "energy_saving": {
+        "name": "Тајмер за уштеду енергије"
+      },
+      "auto_off_after": {
+        "name": "Аутоматско искључивање после"
       }
     },
     "number": {
       "water_hardness": {
         "name": "Тврдоћа воде"
-      },
-      "auto_off_after": {
-        "name": "Аутоматско искључивање после"
       },
       "brew_temperature": {
         "name": "Температура припреме"
@@ -522,9 +525,6 @@
       }
     },
     "switch": {
-      "energy_saving": {
-        "name": "Уштеда енергије"
-      },
       "auto_bean_select": {
         "name": "Аутоматски избор зрна"
       },

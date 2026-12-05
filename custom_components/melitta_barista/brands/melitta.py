@@ -19,6 +19,7 @@ from typing import ClassVar
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 from .base import MachineCapabilities, RecipeFieldLayout
+from ..const import MELITTA_TIMER_PRESETS
 from ..coffee_platform.domain import MachineStatus
 
 _LOGGER = logging.getLogger("melitta_barista")
@@ -149,6 +150,7 @@ class MelittaProfile:
     )
 
     supported_extensions: ClassVar[frozenset[str]] = frozenset({"HC", "HJ"})
+    additional_generic_settings: ClassVar[tuple[dict, ...]] = ()
 
     families: ClassVar[dict[str, MachineCapabilities]] = _MELITTA_FAMILIES
 
@@ -217,7 +219,10 @@ class MelittaProfile:
     def validate_setting(
         caps: MachineCapabilities | None, setting_id: int, value: object,
     ) -> int:
-        """Preserve Melitta's numeric setting path."""
+        """Accept only supported wire codes for the two power timers."""
+        if setting_id in MELITTA_TIMER_PRESETS:
+            if type(value) is not int or value not in dict(MELITTA_TIMER_PRESETS[setting_id]):
+                raise ValueError(f"Unknown preset for timer {setting_id}: {value!r}")
         return int(value)
 
     # ----------------------------------------------------------------- #

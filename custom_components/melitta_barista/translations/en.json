@@ -499,14 +499,17 @@
           "constant": "Constant",
           "intense": "Intense"
         }
+      },
+      "energy_saving": {
+        "name": "Energy-saving delay"
+      },
+      "auto_off_after": {
+        "name": "Auto Off After"
       }
     },
     "number": {
       "water_hardness": {
         "name": "Water Hardness"
-      },
-      "auto_off_after": {
-        "name": "Auto Off After"
       },
       "brew_temperature": {
         "name": "Brew Temperature"
@@ -531,9 +534,6 @@
       }
     },
     "switch": {
-      "energy_saving": {
-        "name": "Energy Saving"
-      },
       "auto_bean_select": {
         "name": "Auto Bean Select"
       },

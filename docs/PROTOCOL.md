@@ -460,9 +460,9 @@ selected; new mode choices use 0 or 1.
 | Name | ID | Notes |
 |---|---|---|
 | WATER_HARDNESS | 11 | |
-| ENERGY_SAVING | 12 | |
-| AUTO_OFF_AFTER | 13 | Minutes |
-| AUTO_OFF_WHEN | 14 | |
+| ENERGY_SAVING | 12 | Melitta presets 0–4: 3 min, 30 min, 1 h, 2 h, 4 h. |
+| AUTO_OFF_AFTER | 13 | Melitta presets 0–4: 9 min, 30 min, 1 h, 4 h, 8 h. Preset 5 means 16 h from firmware build 21008 or Off on earlier builds. |
+| AUTO_OFF_WHEN | 14 | Melitta scheduled switch-off time in minutes since midnight. |
 | LANGUAGE | 15 | |
 | AUTO_BEAN_SELECT | 16 | |
 | RINSING_OFF | 18 | |

@@ -21,9 +21,11 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from .ble_client import resolve_caps_from_scanner
 from .const import CONF_FAMILY_OVERRIDE
 from .coffee_platform.contract import CoffeeMachineClient
-from .coffee_platform.domain import MachineCapabilities
+from .coffee_platform.domain import MachineCapabilities, SettingDescriptor
 from .const import (
     DOMAIN,
+    MELITTA_SETTING_TABLES,
+    melitta_timer_options,
     PROFILE_NAMES,
     RECIPE_NAMES,
     RecipeId,
@@ -217,6 +219,10 @@ async def async_setup_entry(
         entities.append(NivonaRecipeSelect(client, entry, name))
 
     if "HJ" in client.brand.supported_extensions:
+        entities.extend(
+            MelittaTimerSelect(client, entry, name, row)
+            for row in MELITTA_SETTING_TABLES if row["control"] == "select"
+        )
         entities.extend([
             MelittaMilkModeSelect(client, entry, name, 1),
             MelittaMilkModeSelect(client, entry, name, 2),
@@ -618,20 +624,34 @@ class BrandSettingSelect(MelittaDeviceMixin, SelectEntity):
     _attr_has_entity_name = True
     _attr_entity_category = None
 
-    def __init__(self, client: CoffeeMachineClient, entry: ConfigEntry, name: str, descriptor) -> None:
+    def __init__(
+        self, client: CoffeeMachineClient, entry: ConfigEntry, name: str,
+        descriptor: SettingDescriptor, *, translated_name: bool = False,
+    ) -> None:
         self._client = client
         self._entry = entry
         self._machine_name = name
         self._desc = descriptor
         self._value_code: int | None = None
-        self._label_to_code: dict[str, int] = {label: code for code, label in descriptor.options}
-        self._code_to_label: dict[int, str] = {code: label for code, label in descriptor.options}
-        self._attr_options = list(self._label_to_code.keys())
-        self._attr_name = (
-            "Automatic switch-on" if descriptor.key == "auto_on_deactivated"
-            else descriptor.title
-        )
+        if not translated_name:
+            self._attr_name = (
+                "Automatic switch-on" if descriptor.key == "auto_on_deactivated"
+                else descriptor.title
+            )
         self._attr_translation_key = descriptor.key
+
+    @property
+    def _setting_options(self) -> tuple[tuple[int, str], ...]:
+        return self._desc.options
+
+    @property
+    def _label_to_code(self) -> dict[str, int]:
+        return {label: code for code, label in self._setting_options}
+
+    @property
+    def options(self) -> list[str]:
+        """Selectable labels for the currently connected machine."""
+        return [label for _, label in self._setting_options]
 
     @property
     def suggested_object_id(self) -> str | None:
@@ -654,7 +674,7 @@ class BrandSettingSelect(MelittaDeviceMixin, SelectEntity):
             return None
         # Low-16-bit decode per upstream (ReadSettingAsync rule)
         code = self._value_code & 0xFFFF
-        return self._code_to_label.get(code)
+        return dict(self._setting_options).get(code)
 
     @property
     def available(self) -> bool:
@@ -708,6 +728,36 @@ class BrandSettingSelect(MelittaDeviceMixin, SelectEntity):
             _LOGGER.warning(
                 "Machine rejected %s=%s (NACK/timeout)", self._desc.key, option,
             )
+
+
+class MelittaTimerSelect(BrandSettingSelect):
+    """Select a supported inactivity delay on a Melitta machine."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, client: CoffeeMachineClient, entry: ConfigEntry, name: str, row: dict) -> None:
+        descriptor = SettingDescriptor(row["id"], row["setting"], row["name"], row["options"])
+        super().__init__(client, entry, name, descriptor, translated_name=True)
+        self._timer_icon = row["icon"]
+
+    @property
+    def suggested_object_id(self) -> str:
+        """Keep the setting suffix stable across dashboard languages."""
+        return self._desc.key
+
+    @property
+    def icon(self) -> str:
+        """Icon shared with the settings contract."""
+        return self._timer_icon
+
+    @property
+    def _setting_options(self) -> tuple[tuple[int, str], ...]:
+        return melitta_timer_options(self._desc.setting_id, self._client.firmware_version)
+
+    @property
+    def current_option(self) -> str | None:
+        """Map the complete register value to its preset."""
+        return dict(self._setting_options).get(self._value_code)
 
 
 class NivonaRecipeSelect(MelittaDeviceMixin, SelectEntity):

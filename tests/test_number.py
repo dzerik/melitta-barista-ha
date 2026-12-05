@@ -7,10 +7,11 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.melitta_barista import number
+from custom_components.melitta_barista import number, switch
 from custom_components.melitta_barista.brands import get_profile
 from custom_components.melitta_barista.brands.nivona._family_700 import (
     CAPABILITIES_79X,
@@ -36,7 +37,7 @@ def _mock_client(brand_slug: str = "melitta", capabilities=None):
     return client
 
 
-async def _run_setup(hass: HomeAssistant, client) -> list:
+async def _run_setup(hass: HomeAssistant, client, platform=number) -> list:
     entry = MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG_DATA)
     entry.add_to_hass(hass)
     entry.runtime_data = client
@@ -45,8 +46,28 @@ async def _run_setup(hass: HomeAssistant, client) -> list:
     def _capture(entities, update_before_add=False):
         added.extend(entities)
 
-    await number.async_setup_entry(hass, entry, _capture)
+    await platform.async_setup_entry(hass, entry, _capture)
     return added
+
+
+@pytest.mark.parametrize(("brand", "family", "present"), [
+    ("nivona", "79x", True),
+    ("nivona", None, True),
+    ("nivona", "9101", False),
+    ("melitta", "barista_ts", False),
+])
+async def test_generic_timer_controls(hass: HomeAssistant, brand, family, present) -> None:
+    """Keep Nivona's original timer entities where its generic registers exist."""
+    caps = get_profile(brand).capabilities_for(family) if family else None
+    client = _mock_client(brand, caps)
+    for platform, suffix in ((number, "setting_13"), (switch, "switch_12")):
+        entities = await _run_setup(hass, client, platform)
+        timers = [entity for entity in entities if entity.unique_id == f"{MOCK_ADDRESS}_{suffix}"]
+        assert len(timers) == int(present)
+        if timers and platform is number:
+            timer = timers[0]
+            assert (timer.native_min_value, timer.native_max_value, timer.native_step) == (15, 240, 15)
+            assert timer.native_unit_of_measurement == "min"
 
 
 def _setting_unique_ids(entities) -> set[str]:
