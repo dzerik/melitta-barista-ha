@@ -281,6 +281,10 @@ Concurrent requests share a pass, failed reads keep cached values, and successfu
 zeros or decreases remain valid. Disconnect/unload cancels active reads. None
 of these refreshes changes the persisted recipe or machine settings.
 
+A model can list `care_diagnostic_ids` to include selected published HA states in
+the downloadable `care_sensor_states` block. Keys are register IDs; `last_changed`
+is the HA state-change timestamp. Downloading diagnostics does not poll the machine.
+
 The client reads these registers through `read_statistic(stat_id)`, authorized
 by membership in the currently resolved `caps.stats`. It returns the raw HR
 value; presentation applies descriptor masks. `read_setting` retains its

@@ -355,6 +355,8 @@ class MachineCapabilities:
     brew_profile_options: tuple[tuple[int, str], ...] = ()
     brew_profile_recipe_ids: tuple[int, ...] = ()
     mycoffee_enabled_values: tuple[int, ...] = (1,)
+    # Published care sensor states included in the config-entry diagnostics.
+    care_diagnostic_ids: tuple[int, ...] = ()
 
 
 # ---------------------------------------------------------------------------

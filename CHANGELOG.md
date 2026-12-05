@@ -4,6 +4,10 @@ All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
 ## [Unreleased]
 
+## [0.97.1b1] — 2026-12-05 (beta)
+
+- On an identified NICR 778, expose the frother rinse request separately from cleaning and include the raw care flag at register 642 for comparison with the existing filter warning. Downloadable diagnostics include the published care sensor values and their HA state-change times (#80).
+
 ## [0.97.0] — 2026-12-05
 
 ### Melitta power timers (#79)

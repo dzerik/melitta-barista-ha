@@ -98,6 +98,12 @@ STATS_700: tuple[StatDescriptor, ...] = (
     _flag(105, "filter_dependency", "Filter dependency"),
 )
 
+# The two filter-related flags on NICR 778 need independent field observations.
+STATS_778 = STATS_700 + (
+    _flag(630, "frother_rinse_warning", "Frother rinse required"),
+    _flag(642, "care_flag_642", "Care flag 642"),
+)
+
 # 79X recipe stats follow the 79X selector table (202 Americano, 203
 # Cappuccino, no 204). Six counters pack their count into the low word;
 # the high word contains a related usage/aggregate value, not more count bits.

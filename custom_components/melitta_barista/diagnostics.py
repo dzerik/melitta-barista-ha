@@ -6,6 +6,7 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 
 from .bond_state import BondStateMachine
 from .coffee_platform.contract import CoffeeMachineClient
@@ -167,6 +168,29 @@ def _recipe_cache_summary(client: CoffeeMachineClient) -> dict[str, Any]:
     }
 
 
+def _care_sensor_states(
+    hass: HomeAssistant, client: CoffeeMachineClient,
+) -> dict[str, dict[str, Any]]:
+    """Collect published care sensor values and HA state-change times without a device read."""
+    caps = client.capabilities
+    if not caps or not caps.care_diagnostic_ids:
+        return {}
+    registry = er.async_get(hass)
+    readings = {}
+    for stat in caps.stats:
+        if stat.stat_id not in caps.care_diagnostic_ids:
+            continue
+        uid = f"{client.address}_stat_{stat.entity_key or stat.key}"
+        entity_id = registry.async_get_entity_id("sensor", DOMAIN, uid)
+        state = hass.states.get(entity_id) if entity_id else None
+        readings[str(stat.stat_id)] = {
+            "key": stat.key,
+            "state": state.state if state else None,
+            "last_changed": state.last_changed.isoformat() if state else None,
+        }
+    return readings
+
+
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ConfigEntry,
 ) -> dict[str, Any]:
@@ -243,7 +267,9 @@ async def async_get_config_entry_diagnostics(
         },
     }
 
+    readings = _care_sensor_states(hass, client)
     return {
+        **({"care_sensor_states": readings} if readings else {}),
         "entry": {
             "title": entry.title,
             "address": redacted_address,

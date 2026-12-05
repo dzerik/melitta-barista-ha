@@ -492,8 +492,9 @@ class BrandStatSensor(_MelittaSensorBase):
 
     @property
     def available(self) -> bool:
-        """Retain cached values while exposing disconnects to Home Assistant."""
-        return self._client.connected
+        """Expose cached readings only while their model and connection are active."""
+        caps = self._client.capabilities
+        return self._client.connected and caps is not None and self._desc in caps.stats
 
     @property
     def icon(self) -> str:
