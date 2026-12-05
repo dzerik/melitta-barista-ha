@@ -36,6 +36,7 @@ from .const import (
     CONF_MAX_CONSECUTIVE_ERRORS,
     CONF_FRAME_TIMEOUT,
     CONF_BLE_CONNECT_TIMEOUT,
+    CONF_BLE_DEBUGGER,
     CONF_PAIR_TIMEOUT,
     CONF_RECIPE_RETRIES,
     CONF_INITIAL_CONNECT_DELAY,
@@ -855,6 +856,9 @@ class MelittaOptionsFlow(OptionsFlow):
         return self.async_show_form(
             step_id="advanced",
             data_schema=vol.Schema({
+                vol.Optional(
+                    CONF_BLE_DEBUGGER, default=form_values.get(CONF_BLE_DEBUGGER, False),
+                ): bool,
                 vol.Optional(
                     CONF_BLE_CONNECT_TIMEOUT,
                     default=form_values.get(

@@ -17,6 +17,7 @@ await Promise.all([
   import(`./components/melitta-confirm.js${_q}`),
   import(`./components/melitta-status.js${_q}`),
   import(`./components/melitta-diagnostics.js${_q}`),
+  import(`./components/melitta-ble-debugger.js${_q}`),
   import(`./components/melitta-recipes.js${_q}`),
   import(`./components/melitta-beans.js${_q}`),
   import(`./components/melitta-additives.js${_q}`),

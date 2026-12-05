@@ -4,6 +4,13 @@ All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
 ## [Unreleased]
 
+## [0.98.0b1] — 2026-12-05 (beta)
+
+- Added an optional BLE debugger to the Diagnostics tab for Melitta and Nivona machines. An administrator enables it per machine under the integration’s options. The panel displays a persistent live-command warning.
+- Inspect classified application traffic and decoded fields, build model-supported requests, and compare before/after snapshots with per-reading timestamps and source information. An unresolved NICR 778 care flag remains labelled as such.
+- Live setting writes require a time-limited, single-use confirmation. The panel distinguishes an acknowledgement, verified read-back and an uncertain outcome. Imported traces and pasted hex are processed offline.
+
+
 ## [0.97.1b1] — 2026-12-05 (beta)
 
 - On an identified NICR 778, expose the frother rinse request separately from cleaning and include the raw care flag at register 642 for comparison with the existing filter warning. Downloadable diagnostics include the published care sensor values and their HA state-change times (#80).

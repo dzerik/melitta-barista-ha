@@ -89,6 +89,7 @@
         "title": "Setări avansate",
         "description": "Configurați parametrii conexiunii BLE (modificați doar dacă aveți probleme de conexiune)",
         "data": {
+          "ble_debugger": "Activează depanatorul BLE pentru acest aparat",
           "ble_connect_timeout": "Timeout conexiune BLE (secunde)",
           "pair_timeout": "Timeout împerechere (secunde)",
           "recipe_retries": "Reîncercări citire/scriere rețetă",
@@ -98,6 +99,7 @@
           "auto_sync_daily_time": "Ora sincronizării automate zilnice (HH:MM)"
         },
         "data_description": {
+          "ble_debugger": "⚠ Comenzile sunt trimise direct la aparatul de cafea. Modificarea unei setări poate afecta următoarea operațiune. Verificați aparatul și comanda înainte de trimitere.",
           "ble_connect_timeout": "Timeout pentru stabilirea conexiunii BLE (implicit: 15s)",
           "pair_timeout": "Timeout pentru împerecherea BLE în timpul configurării (implicit: 30s)",
           "recipe_retries": "Numărul de reîncercări pentru operațiunile de citire/scriere rețetă (implicit: 3)",

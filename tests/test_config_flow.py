@@ -1429,3 +1429,22 @@ async def test_step_reconfigure_no_separators_accepted(
     assert result2["reason"] == "reconfigure_successful"
     assert entry.data[CONF_ADDRESS] == "AA:BB:CC:DD:EE:FF"
     assert entry.data[CONF_NAME] == "Updated Name"
+
+
+async def test_debugger_opt_in_preserves_existing_options(hass: HomeAssistant) -> None:
+    """An existing machine can opt in without losing options from other forms."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, data={CONF_ADDRESS: MOCK_ADDRESS, CONF_NAME: MOCK_NAME},
+        options={CONF_POLL_INTERVAL: 9.0},
+    )
+    entry.add_to_hass(hass)
+    menu = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        menu["flow_id"], user_input={"next_step_id": "advanced"},
+    )
+    assert form["data_schema"]({}).get("ble_debugger") is False
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], user_input={"ble_debugger": True},
+    )
+    assert result["data"]["ble_debugger"] is True
+    assert result["data"][CONF_POLL_INTERVAL] == 9.0

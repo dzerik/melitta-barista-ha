@@ -89,6 +89,7 @@
         "title": "Erweiterte Einstellungen",
         "description": "BLE-Verbindungsparameter konfigurieren (nur ändern bei Verbindungsproblemen)",
         "data": {
+          "ble_debugger": "BLE-Debugger für diese Maschine aktivieren",
           "ble_connect_timeout": "BLE-Verbindungszeitlimit (Sekunden)",
           "pair_timeout": "Kopplungszeitlimit (Sekunden)",
           "recipe_retries": "Rezept-Lese-/Schreibwiederholungen",
@@ -98,6 +99,7 @@
           "auto_sync_daily_time": "Tägliche Auto-Sync-Zeit (HH:MM)"
         },
         "data_description": {
+          "ble_debugger": "⚠ Live-Befehle werden an die Kaffeemaschine gesendet. Eine geänderte Einstellung kann den nächsten Vorgang beeinflussen. Prüfen Sie vor dem Senden die Maschine und den Befehl.",
           "ble_connect_timeout": "Zeitlimit für den BLE-Verbindungsaufbau (Standard: 15s)",
           "pair_timeout": "Zeitlimit für BLE-Kopplung während der Einrichtung (Standard: 30s)",
           "recipe_retries": "Anzahl der Wiederholungsversuche für Rezept-Lese-/Schreibvorgänge (Standard: 3)",

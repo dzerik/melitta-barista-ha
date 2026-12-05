@@ -89,6 +89,7 @@
         "title": "Ajustes avanzados",
         "description": "Configurar parámetros de conexión BLE (cambiar solo si experimenta problemas de conexión)",
         "data": {
+          "ble_debugger": "Activar el depurador BLE para esta cafetera",
           "ble_connect_timeout": "Tiempo de espera de conexión BLE (segundos)",
           "pair_timeout": "Tiempo de espera de emparejamiento (segundos)",
           "recipe_retries": "Reintentos de lectura/escritura de receta",
@@ -98,6 +99,7 @@
           "auto_sync_daily_time": "Hora diaria de sincronización automática (HH:MM)"
         },
         "data_description": {
+          "ble_debugger": "⚠ Las órdenes se envían directamente a la cafetera. Cambiar un ajuste puede afectar a su próxima operación. Compruebe la cafetera y la orden antes del envío.",
           "ble_connect_timeout": "Tiempo de espera para el establecimiento de conexión BLE (por defecto: 15s)",
           "pair_timeout": "Tiempo de espera para el emparejamiento BLE durante la configuración (por defecto: 30s)",
           "recipe_retries": "Número de reintentos para operaciones de lectura/escritura de receta (por defecto: 3)",

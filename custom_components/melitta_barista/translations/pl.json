@@ -89,6 +89,7 @@
         "title": "Ustawienia zaawansowane",
         "description": "Parametry połączenia BLE (zmieniaj tylko w przypadku problemów z połączeniem)",
         "data": {
+          "ble_debugger": "Włącz debuger BLE dla tego ekspresu",
           "ble_connect_timeout": "Limit czasu połączenia BLE (sekundy)",
           "pair_timeout": "Limit czasu parowania (sekundy)",
           "recipe_retries": "Ponowne próby odczytu/zapisu przepisów",
@@ -98,6 +99,7 @@
           "auto_sync_daily_time": "Codzienna godzina synchronizacji (HH:MM)"
         },
         "data_description": {
+          "ble_debugger": "⚠ Polecenia są wysyłane bezpośrednio do ekspresu. Zmiana ustawienia może wpłynąć na jego następną operację. Przed wysłaniem sprawdź ekspres i polecenie.",
           "ble_connect_timeout": "Limit czasu nawiązywania połączenia BLE (domyślnie: 15 s)",
           "pair_timeout": "Limit czasu parowania BLE podczas konfiguracji (domyślnie: 30 s)",
           "recipe_retries": "Liczba ponownych prób odczytu/zapisu przepisów (domyślnie: 3)",

@@ -89,6 +89,7 @@
         "title": "Speciális beállítások",
         "description": "BLE kapcsolati paraméterek beállítása (csak csatlakozási problémák esetén módosítsa)",
         "data": {
+          "ble_debugger": "BLE-hibakeresés engedélyezése ehhez a géphez",
           "ble_connect_timeout": "BLE csatlakozási időtúllépés (másodperc)",
           "pair_timeout": "Párosítási időtúllépés (másodperc)",
           "recipe_retries": "Recept olvasási/írási kísérletek",
@@ -98,6 +99,7 @@
           "auto_sync_daily_time": "Napi szinkronizálás időpontja (HH:MM)"
         },
         "data_description": {
+          "ble_debugger": "⚠ A parancsokat közvetlenül a kávégép kapja meg. Egy beállítás módosítása befolyásolhatja a következő műveletet. Küldés előtt ellenőrizze a gépet és a parancsot.",
           "ble_connect_timeout": "BLE kapcsolat létrehozásának időtúllépése (alapértelmezett: 15s)",
           "pair_timeout": "BLE párosítás időtúllépése beállítás közben (alapértelmezett: 30s)",
           "recipe_retries": "Újrapróbálkozások száma recept olvasási/írási műveletekhez (alapértelmezett: 3)",

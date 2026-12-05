@@ -3681,3 +3681,19 @@ Minor findings — resolutions:
   rule; card catalog-drives cleaning/filter/power/danger only.
 
 No other findings were rejected.
+
+## Optional administrator BLE debugger
+
+The Diagnostics response includes `debugger_available` and `debugger_model`. An administrator explicitly enables the feature in the options of one config entry. The debugger uses separate unicast websocket requests under `melitta_barista/debug/`, scoped to an explicit `entry_id`. The app and Lovelace card can continue to use their existing contracts.
+
+| Action | Request data in addition to the entry and session | Result |
+| --- | --- | --- |
+| `open` | No session yet | Opaque session ID bound to this websocket, administrator and machine, plus a separate comparison handle |
+| `catalog` | None | Known fields, operations, value ranges, units, options and offline decoder variants for this model |
+| `preview`, `execute` | Operation, catalog field, and a numeric value for writes | Application payload preview, or the execution result. Executing a write consumes the preview confirmation |
+| `trace`, `export` | None for the bounded trace, selected sequence IDs for export | Classified observations, sequence IDs, drop count and available layers, or a versioned JSON export |
+| `decode`, `import` | Profile, layer and hex, or a versioned JSON trace | Offline interpretation, with no BLE calls |
+| `snapshot` | One to 32 distinct catalog field IDs | Capture interval, model, firmware and timestamped samples |
+| `close` | None | Releases the session and its confirmations |
+
+A snapshot labels a successful raw read as `ble`. A cached HA state carries its existing timestamp and a null raw value. A failed read without a cached value is `missing`. The panel compares samples by field and an opaque machine comparison handle. A reconnect to the same entry and model can retain earlier snapshots. The handle is omitted from exported JSON. BLE capture observes selected application messages. It does not expose a general-purpose radio capture or a replay transport. A confirmed setting write can be acknowledged without a matching read-back. After an uncertain outcome an operator can request a new read.

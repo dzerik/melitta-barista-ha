@@ -89,6 +89,7 @@
         "title": "Napredne postavke",
         "description": "Parametri BLE povezivanja (mijenjajte samo ako imate problema s povezivanjem)",
         "data": {
+          "ble_debugger": "Omogući BLE dijagnostiku za ovaj aparat",
           "ble_connect_timeout": "Vremensko ograničenje BLE povezivanja (sekunde)",
           "pair_timeout": "Vremensko ograničenje uparivanja (sekunde)",
           "recipe_retries": "Ponovni pokušaji čitanja/pisanja recepata",
@@ -98,6 +99,7 @@
           "auto_sync_daily_time": "Vrijeme dnevne automatske sinkronizacije (HH:MM)"
         },
         "data_description": {
+          "ble_debugger": "⚠ Naredbe se šalju izravno aparatu za kavu. Promjena postavke može utjecati na sljedeću radnju. Prije slanja provjerite aparat i naredbu.",
           "ble_connect_timeout": "Vremensko ograničenje za uspostavu BLE veze (zadano: 15 s)",
           "pair_timeout": "Vremensko ograničenje BLE uparivanja tijekom postavljanja (zadano: 30 s)",
           "recipe_retries": "Broj ponovnih pokušaja čitanja/pisanja recepata (zadano: 3)",

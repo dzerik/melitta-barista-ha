@@ -89,6 +89,7 @@
         "title": "Impostazioni avanzate",
         "description": "Configura i parametri di connessione BLE (modificare solo in caso di problemi di connessione)",
         "data": {
+          "ble_debugger": "Attiva il debugger BLE per questa macchina",
           "ble_connect_timeout": "Timeout connessione BLE (secondi)",
           "pair_timeout": "Timeout accoppiamento (secondi)",
           "recipe_retries": "Tentativi lettura/scrittura ricetta",
@@ -98,6 +99,7 @@
           "auto_sync_daily_time": "Orario giornaliero di sincronizzazione (HH:MM)"
         },
         "data_description": {
+          "ble_debugger": "⚠ I comandi vengono inviati direttamente alla macchina da caffè. La modifica di un’impostazione può influire sull’operazione successiva. Verifica la macchina e il comando prima dell’invio.",
           "ble_connect_timeout": "Timeout per l'instaurazione della connessione BLE (predefinito: 15s)",
           "pair_timeout": "Timeout per l'accoppiamento BLE durante la configurazione (predefinito: 30s)",
           "recipe_retries": "Numero di tentativi per le operazioni di lettura/scrittura ricetta (predefinito: 3)",

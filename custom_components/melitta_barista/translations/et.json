@@ -89,6 +89,7 @@
         "title": "Täpsemad seaded",
         "description": "Seadistage BLE ühendusparameetrid (muutke ainult ühenduseprobleemide korral)",
         "data": {
+          "ble_debugger": "Luba selle masina BLE-silur",
           "ble_connect_timeout": "BLE ühenduse ajalõpp (sekundid)",
           "pair_timeout": "Sidumise ajalõpp (sekundid)",
           "recipe_retries": "Retsepti lugemise/kirjutamise katsed",
@@ -98,6 +99,7 @@
           "auto_sync_daily_time": "Automaatse sünkroonimise kellaaeg (HH:MM)"
         },
         "data_description": {
+          "ble_debugger": "⚠ Käsud saadetakse otse kohvimasinale. Sätte muutmine võib mõjutada masina järgmist toimingut. Enne saatmist kontrollige masinat ja käsku.",
           "ble_connect_timeout": "BLE ühenduse loomise ajalõpp (vaikimisi: 15s)",
           "pair_timeout": "BLE sidumise ajalõpp seadistamise ajal (vaikimisi: 30s)",
           "recipe_retries": "Korduskatsete arv retsepti lugemis-/kirjutamisoperatsioonidele (vaikimisi: 3)",

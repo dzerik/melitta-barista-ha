@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
 from bleak.exc import BleakError
@@ -77,19 +78,22 @@ class BleCommandsMixin(_MixinBase):
         tolerated = caps.tolerated_brew_manipulations if caps else ()
         return self._status.is_ready_for_brew(tolerated)
 
-    async def _prepare_recipe_write(self) -> bool:
+    async def _prepare_recipe_write(
+        self, write_func: Callable[[bytes], Awaitable[None]] | None = None,
+    ) -> bool:
         """Check a model's current state and await its optional write prerequisite."""
         caps = self._capabilities
         if caps is None or caps.recipe_write_precondition is None:
             return True
-        status = await self._protocol.read_status(self._write_ble)
+        writer = self._write_ble if write_func is None else write_func
+        status = await self._protocol.read_status(writer)
         if (
             status is None or status.status_profile_key != caps.status_profile_key
             or not status.is_ready_for_brew()
         ):
             return False
         return await self._protocol.prepare_write(
-            self._write_ble, caps.recipe_write_precondition,
+            writer, caps.recipe_write_precondition,
         )
 
     async def _seed_temporary_recipe(self, caps, selector: int, overrides: dict) -> dict | None:

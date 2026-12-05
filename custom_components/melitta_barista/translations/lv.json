@@ -89,6 +89,7 @@
         "title": "Papildu iestatījumi",
         "description": "Konfigurējiet BLE savienojuma parametrus (mainiet tikai savienojuma problēmu gadījumā)",
         "data": {
+          "ble_debugger": "Ieslēgt šī automāta BLE atkļūdotāju",
           "ble_connect_timeout": "BLE savienojuma noildze (sekundes)",
           "pair_timeout": "Savienošanas noildze (sekundes)",
           "recipe_retries": "Receptes lasīšanas/rakstīšanas mēģinājumi",
@@ -98,6 +99,7 @@
           "auto_sync_daily_time": "Automātiskās sinhronizācijas ikdienas laiks (HH:MM)"
         },
         "data_description": {
+          "ble_debugger": "⚠ Komandas tiek sūtītas tieši kafijas automātam. Iestatījuma maiņa var ietekmēt nākamo darbību. Pirms sūtīšanas pārbaudiet automātu un komandu.",
           "ble_connect_timeout": "BLE savienojuma izveidošanas noildze (noklusējums: 15s)",
           "pair_timeout": "BLE savienošanas noildze iestatīšanas laikā (noklusējums: 30s)",
           "recipe_retries": "Atkārtotu mēģinājumu skaits receptes lasīšanas/rakstīšanas operācijām (noklusējums: 3)",
