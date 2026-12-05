@@ -387,6 +387,7 @@ class BrandProfile(Protocol):
 
     # Capabilities
     supported_extensions: frozenset[str]
+    additional_generic_settings: tuple[dict, ...]
     families: dict[str, MachineCapabilities]
 
     def detect_family(

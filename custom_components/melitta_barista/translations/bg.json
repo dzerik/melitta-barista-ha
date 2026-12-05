@@ -490,14 +490,17 @@
       },
       "language": {
         "name": "language"
+      },
+      "energy_saving": {
+        "name": "Таймер за енергоспестяване"
+      },
+      "auto_off_after": {
+        "name": "Автоизключване след"
       }
     },
     "number": {
       "water_hardness": {
         "name": "Твърдост на водата"
-      },
-      "auto_off_after": {
-        "name": "Автоизключване след"
       },
       "brew_temperature": {
         "name": "Температура на приготвяне"
@@ -522,9 +525,6 @@
       }
     },
     "switch": {
-      "energy_saving": {
-        "name": "Енергоспестяване"
-      },
       "auto_bean_select": {
         "name": "Автоматичен избор на зърна"
       },

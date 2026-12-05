@@ -69,6 +69,8 @@ The handshake verifier algorithm shape is the same across brands but
 the table values and the per-round offsets differ. Implement on the
 brand profile class.
 
+The brand's `additional_generic_settings` tuple supplies any legacy switch or number definitions specific to that brand. Both platforms apply the family's `unsupported_generic_setting_ids` exclusions before creating the entities. Nivona uses this for its existing low-register timer entities.
+
 ### Family resolution + status parsing
 
 ```python

@@ -25,6 +25,7 @@ from dataclasses import replace
 
 from ..base import MachineCapabilities, RecipeFieldLayout
 from ...coffee_platform.domain import MachineStatus
+from ...const import MachineSettingId
 from ._crypto import _NIVONA_HU_TABLE, _NIVONA_RC4_KEY
 from ._prefixes import (
     _MODEL_OVERRIDES,
@@ -179,6 +180,15 @@ class NivonaProfile:
 
     # Nivona machines do not expose recipe read/write commands.
     supported_extensions: ClassVar[frozenset[str]] = frozenset()
+
+    # Existing generic timer entities are independent of model-specific settings.
+    additional_generic_settings: ClassVar[tuple[dict, ...]] = (
+        {"id": MachineSettingId.ENERGY_SAVING, "control": "switch",
+         "name": "Energy Saving", "icon": "mdi:leaf", "ts_only": False},
+        {"id": MachineSettingId.AUTO_OFF_AFTER, "control": "number",
+         "name": "Auto Off After", "icon": "mdi:timer-off-outline",
+         "min": 15, "max": 240, "step": 15, "unit": "min", "display": "box"},
+    )
 
     families: ClassVar[dict[str, MachineCapabilities]] = _NIVONA_FAMILIES
 

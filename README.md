@@ -434,6 +434,8 @@ Once configured, the integration creates a device with all available entities fi
 |--------|-------------|
 | Recipe | Dropdown selector for all available recipes (21 on T, 24 on TS). |
 | Profile | Active user profile selector. |
+| Auto Off After | Barista T/TS inactivity delay before power-off: 9 min, 30 min, 1 h, 4 h or 8 h. The last choice is 16 h on firmware builds from 21008 or Off on earlier builds. |
+| Energy Saving | Barista T/TS inactivity delay before energy-saving mode: 3 min, 30 min, 1 h, 2 h or 4 h. |
 | Freestyle Process 1 | Component 1 process: coffee, milk, or water. |
 | Freestyle Intensity 1 | Component 1 brew intensity. |
 | Freestyle Temperature 1 | Component 1 temperature level. |
@@ -472,7 +474,6 @@ required for the block to take effect. Recipe brewing remains available.
 | Entity | Range | Description |
 |--------|-------|-------------|
 | Water Hardness | 1 -- 4 | Water hardness level for descaling schedule (configuration). |
-| Auto Off After | 15 -- 240 min | Idle time before automatic power off (configuration). |
 | Brew Temperature | 0 -- 2 | Brew temperature level: 0 = Cold, 1 = Normal, 2 = High (configuration). |
 | Freestyle Portion 1 | 5 -- 250 ml | Component 1 portion size in milliliters. |
 | Freestyle Portion 2 | 0 -- 250 ml | Component 2 portion size in milliliters (0 = disabled). |
@@ -514,7 +515,6 @@ overrides; reset the overrides to brew that saved recipe.
 
 | Entity | Model | Description |
 |--------|-------|-------------|
-| Energy Saving | T, TS | Enable or disable energy saving mode (configuration). |
 | Auto Bean Select | TS only | Enable or disable automatic bean blend selection (configuration). |
 | Rinsing Disabled | T, TS | Enable or disable the automatic rinsing cycle (configuration). |
 

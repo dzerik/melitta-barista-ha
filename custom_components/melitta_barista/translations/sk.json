@@ -490,14 +490,17 @@
       },
       "language": {
         "name": "language"
+      },
+      "energy_saving": {
+        "name": "Časovač úspory energie"
+      },
+      "auto_off_after": {
+        "name": "Automatické vypnutie po"
       }
     },
     "number": {
       "water_hardness": {
         "name": "Tvrdosť vody"
-      },
-      "auto_off_after": {
-        "name": "Automatické vypnutie po"
       },
       "brew_temperature": {
         "name": "Teplota prípravy"
@@ -522,9 +525,6 @@
       }
     },
     "switch": {
-      "energy_saving": {
-        "name": "Úspora energie"
-      },
       "auto_bean_select": {
         "name": "Automatický výber zŕn"
       },

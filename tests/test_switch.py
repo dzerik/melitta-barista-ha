@@ -139,7 +139,7 @@ class TestMelittaSettingSwitchCreation:
         switches = hass.states.async_all("switch")
         switch_ids = [s.entity_id for s in switches]
 
-        assert any("energy_saving" in eid for eid in switch_ids)
+        assert all("energy_saving" not in eid for eid in switch_ids)
         assert any("rinsing" in eid for eid in switch_ids)
 
     async def test_profile_activity_switches_created(
@@ -302,22 +302,18 @@ class TestSettingSwitchTurnOnOff:
         client.write_setting = AsyncMock(return_value=True)
         await _setup_integration(hass, mock_entry, client)
 
-        # Find an energy_saving switch entity
         switches = hass.states.async_all("switch")
-        energy_switch = [s for s in switches if "energy_saving" in s.entity_id]
-        assert len(energy_switch) >= 1
+        rinsing_switch = [s for s in switches if "rinsing_disabled" in s.entity_id]
+        assert len(rinsing_switch) >= 1
 
         await hass.services.async_call(
             "switch",
             "turn_on",
-            {"entity_id": energy_switch[0].entity_id},
+            {"entity_id": rinsing_switch[0].entity_id},
             blocking=True,
         )
 
-        # write_setting should have been called with (setting_id, 1)
-        client.write_setting.assert_awaited()
-        call_args = client.write_setting.call_args
-        assert call_args[0][1] == 1
+        client.write_setting.assert_awaited_once_with(MachineSettingId.RINSING_OFF, 1)
 
     async def test_turn_off_success(
         self, hass: HomeAssistant, mock_entry: MockConfigEntry
@@ -328,19 +324,17 @@ class TestSettingSwitchTurnOnOff:
         await _setup_integration(hass, mock_entry, client)
 
         switches = hass.states.async_all("switch")
-        energy_switch = [s for s in switches if "energy_saving" in s.entity_id]
-        assert len(energy_switch) >= 1
+        rinsing_switch = [s for s in switches if "rinsing_disabled" in s.entity_id]
+        assert len(rinsing_switch) >= 1
 
         await hass.services.async_call(
             "switch",
             "turn_off",
-            {"entity_id": energy_switch[0].entity_id},
+            {"entity_id": rinsing_switch[0].entity_id},
             blocking=True,
         )
 
-        client.write_setting.assert_awaited()
-        call_args = client.write_setting.call_args
-        assert call_args[0][1] == 0
+        client.write_setting.assert_awaited_once_with(MachineSettingId.RINSING_OFF, 0)
 
     async def test_turn_on_failure_does_not_update_state(
         self, hass: HomeAssistant, mock_entry: MockConfigEntry
@@ -351,18 +345,18 @@ class TestSettingSwitchTurnOnOff:
         await _setup_integration(hass, mock_entry, client)
 
         switches = hass.states.async_all("switch")
-        energy_switch = [s for s in switches if "energy_saving" in s.entity_id]
-        assert len(energy_switch) >= 1
+        rinsing_switch = [s for s in switches if "rinsing_disabled" in s.entity_id]
+        assert len(rinsing_switch) >= 1
 
         await hass.services.async_call(
             "switch",
             "turn_on",
-            {"entity_id": energy_switch[0].entity_id},
+            {"entity_id": rinsing_switch[0].entity_id},
             blocking=True,
         )
 
         # State should remain unknown (not "on")
-        state = hass.states.get(energy_switch[0].entity_id)
+        state = hass.states.get(rinsing_switch[0].entity_id)
         assert state.state != "on"
 
     async def test_turn_off_failure_does_not_update_state(
@@ -374,15 +368,15 @@ class TestSettingSwitchTurnOnOff:
         await _setup_integration(hass, mock_entry, client)
 
         switches = hass.states.async_all("switch")
-        energy_switch = [s for s in switches if "energy_saving" in s.entity_id]
-        assert len(energy_switch) >= 1
+        rinsing_switch = [s for s in switches if "rinsing_disabled" in s.entity_id]
+        assert len(rinsing_switch) >= 1
 
         # First turn on successfully
         client.write_setting = AsyncMock(return_value=True)
         await hass.services.async_call(
             "switch",
             "turn_on",
-            {"entity_id": energy_switch[0].entity_id},
+            {"entity_id": rinsing_switch[0].entity_id},
             blocking=True,
         )
 
@@ -391,12 +385,12 @@ class TestSettingSwitchTurnOnOff:
         await hass.services.async_call(
             "switch",
             "turn_off",
-            {"entity_id": energy_switch[0].entity_id},
+            {"entity_id": rinsing_switch[0].entity_id},
             blocking=True,
         )
 
         # State should remain "on" since write failed
-        state = hass.states.get(energy_switch[0].entity_id)
+        state = hass.states.get(rinsing_switch[0].entity_id)
         assert state.state == "on"
 
 

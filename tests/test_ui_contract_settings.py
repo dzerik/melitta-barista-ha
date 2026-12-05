@@ -32,6 +32,7 @@ from custom_components.melitta_barista.number import (
     BrandSettingNumber,
     SETTING_DEFINITIONS,
 )
+from custom_components.melitta_barista.select import MelittaTimerSelect
 from custom_components.melitta_barista.switch import SWITCH_DEFINITIONS
 from custom_components.melitta_barista.ui_contract import (
     build_bridge_attributes,
@@ -79,6 +80,30 @@ def tokens_of(block):
     return [entry["setting"] for entry in block]
 
 
+def test_auto_off_options_and_contract_revision_follow_detected_firmware():
+    client = FakeClient(MELITTA, MELITTA.capabilities_for("barista_ts"))
+    revisions = set()
+    for version, last in (
+        (None, []),
+        ("123421007", [{"value": 5, "token": "off", "label": "Off"}]),
+        ("123421008", [{"value": 5, "token": None, "label": "16 h"}]),
+    ):
+        client.firmware_version = version
+        doc = build_ui_contract(make_entry(), client)
+        auto_off = next(row for row in doc["settings"] if row["setting"] == "auto_off_after")
+        assert auto_off["control"] == "select"
+        assert auto_off["options"][5:] == last
+        revisions.add(doc["contract_fingerprint"])
+    assert len(revisions) == 3
+
+
+def test_melitta_timer_entity_names_exist_in_select_domain_for_every_locale():
+    for path in [COMPONENT_DIR / "strings.json", *TRANSLATIONS_DIR.glob("*.json")]:
+        entity = json.loads(path.read_text(encoding="utf-8"))["entity"]
+        for key in ("energy_saving", "auto_off_after"):
+            assert entity["select"].get(key, {}).get("name"), (path.name, key)
+
+
 # ---------------------------------------------------------------------------
 # §9.1.5 example payloads — pinned verbatim
 # ---------------------------------------------------------------------------
@@ -113,15 +138,24 @@ _MELITTA_TS_SETTINGS = [
      "icon": "mdi:water-off",
      "entity": {"domain": "switch", "entity_suffix": "rinsing_disabled"},
      "writable": True},
-    {"setting": "energy_saving", "control": "switch", "group": "power",
+    {"setting": "energy_saving", "control": "select", "group": "power",
      "icon": "mdi:leaf",
-     "entity": {"domain": "switch", "entity_suffix": "energy_saving"},
-     "writable": True},
-    {"setting": "auto_off_after", "control": "number", "group": "power",
+     "entity": {"domain": "select", "entity_suffix": "energy_saving"},
+     "writable": True,
+     "options": [{"value": 0, "token": None, "label": "3 min"},
+                 {"value": 1, "token": None, "label": "30 min"},
+                 {"value": 2, "token": None, "label": "1 h"},
+                 {"value": 3, "token": None, "label": "2 h"},
+                 {"value": 4, "token": None, "label": "4 h"}]},
+    {"setting": "auto_off_after", "control": "select", "group": "power",
      "icon": "mdi:timer-off-outline",
-     "entity": {"domain": "number", "entity_suffix": "auto_off_after"},
-     "writable": True, "min": 15, "max": 240, "step": 15,
-     "unit": "min", "display": "box"},
+     "entity": {"domain": "select", "entity_suffix": "auto_off_after"},
+     "writable": True,
+     "options": [{"value": 0, "token": None, "label": "9 min"},
+                 {"value": 1, "token": None, "label": "30 min"},
+                 {"value": 2, "token": None, "label": "1 h"},
+                 {"value": 3, "token": None, "label": "4 h"},
+                 {"value": 4, "token": None, "label": "8 h"}]},
     # §9.1.3: register mapping unverified (issue #10 79x precedent) —
     # served numeric-only, no levels.
     {"setting": "language", "control": "number", "group": "system",
@@ -260,7 +294,7 @@ def test_nivona_options_less_descriptors_become_power_numbers():
 
 def _melitta_entity_surface(caps, machine_type):
     """(domain, token) set the entity platforms register, from the same
-    shared tables switch.py / number.py consume."""
+    shared tables the setting platforms consume."""
     surface = set()
     for defn in SWITCH_DEFINITIONS:
         if defn["ts_only"] and machine_type == MachineType.BARISTA_T:
@@ -271,6 +305,10 @@ def _melitta_entity_surface(caps, machine_type):
         if int(defn["id"]) in excluded:
             continue
         surface.add(("number", slugify(defn["name"])))
+    for row in MELITTA_SETTING_TABLES:
+        if row["control"] == "select":
+            entity = MelittaTimerSelect(None, None, "Barista", row)
+            surface.add(("select", entity.suggested_object_id))
     return surface
 
 
@@ -463,7 +501,6 @@ def test_switch_definitions_snapshot():
     assert {
         setting_id: (d["name"], d["icon"]) for setting_id, d in by_id.items()
     } == {
-        12: ("Energy Saving", "mdi:leaf"),
         16: ("Auto Bean Select", "mdi:grain"),
         18: ("Rinsing Disabled", "mdi:water-off"),
     }
@@ -486,8 +523,6 @@ def test_number_definitions_snapshot():
     } == {
         11: ("Water Hardness", "mdi:water-opacity", 1, 4, 1,
              NumberMode.SLIDER, None),
-        13: ("Auto Off After", "mdi:timer-off-outline", 15, 240, 15,
-             NumberMode.BOX, "min"),
         22: ("Brew Temperature", "mdi:thermometer", 0, 2, 1,
              NumberMode.SLIDER, None),
         15: ("Language", "mdi:translate", 0, 15, 1, NumberMode.BOX, None),

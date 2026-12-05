@@ -52,7 +52,7 @@ def _override_reset_event_type(unique_id: str) -> str:
 
 
 def _number_definition(row: dict) -> dict:
-    """Entity definition dict for one MELITTA_SETTING_TABLES number row."""
+    """Translate a numeric setting row into a Home Assistant entity definition."""
     definition = {
         "id": row["id"],
         "name": row["name"],
@@ -105,6 +105,10 @@ async def async_setup_entry(
         entry.options.get(CONF_FAMILY_OVERRIDE),
     )
     added_ids: set[str] = set()
+    definitions = SETTING_DEFINITIONS + [
+        _number_definition(row) for row in client.brand.additional_generic_settings
+        if row["control"] == "number"
+    ]
 
     def capability_entities(resolved: MachineCapabilities | None) -> list:
         """Build only missing controls for the latest resolved model."""
@@ -116,7 +120,7 @@ async def async_setup_entry(
         # Settings (HR/HW) — generic Eugster, minus family-declared holes.
         entities: list = [
             MelittaSettingNumber(client, entry, name, defn)
-            for defn in SETTING_DEFINITIONS
+            for defn in definitions
             if int(defn["id"]) not in excluded_ids
         ]
 

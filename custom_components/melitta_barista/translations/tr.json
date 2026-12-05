@@ -490,14 +490,17 @@
       },
       "language": {
         "name": "language"
+      },
+      "energy_saving": {
+        "name": "Enerji tasarrufu zamanlayıcısı"
+      },
+      "auto_off_after": {
+        "name": "Otomatik kapanma süresi"
       }
     },
     "number": {
       "water_hardness": {
         "name": "Su sertliği"
-      },
-      "auto_off_after": {
-        "name": "Otomatik kapanma süresi"
       },
       "brew_temperature": {
         "name": "Demleme sıcaklığı"
@@ -522,9 +525,6 @@
       }
     },
     "switch": {
-      "energy_saving": {
-        "name": "Enerji tasarrufu"
-      },
       "auto_bean_select": {
         "name": "Otomatik çekirdek seçimi"
       },

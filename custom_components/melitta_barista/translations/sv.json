@@ -490,14 +490,17 @@
       },
       "language": {
         "name": "language"
+      },
+      "energy_saving": {
+        "name": "Fördröjning för energisparläge"
+      },
+      "auto_off_after": {
+        "name": "Auto av efter"
       }
     },
     "number": {
       "water_hardness": {
         "name": "Vattenhårdhet"
-      },
-      "auto_off_after": {
-        "name": "Auto av efter"
       },
       "brew_temperature": {
         "name": "Bryggtemperatur"
@@ -522,9 +525,6 @@
       }
     },
     "switch": {
-      "energy_saving": {
-        "name": "Energibesparing"
-      },
       "auto_bean_select": {
         "name": "Auto bönval"
       },
