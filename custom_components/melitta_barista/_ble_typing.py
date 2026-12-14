@@ -44,6 +44,7 @@ class BleClientProtocol(Protocol):
     _cup_counters: dict[str, int]
     _total_cups: int | None
     _my_coffee_slots: list[dict[str, int]] | None
+    _my_coffee_names: dict[int, str]
     _mycoffee_callbacks: list[Callable[[], None]]
     _brand: BrandProfile
     _capabilities: MachineCapabilities | None

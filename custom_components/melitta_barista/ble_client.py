@@ -450,6 +450,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         # mean that particular HR read failed and the value is not
         # known.
         self._my_coffee_slots: list[dict[str, int]] | None = None
+        self._my_coffee_names: dict[int, str] = {}
         self._mycoffee_callbacks: list[Callable[[], None]] = []
         self._cups_callbacks: list[Callable[[], None]] = []
         # Called after recipe reset or explicit refresh; consumers update
@@ -739,12 +740,15 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
     def my_coffee_slots(self) -> list[dict[str, int]] | None:
         """Cached MyCoffee slot params, or ``None`` if not yet read.
 
-        Indexed by slot number 0..N-1; each slot dict maps a param
-        name (currently only ``coffee_amount``) to the last value read
-        from the machine. A param key missing inside a slot dict means
-        the corresponding HR read failed.
+        Indexed by zero-based slot number. Each slot contains the raw
+        numeric parameters successfully read from the machine.
         """
         return self._my_coffee_slots
+
+    @property
+    def my_coffee_names(self) -> dict[int, str]:
+        """Return the owner-programmed labels indexed by zero-based MyCoffee slot."""
+        return self._my_coffee_names
 
     def add_mycoffee_callback(self, callback: Callable[[], None]) -> None:
         self._mycoffee_callbacks.append(callback)

@@ -542,7 +542,7 @@ class BleCommandsMixin(_MixinBase):
                     return False
                 return await self._start_nivona_brew(
                     selector, brew_mode, use_temp_recipe=False, chilled=False,
-                    recipe_source="mycoffee", slot=slot,
+                    recipe_source="mycoffee", slot=slot, recipe_name=self._my_coffee_names.get(slot),
                 )
             finally:
                 if self.connected:

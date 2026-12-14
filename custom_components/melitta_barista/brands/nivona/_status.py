@@ -19,6 +19,12 @@ _EF253_MESSAGES = {
     20: "wait", 40: "process_aborted",
 }
 _LEGACY_600_MESSAGES = {2: "trays_missing", 4: "fill_water"}
+_NICR795_CARE = {
+    13: (MachineProcess.EASY_CLEAN, "Frother Rinse", 1),
+    14: (MachineProcess.CLEANING, "Brewing Unit Cleaning", 2),
+    15: (MachineProcess.INTENSIVE_CLEAN, "Frother Cleaning", 2),
+    16: (MachineProcess.DESCALING, "Descaling", 2),
+}
 _MESSAGES = {
     "legacy-600": _LEGACY_600_MESSAGES,
     "legacy-660": {**_LEGACY_600_MESSAGES, 3: "empty_trays"},
@@ -72,7 +78,7 @@ def parse_status(
     """Decode HX with family-specific messages and observed process states.
 
     Nonzero messages block brewing, including those without a known action.
-    The model-specific frother rinse reports progress in per mille.
+    NICR 795 care programs report per-mille progress for the current phase.
     """
     profile = status_profile_key or FAMILY_STATUS_PROFILES.get(family_key or "", "unknown")
     if len(data) < 8:
@@ -88,9 +94,12 @@ def parse_status(
         process = MachineProcess.READY
     progress = raw_progress
     maintenance_raw_progress_max = None
-    is_frother_rinse = family_key == "79x" and profile == "ef253-795" and raw_process == 13
-    if is_frother_rinse:
-        process = MachineProcess.EASY_CLEAN
+    maintenance_label = None
+    maintenance_phases = 1
+    is_nicr795 = family_key == "79x" and profile == "ef253-795"
+    care = _NICR795_CARE.get(raw_process) if is_nicr795 else None
+    if care is not None:
+        process, maintenance_label, maintenance_phases = care
         maintenance_raw_progress_max = 1000
         progress = min(max(raw_progress, 0), maintenance_raw_progress_max) // 10
 
@@ -112,5 +121,10 @@ def parse_status(
             key == "confirm_rinse" and process in (MachineProcess.READY, MachineProcess.PRODUCT)
         ),
         raw_progress=raw_progress,
-        maintenance_raw_progress_max=maintenance_raw_progress_max, is_frother_rinse=is_frother_rinse,
+        maintenance_raw_progress_max=maintenance_raw_progress_max,
+        is_frother_rinse=process == MachineProcess.EASY_CLEAN,
+        maintenance_label=maintenance_label, maintenance_phases=maintenance_phases,
+        maintenance_transition_after=(
+            MachineProcess.DESCALING if is_nicr795 and raw_process == 99 and message == 0 else None
+        ),
     )

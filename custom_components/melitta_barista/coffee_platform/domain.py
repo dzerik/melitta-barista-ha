@@ -80,7 +80,9 @@ class MachineStatus:
     Known progress scales are presented as a percentage in ``progress``.
     ``raw_progress`` carries the original value when supplied by the decoder.
     A ``maintenance_raw_progress_max`` describes the wire scale for a
-    maintenance cycle whose completion requires observed progress.
+    maintenance cycle whose completion requires observed progress. Programs
+    with two passes restart the scale for their second phase. The decoder
+    can identify an intermediate frame between a completed program and READY.
     """
     process: MachineProcess | None = None
     sub_process: SubProcess | None = None
@@ -99,6 +101,9 @@ class MachineStatus:
     raw_progress: int | None = None
     maintenance_raw_progress_max: int | None = None
     is_frother_rinse: bool = False
+    maintenance_phases: int = 1
+    maintenance_label: str | None = None
+    maintenance_transition_after: MachineProcess | None = None
 
     @property
     def is_ready(self) -> bool:
@@ -357,6 +362,10 @@ class MachineCapabilities:
     mycoffee_enabled_values: tuple[int, ...] = (1,)
     # Published care sensor states included in the config-entry diagnostics.
     care_diagnostic_ids: tuple[int, ...] = ()
+    # Confirmed unavailable statistic registers (firmware version, HR id).
+    unsupported_firmware_stats: tuple[tuple[str, int], ...] = ()
+    # Raw owner-programmed flag on models with UTF-16LE MyCoffee labels.
+    mycoffee_named_slot_flag: int | None = None
 
 
 # ---------------------------------------------------------------------------

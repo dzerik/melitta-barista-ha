@@ -45,6 +45,8 @@ class BleSettingsMixin(_MixinBase):
             descriptor.stat_id == stat_id for descriptor in caps.stats
         ):
             return None
+        if (self._firmware, stat_id) in caps.unsupported_firmware_stats:
+            return None
         writer = partial(self._write_ble, send_guard=send_guard) if send_guard else self._write_ble
         return await self._protocol.read_numerical(writer, stat_id)
 

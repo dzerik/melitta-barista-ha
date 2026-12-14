@@ -57,7 +57,10 @@ _MODEL_OVERRIDES: dict[str, dict] = {
     "792": {"my_coffee_slots": 5, "strength_levels": 5},
     "793": {"my_coffee_slots": 5, "strength_levels": 5},
     "794": {"my_coffee_slots": 5, "strength_levels": 5},
-    "795": {"my_coffee_slots": 5, "strength_levels": 5, "status_profile_key": "ef253-795"},
+    "795": {
+        "my_coffee_slots": 5, "strength_levels": 5, "status_profile_key": "ef253-795",
+        "unsupported_firmware_stats": (("0253C021B15", 217),),
+    },
     "796": {"my_coffee_slots": 5, "strength_levels": 5},
     "797": {"my_coffee_slots": 5, "strength_levels": 5},
     "799": {"my_coffee_slots": 5, "strength_levels": 5},
@@ -67,11 +70,12 @@ _MODEL_OVERRIDES: dict[str, dict] = {
     "960": {
         "my_coffee_slots": 9, "strength_levels": 5,
         "brew_profile_options": _PROFILE_STANDARD_OPTIONS[:3],
+        "mycoffee_enabled_values": (1, 2), "mycoffee_named_slot_flag": 2,
     },
     "965": {"my_coffee_slots": 9, "strength_levels": 5},
     "970": {
         "my_coffee_slots": 9, "strength_levels": 5,
-        "mycoffee_enabled_values": (1, 2),
+        "mycoffee_enabled_values": (1, 2), "mycoffee_named_slot_flag": 2,
     },
     # NICR 1030 / 1040
     "030": {"my_coffee_slots": 18, "strength_levels": 5},

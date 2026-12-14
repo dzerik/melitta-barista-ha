@@ -171,7 +171,7 @@ def _decode_status(profile, variant, payload):
             break
         unit = None
         interpreted_unit = None
-        if name == "progress" and status.is_frother_rinse:
+        if name == "progress" and status.maintenance_raw_progress_max == 1000:
             unit, interpreted_unit = "‰", "%"
         elif name == "progress" and profile == "melitta":
             unit = "%"

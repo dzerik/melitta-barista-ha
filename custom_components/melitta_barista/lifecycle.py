@@ -56,8 +56,9 @@ the detector latches it for the brew in flight and drops it when there is none.
 Nivona status coverage
 ----------------------
 Nivona supplies READY and PRODUCT and selectively decodes other verified
-processes. Frother rinse completion on the NICR 795 requires a progression from
-READY through the rinse's observed final polling window to READY again. Its HX decoder
+processes. On the NICR 795, the frother rinse must reach its final polling
+window. The two-phase care programs must finish their second progress run
+before returning to READY. The HX decoder
 leaves ``info_messages`` empty, so terminal brew events report
 ``cancel_detection: False``. An unmapped process can leave a brew latch open
 until a later READY, which makes the max-brew-age guard (R8) necessary.
@@ -286,6 +287,40 @@ def now_monotonic() -> float:
     return time.monotonic()
 
 
+@dataclass(slots=True)
+class _MaintenanceProgress:
+    value: int
+    maximum: int
+    frother_rinse: bool
+    phases: int
+    second_phase: bool = False
+    terminal_bridge: bool = False
+
+    def observe(self, value: int) -> bool:
+        """Track a sample from the same program, including a new phase."""
+        if self.terminal_bridge:
+            return False
+        if value < self.value:
+            if self.phases != 2 or self.second_phase:
+                return False
+            # Selection can report 1 then 0 before either phase has started.
+            if self.value > 1:
+                # The phase reset moves from near the end of one pass to the
+                # beginning of the next. Small reversals are not a new phase.
+                if self.value < 9 * self.maximum // 10 or value > self.maximum // 10:
+                    return False
+                self.second_phase = True
+        self.value = value
+        return True
+
+    @property
+    def at_end(self) -> bool:
+        """Whether the current phase and progress support a completed program."""
+        if self.frother_rinse:
+            return self.value >= FROTHER_RINSE_FINISH_MIN
+        return self.value == self.maximum and (self.phases == 1 or self.second_phase)
+
+
 # ---------------------------------------------------------------------------
 # Detector
 # ---------------------------------------------------------------------------
@@ -313,7 +348,7 @@ class LifecycleDetector:
         self._prompt_started_at: float | None = None
         self._maintenance: MachineProcess | None = None
         self._maintenance_started_at: float | None = None
-        self._maintenance_progress: tuple[int, int, bool] | None = None
+        self._maintenance_progress: _MaintenanceProgress | None = None
         self._maintenance_previous_ready = False
         self.reset()
 
@@ -513,35 +548,42 @@ class LifecycleDetector:
     def _feed_maintenance(
         self, status: MachineStatus, *, now: float, events: list[LifecycleEvent],
     ) -> None:
-        """Track maintenance and require progress evidence when the decoder supplies a scale."""
+        """Track a maintenance program until its observed terminal transition."""
         previous_ready = self._maintenance_previous_ready
         self._maintenance_previous_ready = status.is_ready
         process = status.process
-        max_progress = status.maintenance_raw_progress_max
-        raw_progress = status.raw_progress
-        sample = None
-        if (
-            max_progress is not None and raw_progress is not None
-            and 0 <= raw_progress <= max_progress and not status.brew_blocked
-        ):
-            sample = (raw_progress, max_progress, status.is_frother_rinse)
+        maximum = status.maintenance_raw_progress_max
+        raw = status.raw_progress
+        # The two cleaning programs can ask for water during preparation.
+        valid_sample = (
+            maximum is not None and raw is not None and 0 <= raw <= maximum
+            and (not status.brew_blocked or (
+                status.maintenance_phases == 2 and status.message_key == "fill_water"
+                and process in (MachineProcess.CLEANING, MachineProcess.INTENSIVE_CLEAN)
+            ))
+        )
         if self._maintenance is not None:
             finished = True
-            if self._maintenance_progress is not None:
-                previous, maximum, frother_rinse = self._maintenance_progress
+            progress = self._maintenance_progress
+            if progress is not None:
                 if (
-                    process == self._maintenance and sample is not None
-                    and sample[1:] == (maximum, frother_rinse) and sample[0] >= previous
+                    process == self._maintenance and valid_sample
+                    and maximum == progress.maximum and status.maintenance_phases == progress.phases
+                    and status.is_frother_rinse == progress.frother_rinse and progress.observe(raw)
                 ):
-                    self._maintenance_progress = sample
                     return
-                if frother_rinse:
-                    terminal = status.is_ready or (
-                        process == MachineProcess.READY and status.message_key == "empty_trays"
-                    )
-                    finished = terminal and previous >= FROTHER_RINSE_FINISH_MIN
-                else:
-                    finished = status.is_ready and previous == maximum
+                # A decoder may identify one intermediate frame before READY.
+                if (
+                    status.maintenance_transition_after == self._maintenance
+                    and progress.at_end and not progress.terminal_bridge
+                ):
+                    progress.terminal_bridge = True
+                    return
+                terminal = status.is_ready or (
+                    progress.frother_rinse and process == MachineProcess.READY
+                    and status.message_key == "empty_trays"
+                )
+                finished = progress.at_end and terminal
             elif process is None or process in MAINTENANCE_PROCESSES:
                 return
 
@@ -559,11 +601,13 @@ class LifecycleDetector:
 
         if self._prev_process is None or process not in MAINTENANCE_PROCESSES:
             return
-        if max_progress is not None:
-            finish_min = FROTHER_RINSE_FINISH_MIN if status.is_frother_rinse else max_progress
-            if not previous_ready or sample is None or sample[0] >= finish_min:
+        if maximum is not None:
+            finish_min = FROTHER_RINSE_FINISH_MIN if status.is_frother_rinse else maximum
+            if not previous_ready or not valid_sample or raw >= finish_min:
                 return
-            self._maintenance_progress = sample
+            self._maintenance_progress = _MaintenanceProgress(
+                raw, maximum, status.is_frother_rinse, status.maintenance_phases,
+            )
         self._maintenance = process
         self._maintenance_started_at = now
 

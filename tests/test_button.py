@@ -47,6 +47,7 @@ def _mock_client(status=None, selected_recipe=None):
     client.write_recipe = AsyncMock(return_value=True)
     client.brew_mycoffee_slot = AsyncMock(return_value=True)
     client.my_coffee_slots = None
+    client.my_coffee_names = {}
     client.profile_names = {0: "My Coffee"}
     client.directkey_recipes = {}
     # Real Melitta profile + real Barista TS capabilities — gives the
@@ -778,7 +779,8 @@ async def test_mycoffee_brew_buttons_unavailable_when_slot_not_enabled(
 @pytest.mark.parametrize(("model", "flags", "expected"), [
     ("970", (2, 2, 2, 2, 2, 1, 1, 1, 1), (True,) * 9),
     ("970", (0, 3, None), (False, False, False)),
-    ("960", (2, 1), (False, True)),
+    ("960", (2, 1), (True, True)),
+    ("965", (2, 1), (False, True)),
 ])
 def test_mycoffee_slot_flags_by_model(mock_entry, model, flags, expected):
     from custom_components.melitta_barista.button import NivonaBrewMyCoffeeButton

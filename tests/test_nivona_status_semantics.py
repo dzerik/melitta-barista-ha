@@ -465,11 +465,82 @@ def test_nicr795_does_not_report_unobserved_rinse_completion(
 
 
 @pytest.mark.parametrize("model", ["660", "756", "796", "960", "930"])
-def test_nicr795_frother_rinse_mapping_does_not_spread_to_other_models(model):
+@pytest.mark.parametrize("process", [13, 14, 15, 16])
+def test_nicr795_care_mapping_does_not_spread_to_other_models(model, process):
     client, _ = _client(model)
 
-    status = _hx(client, process=13, progress=1000)
+    status = _hx(client, process=process, progress=1000)
 
     assert status.process is None
-    assert status.raw_process == 13
+    assert status.raw_process == process
     assert status.progress == 1000
+
+
+@pytest.mark.parametrize(("wire", "process", "label", "samples"), [
+    (14, MachineProcess.CLEANING, "Brewing Unit Cleaning", [
+        (1, 0), (0, 0), (0, 4), (20, 0), (945, 0), (0, 0), (0, 0),
+        (3, 0), (1000, 0), (1000, 0),
+    ]),
+    (15, MachineProcess.INTENSIVE_CLEAN, "Frother Cleaning", [
+        (0, 0), (0, 4), (0, 0), (1, 0), (938, 0), (0, 0), (37, 0),
+        (969, 0), (1000, 0), (1000, 0),
+    ]),
+    (16, MachineProcess.DESCALING, "Descaling", [
+        (0, 0), (17, 0), (1000, 0), (1000, 0), (6, 0), (1000, 0), (1000, 0),
+    ]),
+])
+async def test_nicr795_two_phase_care_trace(wire, process, label, samples):
+    client, writes = _client("795", auto=True)
+    state = MelittaStateSensor(client, MagicMock(), "Nivona")
+    activity = MelittaActivitySensor(client, MagicMock(), "Nivona")
+    progress = MelittaProgressSensor(client, MagicMock(), "Nivona")
+    action = MelittaActionRequiredSensor(client, MagicMock(), "Nivona")
+    detector = LifecycleDetector()
+    detector.feed(_hx(client), now=0)
+
+    for now, (raw, message) in enumerate(samples, 1):
+        status = _hx(client, process=wire, progress=raw, message=message)
+        assert status.process == process
+        assert status.raw_progress == raw
+        assert state.native_value == activity.native_value == label
+        assert progress.native_value == raw // 10
+        assert bool(status.manipulation) == bool(message)
+        if message:
+            assert action.native_value == "Fill Water"
+            assert not await client.confirm_prompt()
+        assert not status.is_ready_for_brew()
+        assert not any(e.type == EVENT_MAINTENANCE_FINISHED for e in detector.feed(status, now=now))
+    if wire == 16:
+        assert not detector.feed(_hx(client, process=99), now=now + 1)
+
+    events = detector.feed(_hx(client), now=2000)
+    assert [(e.type, e.payload) for e in events] == [
+        (EVENT_MAINTENANCE_FINISHED, {"process": process.name, "duration_s": 1999}),
+    ]
+    assert not detector.feed(_hx(client), now=2005)
+    await asyncio.sleep(0)
+    assert not writes
+
+
+@pytest.mark.parametrize(("frames", "disconnect"), [
+    ([(14, 1, 0), (14, 0, 0), (14, 1000, 0)], False),
+    ([(14, 0, 0), (14, 501, 0), (14, 499, 0), (14, 1000, 0)], False),
+    ([(15, 0, 0), (15, 1000, 0), (15, 0, 0), (15, 969, 0)], False),
+    ([(16, 0, 0), (16, 1000, 0), (99, 0, 0)], False),
+    ([(16, 0, 0), (16, 1000, 0), (16, 0, 0), (16, 1000, 40)], False),
+    ([(16, 0, 0), (16, 1000, 0), (16, 0, 0), (16, 1000, 0), (77, 0, 0)], False),
+    ([(16, 0, 0), (16, 1000, 0), (16, 0, 0), (16, 1000, 0), (8, 0, 40)], False),
+    ([(16, 0, 0), (16, 1000, 0), (16, 0, 0), (16, 1000, 0), (99, 0, 0)], True),
+    ([(15, 0, 0), (15, 938, 0), (15, 0, 0), (15, 1000, 0), (99, 0, 0)], False),
+    ([(14, 0, 0), (14, 945, 0), (14, 0, 0), (15, 1000, 0)], False),
+])
+def test_interrupted_two_phase_care_does_not_finish(frames, disconnect):
+    client, _ = _client("795")
+    detector = LifecycleDetector()
+    detector.feed(_hx(client), now=0)
+    for now, (process, raw, message) in enumerate(frames, 1):
+        status = _hx(client, process=process, progress=raw, message=message)
+        assert all(e.type != EVENT_MAINTENANCE_FINISHED for e in detector.feed(status, now=now))
+    if disconnect:
+        detector.reset()
+    assert all(e.type != EVENT_MAINTENANCE_FINISHED for e in detector.feed(_hx(client), now=100))

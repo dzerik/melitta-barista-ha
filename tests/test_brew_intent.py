@@ -257,9 +257,11 @@ async def test_brew_freestyle_records_its_components_but_no_recipe_key():
 
 
 @pytest.mark.asyncio
-async def test_brew_mycoffee_slot_records_only_the_slot():
-    """The slot's recipe lives on the machine and is never read — say so."""
+@pytest.mark.parametrize("names", [{}, {2: "Cappu Bu"}])
+async def test_brew_mycoffee_slot_records_the_slot_and_its_known_name(names):
+    """Keep the saved slot identity and report its label when available."""
     client = _client()
+    client._my_coffee_names = names
     client._capabilities = MagicMock(
         recipe_write_precondition=None, temporary_recipe_defaults=(),
         temporary_recipe_type_register=None, temporary_recipe_selector=None,
@@ -272,7 +274,7 @@ async def test_brew_mycoffee_slot_records_only_the_slot():
     assert intent.recipe_source == "mycoffee"
     assert intent.slot == 2
     assert intent.components is None
-    assert intent.recipe_name is None
+    assert intent.recipe_name == names.get(2)
     assert intent.recipe_key is None
 
 
