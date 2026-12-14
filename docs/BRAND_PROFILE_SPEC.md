@@ -186,8 +186,13 @@ MyCoffee layouts declare `fluid_write_scale_10=True`: all quantity writes
 use mL ×10; other recipe choices are unscaled. The `900` family (920/930)
 retains its existing identity conversion. MyCoffee cache entries remain raw;
 amount sensors convert at presentation time and expose `raw_value` separately.
-MyCoffee brew buttons accept raw slot flag 1 by default. The NICR 970 also
-uses flag 2 for individually programmed recipes.
+MyCoffee brew buttons accept raw slot flag 1 by default. Identified NICR 960
+and 970 models also accept flag 2 for owner-programmed slots. For these
+slots the client requests the layout's name offset (+2) with HA and reads
+up to 32 UTF-16LE code units. The button exposes the label as `recipe_name`
+and uses it in its default display name. An empty, unreadable or malformed
+label falls back to the slot number. Registry IDs and user-assigned names
+remain tied to the slot.
 `recipe_amount_unit` permits a verified display unit without guessing from
 brand/family names in shared entities.
 

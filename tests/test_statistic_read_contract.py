@@ -178,3 +178,24 @@ def test_nicr778_care_sensor_follows_live_model(statistic_client):
     assert sensor.available
     client._capabilities = client.brand.capabilities_for("700")
     assert not sensor.available
+
+
+@pytest.mark.parametrize(("model", "firmware", "supported"), [
+    ("795", "0253C021B15", False),
+    ("795", "other", True),
+    ("796", "0253C021B15", True),
+])
+async def test_frother_counter_is_skipped_only_on_confirmed_firmware(
+    statistic_client, model, firmware, supported,
+):
+    """The reported NICR 795 rejects HR 217; neighboring counters still refresh."""
+    client = statistic_client
+    client._capabilities = client.brand.capabilities_for_dis_model({"model": f"NICR {model}"})
+    client._firmware = firmware
+    await client.read_statistic(216)
+    value = await client.read_statistic(217)
+    await client.read_statistic(220)
+    assert (value is not None) is supported
+    assert [call.args[1] for call in client._protocol.read_numerical.await_args_list] == (
+        [216, 217, 220] if supported else [216, 220]
+    )

@@ -193,12 +193,17 @@ async def test_960_mycoffee_reads_nine_slots_and_preserves_raw_activity_flags(ha
     client, _, _, _, _, _ = await _native_controls(hass, "960698000000000")
     raw_flags = {20000: 1, 20800: 2}
     client._protocol.read_numerical = AsyncMock(side_effect=lambda _, register: raw_flags.get(register))
+    client._protocol.read_alphanumeric = AsyncMock(return_value="ФЛЭТ")
 
     assert await client.read_mycoffee_slots()
 
     assert len(client.my_coffee_slots) == 9
     assert client.my_coffee_slots[0]["enabled"] == 1
     assert client.my_coffee_slots[8]["enabled"] == 2
+    assert client.my_coffee_names == {8: "ФЛЭТ"}
+    client._protocol.read_alphanumeric.assert_awaited_once_with(
+        client._write_ble, 20802, utf16_le=True, timeout=3.0,
+    )
 
 
 async def test_960_default_reloads_saved_profile_when_other_overrides_remain(hass):

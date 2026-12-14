@@ -4,6 +4,13 @@ All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
 ## [Unreleased]
 
+## [0.98.0] — 2026-12-14
+
+- On the identified NICR 795, the state and activity sensors now distinguish brewing unit cleaning, frother cleaning and descaling started on the machine. A complete observed two-phase cycle followed by Ready produces one maintenance-finished event. Intermediate pauses do not finish the cycle. No new remote maintenance commands are enabled (#59).
+- On the NICR 795 with firmware `0253C021B15`, skip the rejected frother rinse counter (217) during statistics reads, so other counters can refresh without that timeout.
+- On identified NICR 960 and 970 machines, read owner-programmed MyCoffee names when available and show them on the native slot buttons. Preserve slot identities and fall back to the slot number when a name cannot be read. The 960 also recognizes the owner-programmed flag reported by users (#70, #72).
+- This stable release includes the opt-in BLE debugger and the separate NICR 778 frother rinse and filter diagnostics from the preceding betas (#80). The debugger is disabled by default; an administrator can enable it for an individual machine.
+
 ## [0.98.0b1] — 2026-12-05 (beta)
 
 - Added an optional BLE debugger to the Diagnostics tab for Melitta and Nivona machines. An administrator enables it per machine under the integration’s options. The panel displays a persistent live-command warning.

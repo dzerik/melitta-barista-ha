@@ -209,12 +209,11 @@ class MelittaStateSensor(_MelittaSensorBase):
 
     @property
     def native_value(self) -> str | None:
+        """Return the process name for the connected machine."""
         status = self._client.status
         if status is None or status.process is None:
             return None
-        if status.is_frother_rinse:
-            return "Frother Rinse"
-        return PROCESS_LABELS.get(status.process, status.process.name)
+        return status.maintenance_label or PROCESS_LABELS.get(status.process, status.process.name)
 
     @property
     def extra_state_attributes(self) -> dict:
@@ -260,8 +259,8 @@ class MelittaActivitySensor(_MelittaSensorBase):
         status = self._client.status
         if status is None:
             return "Idle"
-        if status.is_frother_rinse:
-            return "Frother Rinse"
+        if status.maintenance_label:
+            return status.maintenance_label
         if status.sub_process is not None:
             return SUBPROCESS_LABELS.get(status.sub_process, status.sub_process.name)
         if status.maintenance_raw_progress_max is not None and status.process is not None:

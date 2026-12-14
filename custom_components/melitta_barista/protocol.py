@@ -202,11 +202,24 @@ class AlphanumericValue:
     value: str = ""
 
     @classmethod
-    def from_payload(cls, data: bytes) -> AlphanumericValue | None:
+    def from_payload(cls, data: bytes, *, utf16_le: bool = False) -> AlphanumericValue | None:
+        """Decode an HA text field using the requested register's encoding."""
         if len(data) < 2:
             _LOGGER.debug("AlphanumericValue payload too short: %d bytes", len(data))
             return None
         vid = struct.unpack(">h", data[0:2])[0]
+        if utf16_le:
+            if len(data) > 66 or len(data) % 2:
+                return None
+            end = next(
+                (i for i in range(2, len(data), 2) if data[i:i + 2] == b"\0\0"),
+                len(data),
+            )
+            try:
+                val = data[2:end].decode("utf-16-le").removeprefix("\ufeff").strip(" ")
+            except UnicodeDecodeError:
+                return None
+            return cls(vid, val) if val and val.isprintable() else None
         val = data[2:].rstrip(b"\x00").decode("utf-8", errors="replace")
         return cls(vid, val)
 
@@ -809,14 +822,18 @@ class EugsterProtocol:
             return nv.value if nv else None
         return None
 
-    async def read_alphanumeric(self, write_func, value_id: int) -> str | None:
-        """Read a text register, ignoring late replies for other IDs."""
+    async def read_alphanumeric(
+        self, write_func, value_id: int, *, utf16_le: bool = False,
+        timeout: float | None = None,
+    ) -> str | None:
+        """Read a text register using its encoding and matching response ID."""
         payload = struct.pack(">h", value_id)
         data = await self.send_and_wait_response(
             CMD_READ_ALPHA, payload, write_func, expected_id=value_id,
+            timeout=min(self._frame_timeout, timeout) if timeout is not None else None,
         )
         if data:
-            av = AlphanumericValue.from_payload(data)
+            av = AlphanumericValue.from_payload(data, utf16_le=utf16_le)
             return av.value if av else None
         return None
 

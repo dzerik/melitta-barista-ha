@@ -48,8 +48,7 @@ _RECIPE_REFRESH_TIMEOUT = 60.0
 #   numeric params per slot. The 900 / 1030 / 1040 families that use
 #   per-fluid temperature offsets instead of a single `temperature`
 #   one still expose all four amounts.
-# - enabled (0/1 flag): tells the user whether the slot is "armed" —
-#   future write-side gating can use this.
+# - enabled: the model-specific raw slot flag.
 # - strength (code 0..N): bean strength selector inside the slot.
 # - temperature (code 0..3): single-byte families (600/700/79x/8000)
 #   have one offset; multi-fluid families (900/1030/1040) have none
@@ -669,7 +668,7 @@ class BleRecipesMixin(_MixinBase):
         return True
 
     async def read_mycoffee_slots(self) -> bool:
-        """Bulk-read MyCoffee slot params (4 amounts) from the machine.
+        """Read numeric MyCoffee parameters and supported owner-programmed names.
 
         Nivona-only: Melitta has its own MyCoffee scheme that goes
         through DirectKey IDs and doesn't share these registers. For
@@ -679,16 +678,8 @@ class BleRecipesMixin(_MixinBase):
         sub-register; the layout comes from
         ``brand.mycoffee_layout(family_key)``.
 
-        Reads ``coffee_amount`` / ``water_amount`` / ``milk_amount`` /
-        ``milk_foam_amount`` per slot — only the params whose
-        ``<param>_offset`` is defined for the family layout (the 600
-        family for example has no ``milk_amount_offset``, only
-        ``milk_foam_amount_offset``). Result is cached on the client at
-        ``_my_coffee_slots`` and surfaced through the
-        ``my_coffee_slots`` property. Returns ``True`` if at least the
-        cache slot list was initialised (even if some individual HR
-        reads failed), ``False`` if the call was skipped (wrong brand /
-        not connected / no capabilities).
+        Publish the raw numeric fields and optional UTF-16LE names together
+        after reading the current connection. Failed fields are omitted.
         """
         if not self.connected:
             return False
@@ -710,18 +701,23 @@ class BleRecipesMixin(_MixinBase):
             for param_key in _MYCOFFEE_AMOUNT_PARAMS
         ]
 
+        connection = self._client
+        protocol = self._protocol
+        names: dict[int, str] = {}
         slots: list[dict[str, int]] = [
             {} for _ in range(caps.my_coffee_slots)
         ]
         for slot in range(caps.my_coffee_slots):
             for param_key, offset in param_specs:
+                if not self.connected or self._client is not connection:
+                    return False
                 if offset is None:
                     continue
                 register = self._brand.mycoffee_register(slot, offset)
                 if register is None:
                     continue
                 try:
-                    val = await self._protocol.read_numerical(
+                    val = await protocol.read_numerical(
                         self._write_ble, register,
                     )
                 except (BleakError, OSError, asyncio.TimeoutError):
@@ -732,8 +728,31 @@ class BleRecipesMixin(_MixinBase):
                     continue
                 if val is not None:
                     slots[slot][param_key] = val
+            if (
+                caps.mycoffee_named_slot_flag is None
+                or slots[slot].get("enabled") != caps.mycoffee_named_slot_flag
+                or layout.name_offset is None
+            ):
+                continue
+            if not self.connected or self._client is not connection:
+                return False
+            register = self._brand.mycoffee_register(slot, layout.name_offset)
+            if register is None:
+                continue
+            try:
+                name = await protocol.read_alphanumeric(
+                    self._write_ble, register, utf16_le=True, timeout=3.0,
+                )
+            except (BleakError, OSError, asyncio.TimeoutError):
+                _LOGGER.debug("MyCoffee label read failed for slot %d", slot)
+            else:
+                if name:
+                    names[slot] = name
 
+        if not self.connected or self._client is not connection or self._capabilities is not caps:
+            return False
         self._my_coffee_slots = slots
+        self._my_coffee_names = names
         _LOGGER.debug("MyCoffee slot cache populated: %s", slots)
         for cb in self._mycoffee_callbacks:
             try:

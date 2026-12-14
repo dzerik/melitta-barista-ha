@@ -11,6 +11,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -548,7 +549,6 @@ class NivonaBrewButton(_MelittaButtonBase):
     async def async_press(self) -> None:
         """Brew the selected recipe and report invalid temperature choices."""
         # Locate the recipe select entity in HA's state machine
-        from homeassistant.helpers import entity_registry as er
         registry = er.async_get(self.hass)
         target_uid = f"{self._client.address}_nivona_recipe_select"
         entity_id = None
@@ -703,7 +703,30 @@ class NivonaBrewMyCoffeeButton(_MelittaButtonBase):
     ) -> None:
         super().__init__(client, entry, name)
         self._slot = slot
-        self._attr_name = f"Brew MyCoffee slot {slot + 1}"
+
+    @property
+    def suggested_object_id(self) -> str:
+        """Keep entity IDs based on the physical slot when labels change."""
+        return f"Brew MyCoffee slot {self._slot + 1}"
+
+    @property
+    def _recipe_name(self) -> str | None:
+        caps = self._client.capabilities
+        if caps is None or caps.mycoffee_named_slot_flag is None:
+            return None
+        return self._client.my_coffee_names.get(self._slot)
+
+    @property
+    def name(self) -> str:
+        """Show the saved drink name when the machine provides one."""
+        label = self._recipe_name
+        return f"Brew {label}" if label else self.suggested_object_id
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str]:
+        """Expose the owner-programmed label separately from the action name."""
+        label = self._recipe_name
+        return {"recipe_name": label} if label else {}
 
     @property
     def unique_id(self) -> str:
@@ -722,6 +745,21 @@ class NivonaBrewMyCoffeeButton(_MelittaButtonBase):
         if slots is None or self._slot >= len(slots):
             return False
         return slots[self._slot].get("enabled") in caps.mycoffee_enabled_values
+
+    async def async_added_to_hass(self) -> None:
+        """Refresh name and availability as soon as the slot cache is ready."""
+        await super().async_added_to_hass()
+        self._client.add_mycoffee_callback(self._on_mycoffee_update)
+        self.async_on_remove(
+            lambda: self._client.remove_mycoffee_callback(self._on_mycoffee_update)
+        )
+
+    @callback
+    def _on_mycoffee_update(self) -> None:
+        name = self.name
+        if self.registry_entry and self.registry_entry.original_name != name:
+            er.async_get(self.hass).async_update_entity(self.entity_id, original_name=name)
+        self.async_write_ha_state()
 
     async def async_press(self) -> None:
         _LOGGER.info("Brewing MyCoffee slot %d", self._slot + 1)
