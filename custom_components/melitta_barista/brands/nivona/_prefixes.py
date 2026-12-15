@@ -59,7 +59,8 @@ _MODEL_OVERRIDES: dict[str, dict] = {
     "794": {"my_coffee_slots": 5, "strength_levels": 5},
     "795": {
         "my_coffee_slots": 5, "strength_levels": 5, "status_profile_key": "ef253-795",
-        "unsupported_firmware_stats": (("0253C021B15", 217),),
+        "unsupported_firmware_stats": (("0253C021B15", 217), ("0253C021B15", 218)),
+        "unsupported_identity_probe_firmware": ("0253C021B15",),
     },
     "796": {"my_coffee_slots": 5, "strength_levels": 5},
     "797": {"my_coffee_slots": 5, "strength_levels": 5},

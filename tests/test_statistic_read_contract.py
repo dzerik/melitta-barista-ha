@@ -99,11 +99,15 @@ async def test_statistic_namespace_does_not_enable_setting_reads_or_writes(
 
 
 @pytest.mark.parametrize("terminal_message", [0, 3])
-async def test_795_reads_rinse_counters_first_at_next_clear_ready(hass, statistic_client, terminal_message):
+@pytest.mark.parametrize("firmware", [None, "0253C021B15"])
+async def test_795_reads_rinse_counters_first_at_next_clear_ready(
+    hass, statistic_client, terminal_message, firmware,
+):
     """A short idle interval after either recorded rinse must reach both care counters."""
     import struct
 
     client = statistic_client
+    client._firmware = firmware
     profile = client.brand
     caps = profile.capabilities_for_model("795000000000000")
     client._capabilities = caps
@@ -127,8 +131,15 @@ async def test_795_reads_rinse_counters_first_at_next_clear_ready(hass, statisti
             feed(8, 0, 0)
         await hass.async_block_till_done()
         registers = [call.args[1] for call in client._protocol.read_numerical.await_args_list]
-        assert registers[:2] == [216, 217]
-        assert registers.count(216) == registers.count(217) == 1
+        assert registers[0] == 216
+        assert registers.count(216) == 1
+        if firmware == "0253C021B15":
+            assert 217 not in registers
+            assert 218 not in registers
+            assert registers[registers.index(215) + 1] == 219
+        else:
+            assert registers[1] == 217
+            assert registers.count(217) == 1
     finally:
         coordinator.close()
 
@@ -185,17 +196,18 @@ def test_nicr778_care_sensor_follows_live_model(statistic_client):
     ("795", "other", True),
     ("796", "0253C021B15", True),
 ])
-async def test_frother_counter_is_skipped_only_on_confirmed_firmware(
+async def test_rejected_counters_are_skipped_only_on_confirmed_firmware(
     statistic_client, model, firmware, supported,
 ):
-    """The reported NICR 795 rejects HR 217; neighboring counters still refresh."""
+    """The reported NICR 795 rejects HR 217 and 218; neighboring counters still refresh."""
     client = statistic_client
     client._capabilities = client.brand.capabilities_for_dis_model({"model": f"NICR {model}"})
     client._firmware = firmware
     await client.read_statistic(216)
-    value = await client.read_statistic(217)
+    for register in (217, 218):
+        value = await client.read_statistic(register)
+        assert (value is not None) is supported
     await client.read_statistic(220)
-    assert (value is not None) is supported
     assert [call.args[1] for call in client._protocol.read_numerical.await_args_list] == (
-        [216, 217, 220] if supported else [216, 220]
+        [216, 217, 218, 220] if supported else [216, 220]
     )

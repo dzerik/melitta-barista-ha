@@ -4,6 +4,10 @@ All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
 ## [Unreleased]
 
+## [0.98.1b1] — 2026-12-15 (beta)
+
+- On NICR 795 firmware `0253C021B15`, skip two rejected startup reads (HI and HR 6) and filter-rinse counter 218. BLE debug logs now identify outgoing reads and distinguish submission timeouts from response timeouts (#59).
+
 ## [0.98.0] — 2026-12-14
 
 - On the identified NICR 795, the state and activity sensors now distinguish brewing unit cleaning, frother cleaning and descaling started on the machine. A complete observed two-phase cycle followed by Ready produces one maintenance-finished event. Intermediate pauses do not finish the cycle. No new remote maintenance commands are enabled (#59).

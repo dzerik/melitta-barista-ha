@@ -1897,27 +1897,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
                     status_profile_key=self._capabilities.status_profile_key,
                 )
 
-            # Read feature capability bits (HI — optional, may time out)
-            self._features = await self._protocol.read_features(self._write_ble)
-            if self._features is not None:
-                _LOGGER.info(
-                    "Machine features: %s (raw byte0=0x%02x)",
-                    self._features.name or "none",
-                    int(self._features),
-                )
-            else:
-                _LOGGER.debug("HI not supported or timed out — features=None")
-
-            # Read machine type via HR id=6 (confirms BLE name detection)
-            type_id = await self._protocol.read_numerical(
-                self._write_ble, MACHINE_TYPE_SETTING_ID,
-            )
-            if type_id is not None:
-                try:
-                    self._machine_type = MachineType(type_id)
-                except ValueError:
-                    _LOGGER.warning("Unknown machine type ID: %d", type_id)
-            _LOGGER.debug("Machine type: %s", self._machine_type)
+            await self._read_optional_identity()
 
             # Name-based family detection can fail on localized device names
             # or proxy advertisements without a local_name; for Melitta the
@@ -1969,6 +1949,37 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
             self._connected = False
             await self._safe_disconnect()
             return False
+
+    async def _read_optional_identity(self) -> None:
+        """Read HI and HR 6 unless this identified firmware rejects both at startup."""
+        caps = self._capabilities
+        if caps is not None and self._firmware in caps.unsupported_identity_probe_firmware:
+            self._features = None
+            self._machine_type = None
+            _LOGGER.debug("Skipping unsupported HI and HR 6 for %s (%s)", caps.model_name, self._firmware)
+            return
+
+        # Read feature capability bits (HI — optional, may time out)
+        self._features = await self._protocol.read_features(self._write_ble)
+        if self._features is not None:
+            _LOGGER.info(
+                "Machine features: %s (raw byte0=0x%02x)",
+                self._features.name or "none",
+                int(self._features),
+            )
+        else:
+            _LOGGER.debug("HI not supported or timed out — features=None")
+
+        # Read machine type via HR id=6 (confirms BLE name detection)
+        type_id = await self._protocol.read_numerical(
+            self._write_ble, MACHINE_TYPE_SETTING_ID,
+        )
+        if type_id is not None:
+            try:
+                self._machine_type = MachineType(type_id)
+            except ValueError:
+                _LOGGER.warning("Unknown machine type ID: %d", type_id)
+        _LOGGER.debug("Machine type: %s", self._machine_type)
 
     async def _load_post_connect_data(self) -> None:
         """Load cup counters, profile data and MyCoffee slot cache after connect."""

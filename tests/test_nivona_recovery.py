@@ -19,22 +19,32 @@ from tests import MOCK_ADDRESS, MOCK_CONFIG_DATA
 from tests.test_sensor import _mock_client, _setup_integration
 
 
-async def test_hl_identity_resolves_795_when_advertisement_has_no_model(mock_bleak_client):
+@pytest.mark.parametrize(("model", "firmware", "probe"), [
+    ("795", "0253C021B15", False), ("795", "other", True), ("796", "0253C021B15", True),
+])
+async def test_hl_identity_resolves_model_before_optional_reads(mock_bleak_client, model, firmware, probe):
     c = MelittaBleClient(MOCK_ADDRESS, device_name="Nivona NICR 79x", brand=get_profile("nivona"))
     c._client = mock_bleak_client
     c._try_connect_and_handshake = AsyncMock(return_value=True)
     c._dis_info = {"model": "EF-BTLE"}
     c._read_dis_service = AsyncMock()
     c._load_post_connect_data = AsyncMock()
-    c._protocol.read_version = AsyncMock(return_value="0253C021B15")
-    c._protocol.read_serial = AsyncMock(return_value="795000000000000-----")
+    c._protocol.read_version = AsyncMock(return_value=firmware)
+    c._protocol.read_serial = AsyncMock(return_value=f"{model}000000000000-----")
     c._protocol.read_features = AsyncMock(return_value=None)
     c._protocol.read_numerical = AsyncMock(return_value=None)
     try:
         assert await c.connect()
-        assert c.capabilities is not None, "HL model prefix 795 was ignored"
+        assert c.capabilities is not None, "HL model prefix was ignored"
         assert c.capabilities.family_key == "79x"
         assert c.capabilities.my_coffee_slots == 5
+        if probe:
+            c._protocol.read_features.assert_awaited_once()
+            c._protocol.read_numerical.assert_awaited_once_with(c._write_ble, 6)
+        else:
+            c._protocol.read_features.assert_not_awaited()
+            c._protocol.read_numerical.assert_not_awaited()
+            assert c.machine_type is None
     finally:
         await c.disconnect()
 

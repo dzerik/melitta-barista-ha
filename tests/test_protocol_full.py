@@ -998,3 +998,39 @@ class TestSendAndWaitResponseTimeout:
         assert result is None
         # Future should be cleaned up
         assert CMD_READ_NUMERICAL not in proto._frame_futures
+
+
+async def test_debug_log_identifies_outgoing_read_during_untagged_nack(caplog):
+    """Keep enough chronology to distinguish a rejected read from a late frame."""
+    proto = MelittaProtocol(frame_timeout=0.01)
+    caplog.set_level("DEBUG", logger="melitta_barista")
+    nack = bytes.fromhex("534eb145")
+
+    async def nack_only(_chunk):
+        proto.on_ble_data(nack)
+
+    assert await proto.read_numerical(nack_only, 218) is None
+
+    async def late_then_current(_chunk):
+        proto.on_ble_data(nack)
+        proto.on_ble_data(proto.build_frame("HR", struct.pack(">hi", 218, 1)))
+        proto.on_ble_data(proto.build_frame("HR", struct.pack(">hi", 219, 42)))
+
+    assert await proto.read_numerical(late_then_current, 219) == 42
+    logs = caplog.messages
+    assert logs.index("Starting BLE read HR id=218") < logs.index("BLE RX [4]: 534eb145")
+    assert logs.index("BLE read submitted HR id=218") < logs.index("Response timeout for HR id=218")
+    assert logs.index("Response timeout for HR id=218") < logs.index("Starting BLE read HR id=219")
+
+
+async def test_debug_read_distinguishes_transport_timeout(caplog):
+    proto = MelittaProtocol()
+    caplog.set_level("DEBUG", logger="melitta_barista")
+
+    async def slow_transport(_chunk):
+        raise TimeoutError
+
+    assert await proto.read_features(slow_transport) is None
+    assert "Transport submission timed out for HI" in caplog.messages
+    assert "BLE read submitted HI" not in caplog.messages
+    assert "Response timeout for HI" not in caplog.messages
