@@ -366,6 +366,8 @@ class MachineCapabilities:
     unsupported_firmware_stats: tuple[tuple[str, int], ...] = ()
     # Raw owner-programmed flag on models with UTF-16LE MyCoffee labels.
     mycoffee_named_slot_flag: int | None = None
+    # Model-specific firmware rejecting both optional startup reads (HI and HR 6).
+    unsupported_identity_probe_firmware: tuple[str, ...] = ()
 
 
 # ---------------------------------------------------------------------------

@@ -286,6 +286,12 @@ Concurrent requests share a pass, failed reads keep cached values, and successfu
 zeros or decreases remain valid. Disconnect/unload cancels active reads. None
 of these refreshes changes the persisted recipe or machine settings.
 
+An identified model may list exact firmware versions in
+`unsupported_identity_probe_firmware` when both HI and HR 6 are rejected at
+startup. The client resolves the model before consulting this list. Other
+firmware versions retain both reads. For statistics, `unsupported_firmware_stats`
+lists individual (firmware, register ID) pairs that the statistics queue skips.
+
 A model can list `care_diagnostic_ids` to include selected published HA states in
 the downloadable `care_sensor_states` block. Keys are register IDs; `last_changed`
 is the HA state-change timestamp. Downloading diagnostics does not poll the machine.

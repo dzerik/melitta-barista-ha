@@ -743,6 +743,7 @@ class EugsterProtocol:
         to a different register/recipe from satisfying this request.
         """
         effective_timeout = timeout if timeout is not None else self._frame_timeout
+        request = command if expected_id is None else f"{command} id={expected_id}"
         async with self._lock:
             loop = asyncio.get_running_loop()
             future = loop.create_future()
@@ -753,12 +754,19 @@ class EugsterProtocol:
             try:
                 frame = self.build_frame(command, payload)
                 chunks = self.chunk_for_ble(frame)
-                await self._write_application_frame(command, payload, chunks, write_func)
+                _LOGGER.debug("Starting BLE read %s", request)
+                try:
+                    await self._write_application_frame(command, payload, chunks, write_func)
+                except asyncio.TimeoutError:
+                    _LOGGER.debug("Transport submission timed out for %s", request)
+                    return None
 
-                return await asyncio.wait_for(future, timeout=effective_timeout)
-            except asyncio.TimeoutError:
-                _LOGGER.debug("Response timeout for %s", command)
-                return None
+                _LOGGER.debug("BLE read submitted %s", request)
+                try:
+                    return await asyncio.wait_for(future, timeout=effective_timeout)
+                except asyncio.TimeoutError:
+                    _LOGGER.debug("Response timeout for %s", request)
+                    return None
             finally:
                 self._frame_futures.pop(command, None)
                 self._frame_response_ids.pop(command, None)
