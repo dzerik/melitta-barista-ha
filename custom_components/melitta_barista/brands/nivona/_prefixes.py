@@ -61,6 +61,9 @@ _MODEL_OVERRIDES: dict[str, dict] = {
         "my_coffee_slots": 5, "strength_levels": 5, "status_profile_key": "ef253-795",
         "unsupported_firmware_stats": (("0253C021B15", 217), ("0253C021B15", 218)),
         "unsupported_identity_probe_firmware": ("0253C021B15",),
+        "unsupported_firmware_setting_reads": tuple(
+            ("0253C021B15", register) for register in (11, 16, 18, 20, 22, 91)
+        ),
     },
     "796": {"my_coffee_slots": 5, "strength_levels": 5},
     "797": {"my_coffee_slots": 5, "strength_levels": 5},

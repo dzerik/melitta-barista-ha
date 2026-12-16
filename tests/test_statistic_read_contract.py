@@ -211,3 +211,28 @@ async def test_rejected_counters_are_skipped_only_on_confirmed_firmware(
     assert [call.args[1] for call in client._protocol.read_numerical.await_args_list] == (
         [216, 217, 218, 220] if supported else [216, 220]
     )
+
+
+@pytest.mark.parametrize(("model", "firmware", "skip"), [
+    ("795", "0253C021B15", True),
+    ("795", "other", False),
+    ("795", None, False),
+    ("796", "0253C021B15", False),
+    (None, "0253C021B15", False),
+])
+async def test_reconnect_setting_reads_follow_identified_model_and_firmware(
+    statistic_client, model, firmware, skip,
+):
+    """Cover both clock readers and the settings queued on the reported reconnect."""
+    client = statistic_client
+    if model is not None:
+        client._capabilities = client.brand.capabilities_for_dis_model({"model": f"NICR {model}"})
+    client._firmware = firmware
+    rejected = [20, 22, 11, 91, 16, 18, 20]
+    supported = [13, 12, 101]
+    for register in rejected + supported:
+        value = await client.read_setting(register)
+        assert value == (None if skip and register in rejected else 0)
+    assert [call.args[1] for call in client._protocol.read_numerical.await_args_list] == (
+        supported if skip else rejected + supported
+    )
