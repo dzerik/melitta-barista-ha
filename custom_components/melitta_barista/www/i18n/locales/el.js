@@ -18,6 +18,7 @@ export default {
   "tabs.sommelier": "Σομελιέ",
 
   "system.subtabs.status": "Κατάσταση",
+  "system.subtabs.maintenance": "Συντήρηση",
   "system.subtabs.settings": "Ρυθμίσεις",
   "system.subtabs.diagnostics": "Διαγνωστικά",
   "system.subtabs.recipes": "Συνταγές μηχανής",
@@ -56,6 +57,8 @@ export default {
   "status.cup_total": "Σύνολο φλιτζανιών",
   "status.cup_by_recipe": "Φλιτζάνια ανά συνταγή",
   "status.no_status": "Δεν έχει ληφθεί ακόμη κατάσταση.",
+  "status.statistics": "Στατιστικά",
+  "status.last_known": "Τελευταίες γνωστές τιμές",
   "status.last_update": "Τελευταία ενημέρωση κατάστασης",
   "status.profile_active": "Ενεργό προφίλ",
   "status.selected_recipe": "Επιλεγμένη συνταγή",

@@ -7,7 +7,7 @@ import vm from "node:vm";
 
 const www = new URL("../../custom_components/melitta_barista/www/", import.meta.url);
 
-async function harness(path, storage = new Map()) {
+async function harness(path, storage = new Map(), html = () => "") {
   const elements = new Map();
   const context = vm.createContext({
     console, URL, setTimeout, clearTimeout,
@@ -42,7 +42,7 @@ async function harness(path, storage = new Map()) {
           updated() {}
           requestUpdate() {}
         },
-        html: () => "", css: () => "", t: (key) => key,
+        html, css: () => "", t: (key) => key,
         displayNameFor: () => "", labelFor: () => "", freeFormLabel: () => "",
         serverString: () => null, setServerStrings: () => {}, sharedStyles: [],
       };
@@ -253,4 +253,89 @@ test("previous user responses and generation cannot populate the new form", asyn
   assert.deepEqual(Array.from(form._availableMilk), ["Oat", "Cow"]);
   assert.equal(form._session, null);
   assert.equal(form._generating, false);
+});
+
+test("status scopes last known values and ignores a late reply from another machine", async () => {
+  const html = (parts, ...values) => parts.reduce((out, part, index) => out + part + (values[index] ?? ""), "");
+  const { Class } = await harness("components/melitta-status.js", new Map(), html);
+  const panel = new Class();
+  const reading = (id, name) => ({
+    entity_id: id, state: "0", attributes: {
+      friendly_name: name, reading_entry_id: id, reading_section: "care", last_read: "2026-12-01T10:00:00Z",
+    },
+  });
+  const replies = new Map();
+  panel.hass = {
+    states: { a: reading("a", "First machine"), b: reading("b", "Second machine") },
+    callWS: ({entry_id}) => new Promise(resolve => replies.set(entry_id, resolve)),
+  };
+  panel.entryId = "a";
+  const first = panel._load();
+  panel.entryId = "b";
+  const second = panel._load();
+  replies.get("b")({available: true, connected: false, address: "new-address"});
+  await second;
+  replies.get("a")({available: true, connected: true, address: "wrong-address"});
+  await first;
+  const output = panel.render();
+  assert.match(output, /new-address/);
+  assert.match(output, /Second machine/);
+  assert.match(output, /2026-12-01T10:00:00.000Z/);
+  assert.doesNotMatch(output, /First machine|wrong-address|status.machine_state/);
+});
+
+test("status groups confirmed readings, keeping drink totals unique when online", async () => {
+  const html = (parts, ...values) => parts.reduce((out, part, index) => out + part + (values[index] ?? ""), "");
+  const { Class } = await harness("components/melitta-status.js", new Map(), html);
+  const panel = new Class();
+  panel.entryId = "a";
+  const reading = (section, name) => ({state: "0", entity_id: name, attributes: {
+    friendly_name: name, reading_entry_id: "a", reading_section: section, last_read: "2026-12-01T10:00:00Z",
+  }});
+  panel.hass = {states: {a: reading("cups", "My total"), b: reading("care", "Milk warning")}};
+  const offline = panel._renderReadings(true);
+  assert.match(offline, /data-section=stats/);
+  assert.match(offline, /data-section=care/);
+  assert.match(offline, /My total/);
+  assert.match(offline, /Milk warning/);
+  assert.doesNotMatch(offline, /data-section=settings/);
+  panel._data = {total_cups: 0};
+  assert.doesNotMatch(panel._renderReadings(false), /My total/);
+});
+
+test("maintenance targets the selected machine's enabled buttons and rechecks after confirmation", async () => {
+  const { Class, context } = await harness("components/melitta-maintenance.js");
+  const panel = new Class();
+  panel.entryId = "a";
+  panel.isConnected = true;
+  const action = {action: "descaling", group: "cleaning", available: true, invocation: {kind: "button"}};
+  panel.contract = {entry_id: "a", actions: [action, {...action, action: "unsupported", available: false}]};
+  const calls = [];
+  const button = (entry, id) => ({state: "unknown", entity_id: id,
+    attributes: {maintenance_entry_id: entry, maintenance_action: "descaling"}});
+  panel.hass = {states: {
+    conn: {state: "Connected", entity_id: "sensor.connection", attributes: {entry_id: "a", contract_version: 3, connected: true}},
+    first: button("a", "button.renamed"), other: button("b", "button.foreign"),
+    warning: {state: "1", entity_id: "sensor.warning", attributes: {
+      reading_entry_id: "a", care_action_due: "descaling", last_read: "2026-12-01", friendly_name: "Care due"}},
+  }, callService: (...args) => calls.push(args)};
+  let confirm;
+  context.document = {body: { appendChild() {} },
+    createElement: () => ({ask: () => new Promise(resolve => {confirm = resolve;}), remove() {}})};
+  assert.deepEqual([...panel._view().due], ["descaling"]);
+  assert.equal(panel._view().actions.length, 1);
+  const dismissed = panel._press("descaling");
+  confirm(false);
+  await dismissed;
+  const stale = panel._press("descaling");
+  panel.hass.states.first.state = "unavailable";
+  confirm(true);
+  await stale;
+  assert.equal(calls.length, 0);
+  panel.hass.states.first.state = "unknown";
+  const active = panel._press("descaling");
+  confirm(true);
+  await active;
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][2].entity_id, "button.renamed");
 });

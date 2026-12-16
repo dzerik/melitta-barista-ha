@@ -18,6 +18,7 @@ export default {
   "tabs.sommelier": "Sommelier",
 
   "system.subtabs.status": "Tila",
+  "system.subtabs.maintenance": "Huolto",
   "system.subtabs.settings": "Asetukset",
   "system.subtabs.diagnostics": "Diagnostiikka",
   "system.subtabs.recipes": "Koneen reseptit",
@@ -56,6 +57,8 @@ export default {
   "status.cup_total": "Kupillisia yhteensä",
   "status.cup_by_recipe": "Kupilliset resepteittäin",
   "status.no_status": "Tilaa ei ole vielä vastaanotettu.",
+  "status.statistics": "Tilastot",
+  "status.last_known": "Viimeisimmät tiedossa olevat arvot",
   "status.last_update": "Viimeisin tilapäivitys",
   "status.profile_active": "Aktiivinen profiili",
   "status.selected_recipe": "Valittu resepti",

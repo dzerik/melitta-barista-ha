@@ -20,6 +20,7 @@ export default {
   "tabs.sommelier": "Sommelier",
 
   "system.subtabs.status": "Állapot",
+  "system.subtabs.maintenance": "Karbantartás",
   "system.subtabs.settings": "Beállítások",
   "system.subtabs.diagnostics": "Diagnosztika",
   "system.subtabs.recipes": "Gépi receptek",
@@ -58,6 +59,8 @@ export default {
   "status.cup_total": "Összes csésze",
   "status.cup_by_recipe": "Csészék receptenként",
   "status.no_status": "Még nem érkezett állapot.",
+  "status.statistics": "Statisztika",
+  "status.last_known": "Utoljára ismert értékek",
   "status.last_update": "Utolsó állapotfrissítés",
   "status.profile_active": "Aktív profil",
   "status.selected_recipe": "Kiválasztott recept",

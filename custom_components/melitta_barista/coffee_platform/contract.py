@@ -36,6 +36,8 @@ class CoffeeMachineClient(Protocol):
     my_coffee_slots: list[dict[str, int]] | None
     my_coffee_names: dict[int, str]
     profile_names: dict[int, str]
+    profile_name_read_at: dict[int, str]
+    my_coffee_read_at: dict[tuple[int, str], str]
 
     # --- Lifecycle ---
     async def connect(self) -> bool: ...

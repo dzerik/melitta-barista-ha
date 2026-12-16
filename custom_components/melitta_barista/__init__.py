@@ -1721,6 +1721,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     ] = clock_coord
 
     _t0 = _time_perf_counter()
+    from ._stat_history import STAT_HISTORY_KEY, StatisticHistory
+
+    history = StatisticHistory(hass, entry.entry_id, brand.brand_slug)
+    await history.load()
+    override = entry.options.get(CONF_FAMILY_OVERRIDE)
+    if override and history.family and history.family != override:
+        history.select_profile(override, ())
+    hass.data.setdefault(STAT_HISTORY_KEY, {})[entry.entry_id] = history
+
+    @callback
+    def remember_machine(connected: bool) -> None:
+        if connected:
+            history.bind_model(client)
+            history.record_identity(client)
+
+    client.add_connection_callback(remember_machine)
+    entry.async_on_unload(lambda: client.remove_connection_callback(remember_machine))
+    remember_machine(client.connected)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _LOGGER.debug(
         "[TIMING] %s forward_entry_setups: %.0fms",
@@ -2352,6 +2370,8 @@ def _async_register_services(hass: HomeAssistant) -> None:
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
+    from ._stat_history import STAT_HISTORY_KEY
+
     debug_ws.clear_entry(hass, entry.entry_id, unload=True)
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
@@ -2363,6 +2383,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             clock_coord.stop()
         client: MelittaBleClient = entry.runtime_data
         await client.disconnect()
+        history = hass.data.get(STAT_HISTORY_KEY, {}).pop(entry.entry_id, None)
+        if history is not None:
+            await history.flush()
 
     # On the last config entry: tear down domain-wide stuff (panel, Sommelier DB,
     # and the services registered globally for the domain). Gated on unload_ok so
@@ -2416,6 +2439,13 @@ def _runtime_configuration(entry: ConfigEntry) -> dict[str, Any]:
     }
     config["options"].pop(CONF_BLE_DEBUGGER, None)
     return config
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Remove saved machine readings when the integration entry is deleted."""
+    from ._stat_history import statistics_store
+
+    await statistics_store(hass, entry.entry_id).async_remove()
 
 
 async def _async_update_listener(

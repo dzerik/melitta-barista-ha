@@ -335,6 +335,8 @@ Cup counter dashboard showing total brewed cups and per-recipe statistics with p
 
 Maintenance operations: easy clean, intensive clean, descaling, evaporating, water filter management, and power off.
 
+Open **System → Maintenance** in the integration panel to see the care actions available for your machine. Each start requires confirmation. A reported care reminder also appears under **Status**. On a tested Barista TS Smart, the descaling reminder on the machine display produced no corresponding BLE status flag. Descaling is still available manually.
+
 ![Service](docs/screenshots/service.png)
 
 ### Settings
@@ -1429,12 +1431,19 @@ The service `melitta_barista.repair_connection` runs the same soft-repair routin
 - Consider using an ESPHome Bluetooth proxy placed near the machine.
 - Check Home Assistant logs for BLE-related errors: **Settings** > **System** > **Logs**, then filter for `melitta_barista`.
 
+**Last known values while the machine is offline**
+
+Cup counters, care progress and warnings, machine settings, identity fields and MyCoffee slot readings remain visible after disconnection and Home Assistant restarts. Each field acquires a saved value after its first successful observation. MyCoffee amounts retain their unit and raw register value. The `last_read` attribute shows when a field was observed. A machine setting can also carry `last_write` after the machine acknowledges a change. Failed reads leave the previous value and time intact. In the integration panel, open **System → Status** to see last known values while the machine is offline. The matching Lovelace card shows readings for its enabled sections.
+
+The Connection sensor reports current connectivity. Activity, process progress, prompts and the machine clock require a live connection. Offline setting controls display their saved values. A write requires a connected machine and is never queued for reconnect.
+
 **Buttons show as unavailable**
+
 - Recipe and maintenance buttons are only available when the machine state is "Ready". Check the State sensor.
 - If the State sensor shows "unavailable", the BLE connection may be lost. Check the Connection sensor.
 
 **Settings do not update**
-- Number and switch entities read values from the machine. If the machine is disconnected, the last known value is displayed. Reconnect and trigger a manual refresh if needed.
+- Check the Connection sensor and the setting’s `last_read` attribute. Settings are read again when the machine reconnects.
 
 **Enable debug logging**
 

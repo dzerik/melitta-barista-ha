@@ -18,6 +18,7 @@ export default {
   "tabs.sommelier": "Someljē",
 
   "system.subtabs.status": "Statuss",
+  "system.subtabs.maintenance": "Apkope",
   "system.subtabs.settings": "Iestatījumi",
   "system.subtabs.diagnostics": "Diagnostika",
   "system.subtabs.recipes": "Automāta receptes",
@@ -56,6 +57,8 @@ export default {
   "status.cup_total": "Tasītes kopā",
   "status.cup_by_recipe": "Tasītes pēc receptes",
   "status.no_status": "Statuss vēl nav saņemts.",
+  "status.statistics": "Statistika",
+  "status.last_known": "Pēdējās zināmās vērtības",
   "status.last_update": "Pēdējais statusa atjauninājums",
   "status.profile_active": "Aktīvais profils",
   "status.selected_recipe": "Izvēlētā recepte",

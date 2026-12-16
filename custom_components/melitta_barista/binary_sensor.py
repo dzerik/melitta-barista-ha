@@ -72,6 +72,11 @@ class MelittaAwaitingConfirmationBinarySensor(MelittaDeviceMixin, BinarySensorEn
         return f"{self._client.address}_awaiting_confirmation"
 
     @property
+    def available(self) -> bool:
+        """A confirmation prompt requires live machine status."""
+        return self._client.connected
+
+    @property
     def is_on(self) -> bool:
         """True for a prompt that permits remote confirmation."""
         status = self._client.status

@@ -256,10 +256,10 @@ async def test_auto_off_options_refresh_on_existing_entity_after_reconnect(hass,
         if isinstance(getattr(callback, "__self__", None), MelittaTimerSelect)
         and callback.__self__.unique_id.endswith("_auto_off_after")
     )
-    for firmware, option in (("02590021007", "Off"), ("02590029014", "16 h")):
+    for firmware, option, offline in (("02590021007", "Off", "unavailable"), ("02590029014", "16 h", "Off")):
         client.connected = False
         reconnect(False)
-        assert hass.states.get(state.entity_id).state == "unavailable"
+        assert hass.states.get(state.entity_id).state == offline
         client.firmware_version = firmware
         client.connected = True
         reconnect(True)

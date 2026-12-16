@@ -33,6 +33,8 @@ class BleClientProtocol(Protocol):
     _recipe_retries: int
     _machine_type: MachineType | None
     _profile_names: dict[int, str]
+    profile_name_read_at: dict[int, str]
+    _my_coffee_read_at: dict[tuple[int, str], str]
     _profile_callbacks: list[Callable[[], None]]
     _directkey_recipes: dict[int, dict[int, MachineRecipe]]
     _recipe_refresh_callbacks: list[Callable[[int, MachineRecipe], None]]

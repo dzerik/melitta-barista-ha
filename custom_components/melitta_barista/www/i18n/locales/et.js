@@ -18,6 +18,7 @@ export default {
   "tabs.sommelier": "Sommeljee",
 
   "system.subtabs.status": "Olek",
+  "system.subtabs.maintenance": "Hooldus",
   "system.subtabs.settings": "Seaded",
   "system.subtabs.diagnostics": "Diagnostika",
   "system.subtabs.recipes": "Masina retseptid",
@@ -56,6 +57,8 @@ export default {
   "status.cup_total": "Tasse kokku",
   "status.cup_by_recipe": "Tassid retsepti järgi",
   "status.no_status": "Olekut pole veel saabunud.",
+  "status.statistics": "Statistika",
+  "status.last_known": "Viimased teadaolevad väärtused",
   "status.last_update": "Viimane oleku uuendus",
   "status.profile_active": "Aktiivne profiil",
   "status.selected_recipe": "Valitud retsept",

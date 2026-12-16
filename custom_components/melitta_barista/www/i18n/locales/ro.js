@@ -18,6 +18,7 @@ export default {
   "tabs.sommelier": "Somelier",
 
   "system.subtabs.status": "Stare",
+  "system.subtabs.maintenance": "Întreținere",
   "system.subtabs.settings": "Setări",
   "system.subtabs.diagnostics": "Diagnosticare",
   "system.subtabs.recipes": "Rețetele espressorului",
@@ -56,6 +57,8 @@ export default {
   "status.cup_total": "Total cești",
   "status.cup_by_recipe": "Cești pe rețetă",
   "status.no_status": "Nu s-a primit încă nicio stare.",
+  "status.statistics": "Statistici",
+  "status.last_known": "Ultimele valori cunoscute",
   "status.last_update": "Ultima actualizare a stării",
   "status.profile_active": "Profil activ",
   "status.selected_recipe": "Rețetă selectată",

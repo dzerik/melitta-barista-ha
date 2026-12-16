@@ -13,7 +13,7 @@ import { LitElement, html, css } from "../lit-base.js";
 import { sharedStyles } from "../design-tokens.js";
 import { t } from "../i18n/index.js";
 
-const SUBTABS = ["status", "settings", "diagnostics", "recipes"];
+const SUBTABS = ["status", "maintenance", "settings", "diagnostics", "recipes"];
 
 class MelittaSystem extends LitElement {
   static get properties() {
@@ -54,6 +54,8 @@ class MelittaSystem extends LitElement {
     switch (this._sub) {
       case "status":
         return html`<melitta-status .hass=${props.hass} .entryId=${props.entryId} .lang=${props.lang} .serverStrings=${this.serverStrings}></melitta-status>`;
+      case "maintenance":
+        return html`<melitta-maintenance .hass=${props.hass} .entryId=${props.entryId} .lang=${props.lang} .contract=${this.contract} .serverStrings=${this.serverStrings}></melitta-maintenance>`;
       case "settings":
         return html`<melitta-settings .hass=${props.hass} .entryId=${props.entryId} .lang=${props.lang}></melitta-settings>`;
       case "diagnostics":
@@ -79,6 +81,7 @@ class MelittaSystem extends LitElement {
         :host { display: block; }
         nav.subtabs {
           display: flex;
+          flex-wrap: wrap;
           gap: var(--mb-space-xs);
           margin-bottom: var(--mb-space-lg);
           border-bottom: 1px solid var(--divider-color);

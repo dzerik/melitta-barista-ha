@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import TypeVar
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 
 from .coffee_platform.contract import CoffeeMachineClient
+from ._stat_history import entry_history
 from .const import DOMAIN
+
+
+_SettingValue = TypeVar("_SettingValue", int, str)
 
 
 class MelittaDeviceMixin:
@@ -25,6 +32,10 @@ class MelittaDeviceMixin:
     _client: CoffeeMachineClient
     _machine_name: str
 
+    def _reading_source(self, section: str) -> dict[str, str]:
+        """Identify confirmed readings independently of entity names and the BLE session."""
+        return {"reading_entry_id": self._entry.entry_id, "reading_section": section}
+
     @property
     def device_info(self) -> DeviceInfo:
         brand = getattr(self._client, "brand", None)
@@ -38,6 +49,89 @@ class MelittaDeviceMixin:
             model=self._client.model_name,
             sw_version=self._client.firmware_version,
         )
+
+
+class RememberedSetting(MelittaDeviceMixin):
+    """Keep the last observed machine setting separate from permission to write."""
+
+    _unrecorded_attributes = frozenset({"last_read", "last_write", "reading_entry_id", "reading_section"})
+    _read_generation = 0
+    _session_active: bool | None = None
+
+    async def async_added_to_hass(self) -> None:
+        """Track the connection whose model handshake has completed."""
+        await super().async_added_to_hass()
+        self._session_active = self._client.connected
+        self._client.add_connection_callback(self._on_connection_change)
+
+    def _on_connection_change(self, connected: bool) -> None:
+        self._session_active = connected
+        self._read_generation += 1
+
+    @property
+    def _reading(self) -> dict:
+        history = entry_history(self.hass, self._entry)
+        return history.settings.get(self.unique_id, {}) if history is not None else {}
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        """Publish the times of measured and acknowledged values."""
+        reading = self._reading
+        if not reading:
+            return {}
+        return {**self._reading_source("settings"),
+                **{key: value for key, value in reading.items() if key != "value"}}
+
+    def _remember(self, value: int | float | str, *, written: bool = False, observed_at: str | None = None) -> None:
+        history = entry_history(self.hass, self._entry)
+        if history is not None:
+            desc = getattr(self, "_desc", None)
+            caps = self._client.capabilities
+            history.remember_setting(
+                self.unique_id, value, written=written, observed_at=observed_at,
+                descriptor=desc if caps and desc in caps.settings else None,
+            )
+
+    async def _read_setting(self, reader: Callable[[int], Awaitable[int | None]], register: int) -> int | None:
+        if not self._client.connected or not self._supported():
+            return None
+        generation = self._read_generation
+        value = await reader(register)
+        if value is None or generation != self._read_generation or not self._client.connected:
+            return None
+        self._remember(value)
+        return value
+
+    async def _write_setting(
+        self, writer: Callable[[int, _SettingValue], Awaitable[bool]], register: int, value: _SettingValue,
+    ) -> bool:
+        self._require_write()
+        generation = self._read_generation
+        if not await writer(register, value):
+            return False
+        if generation != self._read_generation or not self._client.connected:
+            return False
+        self._remember(value, written=True)
+        return True
+
+    def _supported(self) -> bool:
+        caps = self._client.capabilities
+        desc = getattr(self, "_desc", None)
+        if desc is not None and desc.setting_id >= 100 and caps is not None and desc not in caps.settings:
+            return False
+        setting_id = getattr(self, "_setting_id", None)
+        return setting_id is None or self._client.brand.can_read_setting(caps, setting_id)
+
+    @property
+    def available(self) -> bool:
+        """Display a supported live setting or a previously confirmed offline value."""
+        if self._client.connected:
+            return bool(self._supported())
+        return bool(self._reading) and (self._client.capabilities is None or self._supported())
+
+    def _require_write(self) -> None:
+        if self._session_active is False or not self._client.connected or not self._supported():
+            raise ServiceValidationError("This setting requires a connected, supported coffee machine")
 
 
 @dataclass

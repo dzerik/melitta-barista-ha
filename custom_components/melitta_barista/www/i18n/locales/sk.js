@@ -18,6 +18,7 @@ export default {
   "tabs.sommelier": "Someliér",
 
   "system.subtabs.status": "Stav",
+  "system.subtabs.maintenance": "Údržba",
   "system.subtabs.settings": "Nastavenia",
   "system.subtabs.diagnostics": "Diagnostika",
   "system.subtabs.recipes": "Recepty kávovaru",
@@ -56,6 +57,8 @@ export default {
   "status.cup_total": "Celkový počet šálok",
   "status.cup_by_recipe": "Šálky podľa receptu",
   "status.no_status": "Zatiaľ nebol prijatý žiadny stav.",
+  "status.statistics": "Štatistiky",
+  "status.last_known": "Posledné známe hodnoty",
   "status.last_update": "Posledná aktualizácia stavu",
   "status.profile_active": "Aktívny profil",
   "status.selected_recipe": "Vybraný recept",

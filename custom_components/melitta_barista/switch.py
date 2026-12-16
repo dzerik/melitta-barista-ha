@@ -9,18 +9,18 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from bleak.exc import BleakError
 
+from ._stat_history import entry_history
 from .ble_client import resolve_caps_from_scanner
 from .coffee_platform.contract import CoffeeMachineClient
 from .coffee_platform.domain import MachineCapabilities
 from .const import CONF_FAMILY_OVERRIDE, DOMAIN, MELITTA_SETTING_TABLES, MachineType, get_user_profile_count
-from .entity import MelittaDeviceMixin
+from .entity import RememberedSetting
 
 
 PARALLEL_UPDATES = 0  # BLE: single connection, serialize via locks
@@ -58,6 +58,11 @@ async def async_setup_entry(
         hass, entry.data.get(CONF_ADDRESS, ""), client.brand,
         entry.options.get(CONF_FAMILY_OVERRIDE),
     )
+
+    history = entry_history(hass, entry)
+    if (client.capabilities is None and history and history.family and caps
+            and caps.family_key != history.family):
+        caps = None
 
     def disable_unsupported(resolved: MachineCapabilities | None) -> frozenset[int]:
         """Preserve stale IDs while disabling controls absent from this model."""
@@ -105,7 +110,7 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-class MelittaSettingSwitch(MelittaDeviceMixin, SwitchEntity):
+class MelittaSettingSwitch(RememberedSetting, SwitchEntity):
     """Switch entity for a boolean machine setting."""
 
     _attr_has_entity_name = True
@@ -131,16 +136,11 @@ class MelittaSettingSwitch(MelittaDeviceMixin, SwitchEntity):
     def unique_id(self) -> str:
         return f"{self._client.address}_switch_{self._setting_id}"
 
-    @property
-    def available(self) -> bool:
-        """Hide a generic control when the resolved model cannot serve its register."""
-        return self._client.connected and bool(self._client.brand.can_read_setting(
-            self._client.capabilities, self._setting_id,
-        ))
-
     async def async_added_to_hass(self) -> None:
         """Subscribe to reconnects and load the current value if already connected."""
-        self._client.add_connection_callback(self._on_connection_change)
+        if (saved := self._reading.get("value")) is not None:
+            self._attr_is_on = bool(saved)
+        await super().async_added_to_hass()
         if self._client.connected:
             await self._async_read_value()
 
@@ -149,6 +149,7 @@ class MelittaSettingSwitch(MelittaDeviceMixin, SwitchEntity):
 
     @callback
     def _on_connection_change(self, connected: bool) -> None:
+        super()._on_connection_change(connected)
         if connected:
             self.hass.async_create_task(self._async_read_value())
         self.async_write_ha_state()
@@ -156,7 +157,7 @@ class MelittaSettingSwitch(MelittaDeviceMixin, SwitchEntity):
     async def _async_read_value(self) -> None:
         """Read setting from the machine (once on connect)."""
         try:
-            value = await self._client.read_setting(self._setting_id)
+            value = await self._read_setting(self._client.read_setting, self._setting_id)
             if value is not None:
                 self._attr_is_on = value != 0
                 self.async_write_ha_state()
@@ -165,22 +166,18 @@ class MelittaSettingSwitch(MelittaDeviceMixin, SwitchEntity):
 
     async def async_turn_on(self, **kwargs) -> None:
         """Change a supported boolean setting without sending unsupported writes."""
-        if not self.available:
-            raise ServiceValidationError("This setting is unavailable for the current machine")
-        if await self._client.write_setting(self._setting_id, 1):
+        if await self._write_setting(self._client.write_setting, self._setting_id, 1):
             self._attr_is_on = True
             self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs) -> None:
         """Change a supported boolean setting without sending unsupported writes."""
-        if not self.available:
-            raise ServiceValidationError("This setting is unavailable for the current machine")
-        if await self._client.write_setting(self._setting_id, 0):
+        if await self._write_setting(self._client.write_setting, self._setting_id, 0):
             self._attr_is_on = False
             self.async_write_ha_state()
 
 
-class MelittaProfileActivitySwitch(MelittaDeviceMixin, SwitchEntity):
+class MelittaProfileActivitySwitch(RememberedSetting, SwitchEntity):
     """Switch to enable/disable a user profile."""
 
     _attr_has_entity_name = True
@@ -206,18 +203,17 @@ class MelittaProfileActivitySwitch(MelittaDeviceMixin, SwitchEntity):
     def unique_id(self) -> str:
         return f"{self._client.address}_profile_{self._profile_id}_activity"
 
-    @property
-    def available(self) -> bool:
-        return self._client.connected
-
     async def async_added_to_hass(self) -> None:
-        self._client.add_connection_callback(self._on_connection_change)
+        if (saved := self._reading.get("value")) is not None:
+            self._attr_is_on = bool(saved)
+        await super().async_added_to_hass()
 
     async def async_will_remove_from_hass(self) -> None:
         self._client.remove_connection_callback(self._on_connection_change)
 
     @callback
     def _on_connection_change(self, connected: bool) -> None:
+        super()._on_connection_change(connected)
         if connected:
             self.hass.async_create_task(self._async_read_value())
         self.async_write_ha_state()
@@ -225,7 +221,7 @@ class MelittaProfileActivitySwitch(MelittaDeviceMixin, SwitchEntity):
     async def _async_read_value(self) -> None:
         """Read profile activity from the machine (once on connect)."""
         try:
-            value = await self._client.read_profile_activity(self._profile_id)
+            value = await self._read_setting(self._client.read_profile_activity, self._profile_id)
             if value is not None:
                 self._attr_is_on = value != 0
                 self.async_write_ha_state()
@@ -234,7 +230,7 @@ class MelittaProfileActivitySwitch(MelittaDeviceMixin, SwitchEntity):
 
     async def async_turn_on(self, **kwargs) -> None:
         try:
-            if await self._client.write_profile_activity(self._profile_id, 1):
+            if await self._write_setting(self._client.write_profile_activity, self._profile_id, 1):
                 self._attr_is_on = True
                 self.async_write_ha_state()
         except (BleakError, OSError, asyncio.TimeoutError):
@@ -242,7 +238,7 @@ class MelittaProfileActivitySwitch(MelittaDeviceMixin, SwitchEntity):
 
     async def async_turn_off(self, **kwargs) -> None:
         try:
-            if await self._client.write_profile_activity(self._profile_id, 0):
+            if await self._write_setting(self._client.write_profile_activity, self._profile_id, 0):
                 self._attr_is_on = False
                 self.async_write_ha_state()
         except (BleakError, OSError, asyncio.TimeoutError):

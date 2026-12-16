@@ -93,6 +93,17 @@ and fixes its one wart (display-name keys) by keying everything on tokens/ids.
 from unavailable entities. That is why detection and WS-scoping data live on the
 connection sensor, never on the state sensor.
 
+**Last known values (#89).** An unavailable state sensor still selects the offline
+view. A confirmed entity reading additionally carries `reading_entry_id` (the
+same config entry as the connection sensor) and `reading_section` (`cups`,
+`stats`, `care`, `settings`, `mycoffee`, or `identity`). Clients can render
+these HA states read-only without fetching a contract or connecting to BLE.
+`last_read` and `last_write` are ISO timestamps. The later one dates the displayed
+value. Each client uses only states visible to its HA user. Older integrations
+without these attributes continue to show the offline indicator.
+
+Maintenance button attributes identify the config entry (`maintenance_entry_id`) and contract action (`maintenance_action`). Clients can match renamed buttons to the selected machine. An explicit warning may expose `care_action_due` on the live state sensor (with `maintenance_entry_id`) or a timestamped care sensor (with `reading_entry_id`). A client can highlight the matching available action while connected. The presence of the button alone says nothing about whether care is due.
+
 ### 2.2 WS command
 
 * **Name:** `melitta_barista/ui_contract/get`

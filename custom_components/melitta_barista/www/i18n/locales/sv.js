@@ -18,6 +18,7 @@ export default {
   "tabs.sommelier": "Sommelier",
 
   "system.subtabs.status": "Status",
+  "system.subtabs.maintenance": "Underhåll",
   "system.subtabs.settings": "Inställningar",
   "system.subtabs.diagnostics": "Diagnostik",
   "system.subtabs.recipes": "Maskinrecept",
@@ -56,6 +57,8 @@ export default {
   "status.cup_total": "Totalt antal koppar",
   "status.cup_by_recipe": "Koppar per recept",
   "status.no_status": "Ingen status mottagen ännu.",
+  "status.statistics": "Statistik",
+  "status.last_known": "Senast kända värden",
   "status.last_update": "Senaste statusuppdatering",
   "status.profile_active": "Aktiv profil",
   "status.selected_recipe": "Valt recept",

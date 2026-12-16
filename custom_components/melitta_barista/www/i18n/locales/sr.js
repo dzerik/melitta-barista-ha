@@ -18,6 +18,7 @@ export default {
   "tabs.sommelier": "Сомелијер",
 
   "system.subtabs.status": "Стање",
+  "system.subtabs.maintenance": "Одржавање",
   "system.subtabs.settings": "Подешавања",
   "system.subtabs.diagnostics": "Дијагностика",
   "system.subtabs.recipes": "Рецепти апарата",
@@ -56,6 +57,8 @@ export default {
   "status.cup_total": "Укупно шољица",
   "status.cup_by_recipe": "Шољице по рецепту",
   "status.no_status": "Стање још није примљено.",
+  "status.statistics": "Статистика",
+  "status.last_known": "Последње познате вредности",
   "status.last_update": "Последње ажурирање стања",
   "status.profile_active": "Активни профил",
   "status.selected_recipe": "Изабрани рецепт",

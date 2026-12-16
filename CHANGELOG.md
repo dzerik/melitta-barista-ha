@@ -2,7 +2,15 @@
 
 All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
-## [Unreleased]
+## [0.99.0b1] — 2026-12-16 (beta)
+
+- Group confirmed readings by statistics, maintenance, MyCoffee, settings and device information in the Status panel. Each reading shows its observation time.
+
+- System → Maintenance lists supported care actions for the selected machine and asks for confirmation before starting them. The Status and Maintenance views show care reminders reported by the machine.
+
+- The System → Status panel displays confirmed readings for the selected machine, including at startup without BLE. Compatible Lovelace cards can display the same values (#89).
+
+- Preserve last known cup counters, care readings and warnings, machine settings, device identity and MyCoffee slot data across disconnects and Home Assistant restarts. Entities report observation times. Supported setting changes still require a connected machine. Live process and prompt entities follow connection availability (#89).
 
 ## [0.98.1b2] — 2026-12-16 (beta)
 

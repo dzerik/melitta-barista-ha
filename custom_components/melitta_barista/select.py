@@ -18,6 +18,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.restore_state import RestoreEntity
 
+from ._stat_history import entry_history
 from .ble_client import resolve_caps_from_scanner
 from .const import CONF_FAMILY_OVERRIDE
 from .coffee_platform.contract import CoffeeMachineClient
@@ -39,7 +40,7 @@ from .const import (
     get_available_recipes,
     get_user_profile_count,
 )
-from .entity import MelittaDeviceMixin, MelittaLocalControl
+from .entity import RememberedSetting, MelittaDeviceMixin, MelittaLocalControl
 from .milk_mode import MILK_MODES, milk_mode_from_shots
 from .protocol import RecipeComponent
 from .ui_contract import build_icon_spec, component_to_tokens, configured_recipe_identity
@@ -170,6 +171,11 @@ async def async_setup_entry(
         entry.options.get(CONF_FAMILY_OVERRIDE),
     )
     added_ids: set[str] = set()
+    history = entry_history(hass, entry)
+    if (client.capabilities is None and history and history.family and caps
+            and caps.family_key != history.family):
+        caps = None
+    setting_entities = {}
 
     def capability_entities(resolved: MachineCapabilities | None) -> list:
         """Build missing controls once model capabilities are available."""
@@ -181,20 +187,23 @@ async def async_setup_entry(
                 entity = registry.async_get(entity_id) if entity_id else None
                 if entity is not None and entity.config_entry_id == entry.entry_id and entity.disabled_by is None:
                     registry.async_update_entity(entity.entity_id, disabled_by=er.RegistryEntryDisabler.INTEGRATION)
-            for descriptor in resolved.settings:
-                # Only descriptors with a discrete options list become
-                # selects. Options-less descriptors (raw numeric settings
-                # like AutoOn hours/minutes) are surfaced as number
-                # entities in number.py instead.
-                if not descriptor.options:
-                    continue
-                entities.append(
-                    BrandSettingSelect(client, entry, name, descriptor)
-                )
             if resolved.supports_brew_overrides and resolved.brew_profile_recipe_ids:
                 entities.append(
                     NivonaBrewProfileSelect(client, entry, name, resolved.brew_profile_options),
                 )
+        descriptors = {d.key: d for d in resolved.settings} if resolved else {}
+        if history is not None and client.capabilities is None:
+            descriptors.update({d.key: d for d in history.descriptors.values()})
+        for descriptor in descriptors.values():
+            if not descriptor.options:
+                continue
+            existing = setting_entities.get(descriptor.key)
+            if existing is None:
+                entity = BrandSettingSelect(client, entry, name, descriptor)
+                setting_entities[descriptor.key] = entity
+                entities.append(entity)
+            elif existing._desc != descriptor:
+                existing.set_descriptor(descriptor)
         missing = [entity for entity in entities if entity.unique_id not in added_ids]
         added_ids.update(entity.unique_id for entity in missing)
         return missing
@@ -617,7 +626,7 @@ class MelittaMilkModeSelect(MelittaFreestyleSelect):
 # (used for Nivona; Melitta has its own hand-tailored entities)
 # ---------------------------------------------------------------------------
 
-class BrandSettingSelect(MelittaDeviceMixin, SelectEntity):
+class BrandSettingSelect(RememberedSetting, SelectEntity):
     """Generic setting select driven by a ``SettingDescriptor`` tuple from
     the active BrandProfile's capabilities. Reads via HR, writes via HW."""
 
@@ -632,6 +641,7 @@ class BrandSettingSelect(MelittaDeviceMixin, SelectEntity):
         self._entry = entry
         self._machine_name = name
         self._desc = descriptor
+        self._setting_id = descriptor.setting_id
         self._value_code: int | None = None
         if not translated_name:
             self._attr_name = (
@@ -639,6 +649,17 @@ class BrandSettingSelect(MelittaDeviceMixin, SelectEntity):
                 else descriptor.title
             )
         self._attr_translation_key = descriptor.key
+
+    def set_descriptor(self, descriptor: SettingDescriptor) -> None:
+        """Replace an offline descriptor with the live model's options."""
+        self._desc = descriptor
+        self._setting_id = descriptor.setting_id
+        self._value_code = None
+
+    @property
+    def available(self) -> bool:
+        """Only show an offline preset if its label can be decoded."""
+        return super().available and (self._client.connected or self.current_option is not None)
 
     @property
     def _setting_options(self) -> tuple[tuple[int, str], ...]:
@@ -676,15 +697,10 @@ class BrandSettingSelect(MelittaDeviceMixin, SelectEntity):
         code = self._value_code & 0xFFFF
         return dict(self._setting_options).get(code)
 
-    @property
-    def available(self) -> bool:
-        """Offer only settings whose meaning is verified for the resolved model."""
-        return self._client.connected and bool(self._client.brand.can_read_setting(
-            self._client.capabilities, self._desc.setting_id,
-        ))
-
     async def async_added_to_hass(self) -> None:
-        self._client.add_connection_callback(self._on_connection_change)
+        if (saved := self._reading.get("value")) is not None:
+            self._value_code = int(saved)
+        await super().async_added_to_hass()
         if self._client.connected:
             await self._refresh()
 
@@ -693,13 +709,14 @@ class BrandSettingSelect(MelittaDeviceMixin, SelectEntity):
 
     @callback
     def _on_connection_change(self, connected: bool) -> None:
+        super()._on_connection_change(connected)
         if connected:
             self.hass.async_create_task(self._refresh())
         self.async_write_ha_state()
 
     async def _refresh(self) -> None:
         try:
-            value = await self._client.read_setting(self._desc.setting_id)
+            value = await self._read_setting(self._client.read_setting, self._desc.setting_id)
             if value is not None:
                 self._value_code = value
                 self.async_write_ha_state()
@@ -710,12 +727,13 @@ class BrandSettingSelect(MelittaDeviceMixin, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         """Write a validated setting code and surface model-domain errors."""
+        self._require_write()
         code = self._label_to_code.get(option)
         if code is None:
             _LOGGER.warning("Unknown option %s for %s", option, self._desc.key)
             return
         try:
-            success = await self._client.write_setting(self._desc.setting_id, code)
+            success = await self._write_setting(self._client.write_setting, self._desc.setting_id, code)
         except ValueError as err:
             raise ServiceValidationError(str(err)) from err
         except (BleakError, OSError, asyncio.TimeoutError):
@@ -752,7 +770,12 @@ class MelittaTimerSelect(BrandSettingSelect):
 
     @property
     def _setting_options(self) -> tuple[tuple[int, str], ...]:
-        return melitta_timer_options(self._desc.setting_id, self._client.firmware_version)
+        firmware = self._client.firmware_version
+        if not firmware and not self._client.connected:
+            history = entry_history(self.hass, self._entry)
+            if history is not None:
+                firmware = history.identity.get("firmware", {}).get("value")
+        return melitta_timer_options(self._desc.setting_id, firmware)
 
     @property
     def current_option(self) -> str | None:

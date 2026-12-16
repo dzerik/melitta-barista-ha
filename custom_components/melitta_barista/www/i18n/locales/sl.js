@@ -18,6 +18,7 @@ export default {
   "tabs.sommelier": "Sommelier",
 
   "system.subtabs.status": "Stanje",
+  "system.subtabs.maintenance": "Vzdrževanje",
   "system.subtabs.settings": "Nastavitve",
   "system.subtabs.diagnostics": "Diagnostika",
   "system.subtabs.recipes": "Recepti aparata",
@@ -56,6 +57,8 @@ export default {
   "status.cup_total": "Skupno število skodelic",
   "status.cup_by_recipe": "Skodelice po receptih",
   "status.no_status": "Stanje še ni bilo prejeto.",
+  "status.statistics": "Statistika",
+  "status.last_known": "Zadnje znane vrednosti",
   "status.last_update": "Zadnja posodobitev stanja",
   "status.profile_active": "Aktivni profil",
   "status.selected_recipe": "Izbrani recept",
