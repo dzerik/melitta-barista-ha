@@ -47,6 +47,7 @@ class BleClientProtocol(Protocol):
     _my_coffee_names: dict[int, str]
     _mycoffee_callbacks: list[Callable[[], None]]
     _brand: BrandProfile
+    _firmware: str | None
     _capabilities: MachineCapabilities | None
     active_profile: int
 

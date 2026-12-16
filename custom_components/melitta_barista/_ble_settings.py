@@ -31,7 +31,11 @@ class BleSettingsMixin(_MixinBase):
         self, setting_id: int, *, send_guard: Callable[[], bool] | None = None,
     ) -> int | None:
         """Read a setting only when its model-specific meaning is known."""
-        if not self.connected or not self._brand.can_read_setting(self._capabilities, setting_id):
+        caps = self._capabilities
+        if not self.connected or not self._brand.can_read_setting(caps, setting_id):
+            return None
+        if caps is not None and (self._firmware, setting_id) in caps.unsupported_firmware_setting_reads:
+            _LOGGER.debug("Skipping unsupported HR id=%d on %s (%s)", setting_id, caps.model_name, self._firmware)
             return None
         writer = partial(self._write_ble, send_guard=send_guard) if send_guard else self._write_ble
         return await self._protocol.read_numerical(writer, setting_id)

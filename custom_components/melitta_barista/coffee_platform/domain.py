@@ -368,6 +368,8 @@ class MachineCapabilities:
     mycoffee_named_slot_flag: int | None = None
     # Model-specific firmware rejecting both optional startup reads (HI and HR 6).
     unsupported_identity_probe_firmware: tuple[str, ...] = ()
+    # Rejected HR setting reads (firmware, register). HW support is independent.
+    unsupported_firmware_setting_reads: tuple[tuple[str, int], ...] = ()
 
 
 # ---------------------------------------------------------------------------
