@@ -2,6 +2,10 @@
 
 All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
+## [0.99.0b2] — 2026-12-16 (beta)
+
+- Recognize the observed idle status on NIVO 8112 as Ready. Other status codes remain available as raw diagnostic values (#90).
+
 ## [0.99.0b1] — 2026-12-16 (beta)
 
 - Group confirmed readings by statistics, maintenance, MyCoffee, settings and device information in the Status panel. Each reading shows its observation time.

@@ -226,6 +226,19 @@ class NivonaProfile:
 
         return bytes([out0, out1])
 
+    @staticmethod
+    def read_only_status_profile(
+        candidates: tuple[str | None, ...], dis: dict[str, str] | None = None,
+    ) -> str | None:
+        """Identify a status-only model without assigning a command family."""
+        if dis and _dis_model_prefix(dis):
+            return None  # An exact, supported DIS model takes precedence.
+        for candidate in candidates:
+            if candidate and _SERIAL_IDENTITY.fullmatch(candidate):
+                serial = candidate.removeprefix("NIVONA-")
+                return _status.NIVO_8112_STATUS if serial.startswith("8112") else None
+        return None
+
     def detect_family(
         self, ble_name: str, dis: dict[str, str] | None = None,
     ) -> str | None:

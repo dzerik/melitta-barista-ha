@@ -2,7 +2,7 @@
 
 import asyncio
 import struct
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -544,3 +544,43 @@ def test_interrupted_two_phase_care_does_not_finish(frames, disconnect):
     if disconnect:
         detector.reset()
     assert all(e.type != EVENT_MAINTENANCE_FINISHED for e in detector.feed(_hx(client), now=100))
+
+
+@pytest.mark.parametrize("hl_available", [True, False], ids=["serial-from-HL", "serial-from-DIS"])
+async def test_nivo8112_observed_ready_reaches_ha_without_command_capabilities(monkeypatch, hl_available):
+    client = MelittaBleClient(MOCK_ADDRESS, brand=get_profile("nivona"))
+    serial = "81121040000000000"
+    monkeypatch.setattr(client, "_try_connect_and_handshake", AsyncMock(return_value=True))
+    monkeypatch.setattr(client, "_read_dis_service", AsyncMock())
+    monkeypatch.setattr(client, "_read_optional_identity", AsyncMock())
+    monkeypatch.setattr(client, "_load_post_connect_data", AsyncMock())
+    monkeypatch.setattr(client._protocol, "read_version", AsyncMock(return_value="1040G017B17"))
+    monkeypatch.setattr(client._protocol, "read_serial", AsyncMock(return_value=serial if hl_available else None))
+    client._dis_info = {"model": "EF-BTLE", "serial": serial}
+    assert await client._connect_impl()
+    await client._post_connect_task
+    assert client.capabilities is None
+    assert client._resolve_capabilities() is None
+
+    client._protocol.set_status_callback(client._on_status)
+    sensor = MelittaStateSensor(client, MagicMock(), "Nivona")
+    client._protocol._dispatch_frame("HX", bytes.fromhex("0003000000000000"))
+    assert sensor.native_value == "Ready"
+    assert client.status.status_profile_key == "nivo-8112"
+    assert not client._is_brew_ready()
+    assert not client.status.prompt_confirmable
+    for raw in [(4, 0, 0, 0), (3, 0, 4, 0), (3, 2, 0, 0), (3, 0, 0, 50)]:
+        status = _hx(client, raw[0], message=raw[2], sub=raw[1], progress=raw[3])
+        assert sensor.native_value is None
+        assert (status.raw_process, status.raw_sub_process, status.raw_message, status.raw_progress) == raw
+        assert status.sub_process is None and not client._is_brew_ready()
+        assert not status.prompt_confirmable
+
+
+@pytest.mark.parametrize(("candidate", "profile"), [
+    ("NIVONA-81121040000000000---", "nivo-8112"),
+    ("81131040000000000", None), ("1040G017B17", None), ("other-81121040000000000", None),
+])
+def test_nivo8112_status_identity_requires_a_matching_serial(candidate, profile):
+    brand = get_profile("nivona")
+    assert brand.read_only_status_profile((candidate,)) == profile

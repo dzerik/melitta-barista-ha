@@ -5,6 +5,8 @@ import struct
 from ...coffee_platform.domain import MachineProcess, MachineStatus, Manipulation, SubProcess
 
 
+NIVO_8112_STATUS = "nivo-8112"
+
 FAMILY_STATUS_PROFILES = {
     "600": "legacy-600", "700": "ef573", "79x": "ef253",
     "900": "legacy", "900-light": "ef698",
@@ -86,6 +88,16 @@ def parse_status(
             status_profile_key=profile, brew_blocked=True, prompt_confirmable=False,
         )
     raw_process, raw_sub, message, raw_progress = struct.unpack(">hhhh", data[:8])
+    if profile == NIVO_8112_STATUS:
+        # Only the idle HX signature is confirmed on this model.
+        idle = (raw_process, raw_sub, message, raw_progress) == (3, 0, 0, 0)
+        return MachineStatus(
+            process=MachineProcess.READY if idle else None,
+            raw_process=raw_process, raw_sub_process=raw_sub, raw_message=message,
+            raw_progress=raw_progress, progress=raw_progress,
+            message_key="none" if message == 0 else "unknown", status_profile_key=profile,
+            brew_blocked=True, prompt_confirmable=False,
+        )
     ready, product = (3, 4) if family_key in ("8000", "9101") else (8, 11)
     process = None
     if family_key in FAMILY_STATUS_PROFILES:
