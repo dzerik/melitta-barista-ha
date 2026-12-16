@@ -18,6 +18,7 @@ export default {
   "tabs.sommelier": "Sommelier",
 
   "system.subtabs.status": "Status",
+  "system.subtabs.maintenance": "Onderhoud",
   "system.subtabs.settings": "Instellingen",
   "system.subtabs.diagnostics": "Diagnostiek",
   "system.subtabs.recipes": "Machinerecepten",
@@ -56,6 +57,8 @@ export default {
   "status.cup_total": "Totaal aantal kopjes",
   "status.cup_by_recipe": "Kopjes per recept",
   "status.no_status": "Nog geen status ontvangen.",
+  "status.statistics": "Statistieken",
+  "status.last_known": "Laatst bekende waarden",
   "status.last_update": "Laatste statusupdate",
   "status.profile_active": "Actief profiel",
   "status.selected_recipe": "Geselecteerd recept",

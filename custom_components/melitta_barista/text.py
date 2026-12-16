@@ -13,7 +13,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .coffee_platform.contract import CoffeeMachineClient
 from .const import USER_NAME_IDS, get_user_profile_count
-from .entity import MelittaDeviceMixin, MelittaLocalControl
+from .entity import RememberedSetting, MelittaLocalControl
 
 
 PARALLEL_UPDATES = 0  # BLE: single connection, serialize via locks
@@ -43,7 +43,7 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-class MelittaProfileNameText(MelittaDeviceMixin, TextEntity):
+class MelittaProfileNameText(RememberedSetting, TextEntity):
     """Text entity for a user profile name.
 
     Reads from the cached profile_names dict (populated at connect time)
@@ -76,15 +76,16 @@ class MelittaProfileNameText(MelittaDeviceMixin, TextEntity):
 
     @property
     def native_value(self) -> str | None:
-        return self._client.profile_names.get(self._profile_num)
-
-    @property
-    def available(self) -> bool:
-        return self._client.connected
+        """Return the last measured or acknowledged profile name."""
+        if self._client.connected and (name := self._client.profile_names.get(self._profile_num)) is not None:
+            return name
+        return self._reading.get("value")
 
     async def async_added_to_hass(self) -> None:
-        self._client.add_connection_callback(self._on_connection_change)
+        await super().async_added_to_hass()
         self._client.add_profile_callback(self._on_profile_data_change)
+        if self._client.connected:
+            self._record_profile_name()
 
     async def async_will_remove_from_hass(self) -> None:
         self._client.remove_connection_callback(self._on_connection_change)
@@ -92,14 +93,23 @@ class MelittaProfileNameText(MelittaDeviceMixin, TextEntity):
 
     @callback
     def _on_connection_change(self, connected: bool) -> None:
+        super()._on_connection_change(connected)
         self.async_write_ha_state()
 
     @callback
     def _on_profile_data_change(self) -> None:
+        self._record_profile_name()
         self.async_write_ha_state()
 
+    def _record_profile_name(self) -> None:
+        stamp = self._client.profile_name_read_at.get(self._profile_num)
+        name = self._client.profile_names.get(self._profile_num)
+        if isinstance(stamp, str) and name is not None and stamp != self._reading.get("last_read"):
+            self._remember(name, observed_at=stamp)
+
     async def async_set_value(self, value: str) -> None:
-        if await self._client.write_alpha(self._name_id, value):
+        """Rename a profile on a connected machine."""
+        if await self._write_setting(self._client.write_alpha, self._name_id, value):
             self.async_write_ha_state()
 
 

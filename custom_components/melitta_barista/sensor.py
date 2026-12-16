@@ -12,6 +12,7 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from ._brand_stats import BrandStatsCoordinator
+from ._stat_history import StatisticHistory, entry_history
 from .ble_client import resolve_caps_from_scanner
 from .const import CONF_FAMILY_OVERRIDE
 from .coffee_platform.contract import CoffeeMachineClient
@@ -101,30 +102,70 @@ async def async_setup_entry(
             entry.options.get(CONF_FAMILY_OVERRIDE),
         )
 
+    history = entry_history(hass, entry) or StatisticHistory(hass, entry.entry_id, client.brand.brand_slug)
+    if (client.capabilities is None and history and history.family and caps
+            and caps.family_key != history.family):
+        caps = None
+    family_hint = caps.family_key if caps else entry.options.get(CONF_FAMILY_OVERRIDE)
+    if history.family and family_hint and history.family != family_hint:
+        history.select_profile(family_hint, ())
     stats_coordinator: BrandStatsCoordinator | None = None
+    stat_entities: dict[str, BrandStatSensor] = {}
     added_capability_ids: set[str] = set()
+
+    @callback
+    def remember_cups() -> None:
+        resolved = client.capabilities
+        if resolved is not None and resolved.uses_legacy_total_cups_sensor:
+            history.record_cups(client.total_cups, client.cup_counters)
+
+    client.add_cups_callback(remember_cups)
+    entry.async_on_unload(lambda: client.remove_cups_callback(remember_cups))
+
+    @callback
+    def remember_slots() -> None:
+        if client.connected:
+            history.record_slots(client)
+
+    client.add_mycoffee_callback(remember_slots)
+    entry.async_on_unload(lambda: client.remove_mycoffee_callback(remember_slots))
+
+    def statistic_entities(descriptors: tuple[StatDescriptor, ...]) -> list:
+        nonlocal stats_coordinator
+        if stats_coordinator is None:
+            stats_coordinator = BrandStatsCoordinator(hass, client, history)
+            entry.async_on_unload(stats_coordinator.close)
+        # Offline descriptors create entities. Only live capabilities authorize reads.
+        live = client.capabilities
+        stats_coordinator.set_descriptors(live.stats if live is not None else ())
+        built = []
+        for descriptor in descriptors:
+            key = descriptor.entity_key or descriptor.key
+            if key in stat_entities:
+                stat_entities[key].set_descriptor(descriptor)
+            else:
+                sensor = BrandStatSensor(client, entry, name, descriptor, stats_coordinator)
+                stat_entities[key] = sensor
+                built.append(sensor)
+        return built
 
     def capability_entities(resolved: MachineCapabilities) -> list:
         """The sensors that only exist once the machine's family is known."""
-        nonlocal stats_coordinator
         built: list = []
+        if client.capabilities is not None:
+            history.select_profile(resolved.family_key, resolved.stats)
 
         # Legacy Melitta total-cups sensor reads HR id 150 — capability-flagged
         # because the register doesn't exist on other brands and would surface
         # as "unknown".
         if resolved.uses_legacy_total_cups_sensor:
-            built.append(MelittaTotalCupsSensor(client, entry, name))
+            built.append(MelittaTotalCupsSensor(client, entry, name, history))
 
         # Generic capability-driven stat sensors — only for brands that
         # expose a stats table AND don't already have a hand-tailored
         # total-cups sensor (Melitta).
         elif resolved.stats:
-            if stats_coordinator is None:
-                stats_coordinator = BrandStatsCoordinator(hass, client)
-                entry.async_on_unload(stats_coordinator.close)
-            stats_coordinator.set_descriptors(resolved.stats)
-            for descriptor in resolved.stats:
-                built.append(BrandStatSensor(client, entry, name, descriptor, stats_coordinator))
+            built.extend(statistic_entities(resolved.stats))
 
         # MyCoffee slot amount sensors — Nivona only. For each slot 0..N-1,
         # register one sensor per amount param (coffee / water / milk /
@@ -150,9 +191,6 @@ async def async_setup_entry(
         added_capability_ids.update(e.unique_id for e in missing)
         return missing
 
-    if caps is not None:
-        entities.extend(capability_entities(caps))
-
     @callback
     def on_connected(connected: bool) -> None:
         # Register missing entities even if an earlier family-level lookup
@@ -162,6 +200,28 @@ async def async_setup_entry(
 
     client.add_connection_callback(on_connected)
     entry.async_on_unload(lambda: client.remove_connection_callback(on_connected))
+
+    if caps is not None:
+        entities.extend(capability_entities(caps))
+
+    # A powered-off machine may have no scanner entry at HA startup.
+    # Register only statistics actually observed on this config entry.
+    if client.capabilities is None and (not family_hint or family_hint == history.family):
+        if history.stats:
+            known = {d.entity_key or d.key: d for d in (caps.stats if caps else ())}
+            known.update({d.entity_key or d.key: d for d in history.stats})
+            entities.extend(statistic_entities(tuple(known.values())))
+        if history.total is not None:
+            cups = MelittaTotalCupsSensor(client, entry, name, history)
+            if cups.unique_id not in added_capability_ids:
+                entities.append(cups)
+                added_capability_ids.add(cups.unique_id)
+        for slot, fields in history.slots.items():
+            for key in fields:
+                field = NivonaMyCoffeeAmountSensor(client, entry, name, int(slot), key)
+                if field.unique_id not in added_capability_ids:
+                    entities.append(field)
+                    added_capability_ids.add(field.unique_id)
 
     async_add_entities(entities)
 
@@ -235,6 +295,9 @@ class MelittaStateSensor(_MelittaSensorBase):
                 flags = [m.name for m in InfoMessage if status.info_messages & m]
                 if flags:
                     attrs["info_messages"] = flags
+                    attrs["maintenance_entry_id"] = self._entry.entry_id
+                    if status.info_messages & InfoMessage.EASY_CLEAN:
+                        attrs["care_action_due"] = "easy_clean"
         attrs.update(build_status_tokens(status, self._client.connected))
         return attrs
 
@@ -280,6 +343,11 @@ class MelittaProgressSensor(_MelittaSensorBase):
         return f"{self._client.address}_progress"
 
     @property
+    def available(self) -> bool:
+        """The current process can only be observed on a live connection."""
+        return self._client.connected
+
+    @property
     def native_value(self) -> int | None:
         status = self._client.status
         if status is None:
@@ -298,6 +366,11 @@ class MelittaActionRequiredSensor(_MelittaSensorBase):
     @property
     def unique_id(self) -> str:
         return f"{self._client.address}_manipulation"
+
+    @property
+    def available(self) -> bool:
+        """The current process can only be observed on a live connection."""
+        return self._client.connected
 
     @property
     def native_value(self) -> str | None:
@@ -349,9 +422,27 @@ class MelittaConnectionSensor(_MelittaSensorBase):
         return "mdi:bluetooth-connect" if self._client.connected else "mdi:bluetooth-off"
 
 
-class MelittaFirmwareSensor(_MelittaSensorBase):
+class _IdentitySensor(_MelittaSensorBase):
+    """Expose the most recent measured identity field across HA restarts."""
+
+    _identity_key: str
+    _unrecorded_attributes = frozenset({"last_read", "reading_entry_id", "reading_section"})
+
+    @property
+    def _saved(self) -> dict:
+        history = entry_history(self.hass, self._entry)
+        return history.identity.get(self._identity_key, {}) if history else {}
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        reading = self._saved
+        return {**self._reading_source("identity"), "last_read": reading["last_read"]} if reading else {}
+
+
+class MelittaFirmwareSensor(_IdentitySensor):
     """Firmware version."""
 
+    _identity_key = "firmware"
     _attr_name = "Firmware"
     _attr_icon = "mdi:chip"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -362,12 +453,13 @@ class MelittaFirmwareSensor(_MelittaSensorBase):
 
     @property
     def native_value(self) -> str | None:
-        return self._client.firmware_version
+        return self._client.firmware_version or self._saved.get("value")
 
 
-class MelittaSerialSensor(_MelittaSensorBase):
+class MelittaSerialSensor(_IdentitySensor):
     """Machine serial number (read via HL on connect)."""
 
+    _identity_key = "serial"
     _attr_translation_key = "serial_number"
     _attr_icon = "mdi:identifier"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -378,12 +470,13 @@ class MelittaSerialSensor(_MelittaSensorBase):
 
     @property
     def native_value(self) -> str | None:
-        return self._client.serial_number
+        return self._client.serial_number or self._saved.get("value")
 
 
-class MelittaFeaturesSensor(_MelittaSensorBase):
+class MelittaFeaturesSensor(_IdentitySensor):
     """Machine capability flags (HI). Disabled by default."""
 
+    _identity_key = "features"
     _attr_name = "Features"
     _attr_icon = "mdi:feature-search-outline"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -396,6 +489,8 @@ class MelittaFeaturesSensor(_MelittaSensorBase):
     @property
     def native_value(self) -> str | None:
         f = self._client.features
+        if f is None and (saved := self._saved.get("value")) is not None:
+            f = FeatureFlags(saved)
         if f is None:
             return None
         names = [flag.name for flag in FeatureFlags if flag in f and flag.name]
@@ -404,49 +499,57 @@ class MelittaFeaturesSensor(_MelittaSensorBase):
     @property
     def extra_state_attributes(self) -> dict:
         f = self._client.features
+        if f is None and (saved := self._saved.get("value")) is not None:
+            f = FeatureFlags(saved)
         if f is None:
             return {}
-        return {"raw": f"0x{int(f):02x}"}
+        return {**super().extra_state_attributes, "raw": f"0x{int(f):02x}"}
 
 
 class MelittaTotalCupsSensor(_MelittaSensorBase):
-    """Total cups brewed with per-recipe breakdown."""
+    """Last measured total cups and successful per-recipe readings."""
 
     _attr_name = "Total Cups"
     _attr_icon = "mdi:coffee"
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
     _attr_native_unit_of_measurement = "cups"
+    _unrecorded_attributes = frozenset({"last_read", "reading_entry_id", "reading_section"})
+
+    def __init__(
+        self, client: CoffeeMachineClient, entry: ConfigEntry, name: str, history: StatisticHistory,
+    ) -> None:
+        super().__init__(client, entry, name)
+        self._history = history
 
     @property
     def unique_id(self) -> str:
         return f"{self._client.address}_total_cups"
 
     async def async_added_to_hass(self) -> None:
+        """Subscribe to the results of the existing counter refresh."""
         await super().async_added_to_hass()
-        self._client.add_cups_callback(self._on_cups_update)
-
-    async def async_will_remove_from_hass(self) -> None:
-        await super().async_will_remove_from_hass()
-        self._client.remove_cups_callback(self._on_cups_update)
-
-    @callback
-    def _on_cups_update(self) -> None:
-        self.async_write_ha_state()
+        self._client.add_cups_callback(self.async_write_ha_state)
+        self.async_on_remove(lambda: self._client.remove_cups_callback(self.async_write_ha_state))
 
     @property
     def available(self) -> bool:
-        return self._client.connected and self._client.total_cups is not None
+        """Expose a measured total while its model remains eligible."""
+        caps = self._client.capabilities
+        return self.native_value is not None and (caps is None or caps.uses_legacy_total_cups_sensor)
 
     @property
     def native_value(self) -> int | None:
-        return self._client.total_cups
+        """Return the last successful total, including zero."""
+        return self._history.total
 
     @property
     def extra_state_attributes(self) -> dict:
-        counters = self._client.cup_counters
-        if not counters:
-            return {}
-        return {name: count for name, count in counters.items() if count > 0}
+        """Supply the retained recipe counts and timestamp of the total."""
+        attrs = {name: count for name, count in self._history.counters.items() if count > 0}
+        if self._history.total_read is not None:
+            attrs.update(self._reading_source("cups"))
+            attrs["last_read"] = self._history.total_read
+        return attrs
 
 
 # ---------------------------------------------------------------------------
@@ -456,17 +559,23 @@ class MelittaTotalCupsSensor(_MelittaSensorBase):
 class BrandStatSensor(_MelittaSensorBase):
     """Capability-driven statistic using the entry's shared read cache."""
 
+    _unrecorded_attributes = frozenset({"last_read", "reading_entry_id", "reading_section"})
+
     def __init__(
         self, client: CoffeeMachineClient, entry: ConfigEntry, name: str,
         descriptor: StatDescriptor, coordinator: BrandStatsCoordinator,
     ) -> None:
         super().__init__(client, entry, name)
-        self._desc = descriptor
         self._coordinator = coordinator
+        self.set_descriptor(descriptor)
+
+    def set_descriptor(self, descriptor: StatDescriptor) -> None:
+        """Use the current model's register and decoding for this entity ID."""
+        self._desc = descriptor
         self._attr_name = descriptor.title
         self._attr_translation_key = descriptor.key
-        if descriptor.is_diagnostic:
-            self._attr_entity_category = EntityCategory.DIAGNOSTIC
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC if descriptor.is_diagnostic else None
+        self._attr_state_class = None
         if descriptor.unit == "%":
             self._attr_native_unit_of_measurement = PERCENTAGE
         elif descriptor.unit == "count":
@@ -484,16 +593,37 @@ class BrandStatSensor(_MelittaSensorBase):
     @property
     def native_value(self) -> int | None:
         """Decode only the count bits declared by the brand's descriptor."""
-        value = self._coordinator.values.get(self._desc.stat_id)
+        history = self._coordinator.history
+        if history is None:
+            value = self._coordinator.values.get(self._desc.stat_id)
+        elif reading := history.stats.get(self._desc):
+            value = reading[0]
+        else:
+            return None
         if value is not None and self._desc.value_mask is not None:
             return value & self._desc.value_mask
         return value
 
     @property
     def available(self) -> bool:
-        """Expose cached readings only while their model and connection are active."""
+        """Expose a supported live sensor or its last confirmed offline reading."""
         caps = self._client.capabilities
-        return self._client.connected and caps is not None and self._desc in caps.stats
+        if caps is not None and self._desc not in caps.stats:
+            return False
+        return (self._client.connected and caps is not None) or self.native_value is not None
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        """Report when the machine last returned this register successfully."""
+        history = self._coordinator.history
+        reading = history.stats.get(self._desc) if history is not None else None
+        if reading is None:
+            return {}
+        section = "stats" if self._desc.unit == "count" else "care"
+        attrs = {**self._reading_source(section), "last_read": reading[1]}
+        if self._desc.key == "descale_warning" and self.native_value == 1:
+            attrs["care_action_due"] = "descaling"
+        return attrs
 
     @property
     def icon(self) -> str:
@@ -570,49 +700,64 @@ class NivonaMyCoffeeAmountSensor(_MelittaSensorBase):
             f"{self._client.address}_mycoffee_slot_{self._slot}_{self._param_key}"
         )
 
+    _unrecorded_attributes = frozenset({"last_read", "reading_entry_id", "reading_section"})
+
+    @property
+    def _saved(self) -> dict:
+        history = entry_history(self.hass, self._entry)
+        return history.slots.get(str(self._slot), {}).get(self._param_key, {}) if history else {}
+
+    @property
+    def _live_raw(self) -> int | None:
+        slots = self._client.my_coffee_slots
+        if self._client.connected and slots is not None and self._slot < len(slots):
+            return slots[self._slot].get(self._param_key)
+        return None
+
     @property
     def available(self) -> bool:
-        slots = self._client.my_coffee_slots
-        return (
-            self._client.connected
-            and slots is not None
-            and self._slot < len(slots)
-            and self._param_key in slots[self._slot]
-        )
+        """Show observed fields that are compatible with the current slot layout."""
+        caps = self._client.capabilities
+        if caps is not None:
+            layout = self._client.brand.mycoffee_layout(caps.family_key)
+            if self._slot >= caps.my_coffee_slots or getattr(layout, f"{self._param_key}_offset", None) is None:
+                return False
+        return self._live_raw is not None or bool(self._saved)
 
     @property
     def native_value(self) -> int | float | None:
-        """Convert fluid amounts to mL while preserving flags and level values."""
-        slots = self._client.my_coffee_slots
-        if slots is None or self._slot >= len(slots):
-            return None
-        raw = slots[self._slot].get(self._param_key)
+        """Preserve native quantities across disconnects and partial slot reads."""
+        raw = self._live_raw
+        if raw is None:
+            return self._saved.get("value")
         caps = self._client.capabilities
-        if raw is None or caps is None or self.native_unit_of_measurement is None:
-            return raw
-        layout = self._client.brand.mycoffee_layout(caps.family_key)
-        if layout is not None and layout.fluid_write_scale_10:
-            return raw / 10
+        if caps is not None and self.native_unit_of_measurement is not None:
+            layout = self._client.brand.mycoffee_layout(caps.family_key)
+            if layout is not None and layout.fluid_write_scale_10:
+                return raw / 10
         return raw
 
     @property
     def native_unit_of_measurement(self) -> str | None:
-        """Report quantity units only for fluid amounts, never flags or levels."""
-        if self._param_key not in {
-            "coffee_amount", "water_amount", "milk_amount", "milk_foam_amount",
-        }:
+        """Only fluid amount fields have physical units."""
+        if not self._param_key.endswith("_amount"):
             return None
         caps = self._client.capabilities
-        return caps.recipe_amount_unit if caps is not None else None
+        return caps.recipe_amount_unit if caps is not None else self._saved.get("unit")
 
     @property
     def extra_state_attributes(self) -> dict:
-        """Retain the raw register value alongside the displayed quantity."""
-        slots = self._client.my_coffee_slots
-        raw = None
-        if slots is not None and self._slot < len(slots):
-            raw = slots[self._slot].get(self._param_key)
-        return {"raw_value": raw}
+        """Report raw units, observation time and an observed owner-programmed label."""
+        saved = self._saved
+        raw = self._live_raw
+        attrs = {"raw_value": raw if raw is not None else saved.get("raw_value")}
+        if saved:
+            attrs.update(self._reading_source("mycoffee"))
+            attrs["last_read"] = saved["last_read"]
+            history = entry_history(self.hass, self._entry)
+            if name := history.slot_names.get(str(self._slot)):
+                attrs["recipe_name"] = name
+        return attrs
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

@@ -18,6 +18,7 @@ export default {
   "tabs.sommelier": "Sommelier",
 
   "system.subtabs.status": "Stan",
+  "system.subtabs.maintenance": "Konserwacja",
   "system.subtabs.settings": "Ustawienia",
   "system.subtabs.diagnostics": "Diagnostyka",
   "system.subtabs.recipes": "Przepisy ekspresu",
@@ -56,6 +57,8 @@ export default {
   "status.cup_total": "Łącznie filiżanek",
   "status.cup_by_recipe": "Filiżanki wg przepisu",
   "status.no_status": "Nie odebrano jeszcze stanu.",
+  "status.statistics": "Statystyki",
+  "status.last_known": "Ostatnie znane wartości",
   "status.last_update": "Ostatnia aktualizacja stanu",
   "status.profile_active": "Aktywny profil",
   "status.selected_recipe": "Wybrany przepis",

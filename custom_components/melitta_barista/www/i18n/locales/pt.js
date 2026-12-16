@@ -18,6 +18,7 @@ export default {
   "tabs.sommelier": "Sommelier",
 
   "system.subtabs.status": "Estado",
+  "system.subtabs.maintenance": "Manutenção",
   "system.subtabs.settings": "Definições",
   "system.subtabs.diagnostics": "Diagnóstico",
   "system.subtabs.recipes": "Receitas da máquina",
@@ -56,6 +57,8 @@ export default {
   "status.cup_total": "Total de chávenas",
   "status.cup_by_recipe": "Chávenas por receita",
   "status.no_status": "Ainda não foi recebido nenhum estado.",
+  "status.statistics": "Estatísticas",
+  "status.last_known": "Últimos valores conhecidos",
   "status.last_update": "Última atualização de estado",
   "status.profile_active": "Perfil ativo",
   "status.selected_recipe": "Receita selecionada",

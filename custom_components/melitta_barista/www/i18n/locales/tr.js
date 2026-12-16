@@ -18,6 +18,7 @@ export default {
   "tabs.sommelier": "Sommelier",
 
   "system.subtabs.status": "Durum",
+  "system.subtabs.maintenance": "Bakım",
   "system.subtabs.settings": "Ayarlar",
   "system.subtabs.diagnostics": "Tanılama",
   "system.subtabs.recipes": "Makine tarifleri",
@@ -56,6 +57,8 @@ export default {
   "status.cup_total": "Toplam fincan",
   "status.cup_by_recipe": "Tarife göre fincanlar",
   "status.no_status": "Henüz durum bilgisi alınmadı.",
+  "status.statistics": "İstatistik",
+  "status.last_known": "Bilinen son değerler",
   "status.last_update": "Son durum güncellemesi",
   "status.profile_active": "Etkin profil",
   "status.selected_recipe": "Seçili tarif",

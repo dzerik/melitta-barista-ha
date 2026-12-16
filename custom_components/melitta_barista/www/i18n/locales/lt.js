@@ -18,6 +18,7 @@ export default {
   "tabs.sommelier": "Someljė",
 
   "system.subtabs.status": "Būsena",
+  "system.subtabs.maintenance": "Priežiūra",
   "system.subtabs.settings": "Nustatymai",
   "system.subtabs.diagnostics": "Diagnostika",
   "system.subtabs.recipes": "Aparato receptai",
@@ -56,6 +57,8 @@ export default {
   "status.cup_total": "Iš viso puodelių",
   "status.cup_by_recipe": "Puodeliai pagal receptą",
   "status.no_status": "Būsena dar negauta.",
+  "status.statistics": "Statistika",
+  "status.last_known": "Paskutinės žinomos reikšmės",
   "status.last_update": "Paskutinis būsenos atnaujinimas",
   "status.profile_active": "Aktyvus profilis",
   "status.selected_recipe": "Pasirinktas receptas",

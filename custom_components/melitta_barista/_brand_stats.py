@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
 
+from ._stat_history import StatisticHistory
 from .coffee_platform.contract import CoffeeMachineClient
 from .coffee_platform.domain import StatDescriptor
 from .protocol import MachineStatus
@@ -26,9 +27,12 @@ class BrandStatsCoordinator:
     retain previous values, while successful zeros and resets remain valid.
     """
 
-    def __init__(self, hass: HomeAssistant, client: CoffeeMachineClient) -> None:
+    def __init__(
+        self, hass: HomeAssistant, client: CoffeeMachineClient, history: StatisticHistory | None = None,
+    ) -> None:
         self._hass = hass
         self._client = client
+        self.history = history
         self._descriptors: tuple[StatDescriptor, ...] = ()
         self.values: dict[int, int] = {}
         self._listeners: set[Callable[[], None]] = set()
@@ -121,8 +125,10 @@ class BrandStatsCoordinator:
                     except Exception:  # noqa: BLE001
                         _LOGGER.debug("Stat %s read failed", descriptor.key, exc_info=True)
                         continue
-                    if value is not None:
+                    if value is not None and descriptor in self._descriptors:
                         self.values[descriptor.stat_id] = value
+                        if self.history is not None:
+                            self.history.record(descriptor, value)
                 for listener in tuple(self._listeners):
                     listener()
                 if not self._pending:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import replace
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
 from bleak.exc import BleakError
@@ -504,6 +505,7 @@ class BleRecipesMixin(_MixinBase):
                     )
                     if name:
                         self._profile_names[i] = name
+                        self.profile_name_read_at[i] = datetime.now(timezone.utc).isoformat()
                 except (BleakError, OSError, asyncio.TimeoutError):
                     _LOGGER.debug("Failed to read name for profile %d", i)
 
@@ -640,8 +642,11 @@ class BleRecipesMixin(_MixinBase):
             return False
         if "HC" not in self._brand.supported_extensions:
             return False
+        connection = self._client
         counters: dict[str, int] = {}
         for offset, name in CUP_COUNTER_RECIPES.items():
+            if not self.connected or self._client is not connection:
+                return False
             try:
                 val = await self._protocol.read_numerical(
                     self._write_ble, CUP_COUNTER_BASE_ID + offset,
@@ -657,6 +662,8 @@ class BleRecipesMixin(_MixinBase):
             )
         except (BleakError, OSError, asyncio.TimeoutError):
             total = None
+        if not self.connected or self._client is not connection:
+            return False
         self._cup_counters = counters
         self._total_cups = total
         _LOGGER.debug("Cup counters: total=%s, per_recipe=%s", total, counters)
@@ -707,6 +714,7 @@ class BleRecipesMixin(_MixinBase):
         slots: list[dict[str, int]] = [
             {} for _ in range(caps.my_coffee_slots)
         ]
+        read_at: dict[tuple[int, str], str] = {}
         for slot in range(caps.my_coffee_slots):
             for param_key, offset in param_specs:
                 if not self.connected or self._client is not connection:
@@ -728,6 +736,7 @@ class BleRecipesMixin(_MixinBase):
                     continue
                 if val is not None:
                     slots[slot][param_key] = val
+                    read_at[slot, param_key] = datetime.now(timezone.utc).isoformat()
             if (
                 caps.mycoffee_named_slot_flag is None
                 or slots[slot].get("enabled") != caps.mycoffee_named_slot_flag
@@ -752,6 +761,7 @@ class BleRecipesMixin(_MixinBase):
         if not self.connected or self._client is not connection or self._capabilities is not caps:
             return False
         self._my_coffee_slots = slots
+        self._my_coffee_read_at = read_at
         self._my_coffee_names = names
         _LOGGER.debug("MyCoffee slot cache populated: %s", slots)
         for cb in self._mycoffee_callbacks:

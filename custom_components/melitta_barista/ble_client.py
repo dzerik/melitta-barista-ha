@@ -461,6 +461,8 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
 
         # Profile data: names and DirectKey recipes per profile
         self._profile_names: dict[int, str] = {0: PROFILE_NAMES[0]}
+        self._profile_name_read_at: dict[int, str] = {}
+        self._my_coffee_read_at: dict[tuple[int, str], str] = {}
         self._directkey_recipes: dict[int, dict[int, MachineRecipe]] = {}
         self._profile_callbacks: list[Callable[[], None]] = []
 
@@ -735,6 +737,16 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
     @property
     def cup_counters(self) -> dict[str, int]:
         return self._cup_counters
+
+    @property
+    def profile_name_read_at(self) -> dict[int, str]:
+        """Return the last successful machine read time for each profile name."""
+        return self._profile_name_read_at
+
+    @property
+    def my_coffee_read_at(self) -> dict[tuple[int, str], str]:
+        """Return observation times for the most recently published slot readings."""
+        return self._my_coffee_read_at
 
     @property
     def my_coffee_slots(self) -> list[dict[str, int]] | None:
@@ -1873,6 +1885,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
                 if self._serial:
                     _LOGGER.debug("Serial: %s", self._serial)
             except Exception:  # noqa: BLE001 — protocol can raise anything
+                self._serial = None
                 _LOGGER.debug("Failed to read serial via HL", exc_info=True)
 
             # Read Device Information Service (0x180A) for precise

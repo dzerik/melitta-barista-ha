@@ -18,6 +18,7 @@ export default {
   "tabs.sommelier": "Sommelier",
 
   "system.subtabs.status": "Status",
+  "system.subtabs.maintenance": "Vedligeholdelse",
   "system.subtabs.settings": "Indstillinger",
   "system.subtabs.diagnostics": "Diagnostik",
   "system.subtabs.recipes": "Maskinopskrifter",
@@ -56,6 +57,8 @@ export default {
   "status.cup_total": "Kopper i alt",
   "status.cup_by_recipe": "Kopper pr. opskrift",
   "status.no_status": "Ingen status modtaget endnu.",
+  "status.statistics": "Statistik",
+  "status.last_known": "Senest kendte værdier",
   "status.last_update": "Seneste statusopdatering",
   "status.profile_active": "Aktiv profil",
   "status.selected_recipe": "Valgt opskrift",

@@ -20,6 +20,7 @@ export default {
   "tabs.sommelier": "Sommelier",
 
   "system.subtabs.status": "État",
+  "system.subtabs.maintenance": "Entretien",
   "system.subtabs.settings": "Paramètres",
   "system.subtabs.diagnostics": "Diagnostics",
   "system.subtabs.recipes": "Recettes de la machine",
@@ -58,6 +59,8 @@ export default {
   "status.cup_total": "Tasses au total",
   "status.cup_by_recipe": "Tasses par recette",
   "status.no_status": "Aucun état reçu pour le moment.",
+  "status.statistics": "Statistiques",
+  "status.last_known": "Dernières valeurs connues",
   "status.last_update": "Dernière mise à jour de l'état",
   "status.profile_active": "Profil actif",
   "status.selected_recipe": "Recette sélectionnée",

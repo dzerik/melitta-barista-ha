@@ -65,6 +65,9 @@ async def test_only_confirmed_owner_slots_read_names_and_failures_keep_parameter
     client._protocol.read_numerical = AsyncMock(side_effect=lambda _, reg: flags.get(reg, 0))
     read = client._protocol.read_alphanumeric = AsyncMock(side_effect=["ФЛЭТ", BleakError(), None])
     assert await client.read_mycoffee_slots()
+    assert client.my_coffee_read_at.keys() == {
+        (slot, key) for slot, fields in enumerate(client.my_coffee_slots) for key in fields
+    }
     assert client.my_coffee_slots[2]["enabled"] == 2
     assert client.my_coffee_slots[2]["coffee_amount"] == 0
     if reads_labels:
@@ -89,6 +92,7 @@ async def test_connection_changed_during_read_discards_partial_snapshot():
     assert not await client.read_mycoffee_slots()
     client._protocol.read_alphanumeric.assert_awaited_once()
     assert client.my_coffee_names == {}
+    assert client.my_coffee_read_at == {}
     assert client.my_coffee_slots is None
 
 

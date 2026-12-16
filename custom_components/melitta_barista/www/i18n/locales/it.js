@@ -20,6 +20,7 @@ export default {
   "tabs.sommelier": "Sommelier",
 
   "system.subtabs.status": "Stato",
+  "system.subtabs.maintenance": "Manutenzione",
   "system.subtabs.settings": "Impostazioni",
   "system.subtabs.diagnostics": "Diagnostica",
   "system.subtabs.recipes": "Ricette della macchina",
@@ -58,6 +59,8 @@ export default {
   "status.cup_total": "Tazze totali",
   "status.cup_by_recipe": "Tazze per ricetta",
   "status.no_status": "Nessuno stato ricevuto finora.",
+  "status.statistics": "Statistiche",
+  "status.last_known": "Ultimi valori noti",
   "status.last_update": "Ultimo aggiornamento di stato",
   "status.profile_active": "Profilo attivo",
   "status.selected_recipe": "Ricetta selezionata",

@@ -100,6 +100,7 @@ class BleSettingsMixin(_MixinBase):
                     for pid, name_id in USER_NAME_IDS.items():
                         if name_id == value_id:
                             self._profile_names[pid] = value
+                            self.profile_name_read_at.pop(pid, None)
                             self._notify_profile_callbacks()
                             break
                 return result

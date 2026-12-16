@@ -15,6 +15,7 @@ await Promise.all([
   import(`./components/melitta-toast.js${_q}`),
   import(`./components/melitta-modal.js${_q}`),
   import(`./components/melitta-confirm.js${_q}`),
+  import(`./components/melitta-maintenance.js${_q}`),
   import(`./components/melitta-status.js${_q}`),
   import(`./components/melitta-diagnostics.js${_q}`),
   import(`./components/melitta-ble-debugger.js${_q}`),
@@ -118,6 +119,10 @@ class MelittaPanel extends LitElement {
     // for the new locale (no-op while the locale is unchanged).
     if (changedProps.has("hass") && this.hass) {
       this._loadServerStrings();
+      if (this._activeEntry) {
+        const fingerprint = this._activeFingerprint();
+        if (fingerprint && fingerprint !== this._requestedFingerprint) this._loadBrandTheme();
+      }
     }
     if (changedProps.has("_tab") || changedProps.has("_activeEntry")) {
       this._savePreferences();
@@ -216,6 +221,16 @@ class MelittaPanel extends LitElement {
     }
   }
 
+  _activeFingerprint() {
+    const states = this.hass?.states ?? {};
+    if (!this._activeEntry) return null;
+    if (states[this._bridgeEntity]?.attributes.entry_id !== this._activeEntry) {
+      this._bridgeEntity = Object.keys(states).find(id => states[id].attributes.entry_id === this._activeEntry &&
+        states[id].attributes.contract_version);
+    }
+    return states[this._bridgeEntity]?.attributes.contract_fingerprint ?? null;
+  }
+
   /**
    * Fetch the UI Contract document (docs/UI_CONTRACT.md §3.3) for the
    * active entry — one fetch feeds both the brand badge (§3.10) and the
@@ -229,6 +244,7 @@ class MelittaPanel extends LitElement {
    * data, not markup.
    */
   async _loadBrandTheme() {
+    this._requestedFingerprint = this._activeFingerprint();
     const request = ++this._contractRequest;
     this._brandTheme = null;
     this._contract = null;

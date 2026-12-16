@@ -18,6 +18,7 @@ export default {
   "tabs.sommelier": "Sommelier",
 
   "system.subtabs.status": "Status",
+  "system.subtabs.maintenance": "Wartung",
   "system.subtabs.settings": "Einstellungen",
   "system.subtabs.diagnostics": "Diagnose",
   "system.subtabs.recipes": "Maschinenrezepte",
@@ -56,6 +57,8 @@ export default {
   "status.cup_total": "Tassen gesamt",
   "status.cup_by_recipe": "Tassen nach Rezept",
   "status.no_status": "Noch kein Status empfangen.",
+  "status.statistics": "Statistik",
+  "status.last_known": "Zuletzt bekannte Werte",
   "status.last_update": "Letzte Statusaktualisierung",
   "status.profile_active": "Aktives Profil",
   "status.selected_recipe": "Ausgewähltes Rezept",

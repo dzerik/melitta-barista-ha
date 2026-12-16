@@ -645,6 +645,11 @@ class MelittaMaintenanceButton(_MelittaButtonBase):
         return f"{self._client.address}_{self._key}"
 
     @property
+    def extra_state_attributes(self) -> dict[str, str]:
+        """Bind the physical action to its config entry, including renamed buttons."""
+        return {"maintenance_entry_id": self._entry.entry_id, "maintenance_action": self._key}
+
+    @property
     def available(self) -> bool:
         """Expose verified maintenance actions with the required live state."""
         if not is_maintenance_process_verified(self._client.capabilities, self._process):

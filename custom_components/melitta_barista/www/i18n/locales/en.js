@@ -21,6 +21,7 @@ export default {
   "tabs.sommelier": "Sommelier",
 
   "system.subtabs.status": "Status",
+  "system.subtabs.maintenance": "Maintenance",
   "system.subtabs.settings": "Settings",
   "system.subtabs.diagnostics": "Diagnostics",
   "system.subtabs.recipes": "Machine recipes",
@@ -59,6 +60,8 @@ export default {
   "status.cup_total": "Total cups",
   "status.cup_by_recipe": "Cups by recipe",
   "status.no_status": "No status received yet.",
+  "status.statistics": "Stats",
+  "status.last_known": "Last known values",
   "status.last_update": "Last status update",
   "status.profile_active": "Active profile",
   "status.selected_recipe": "Selected recipe",

@@ -18,6 +18,7 @@ export default {
   "tabs.sommelier": "Сомелиер",
 
   "system.subtabs.status": "Състояние",
+  "system.subtabs.maintenance": "Поддръжка",
   "system.subtabs.settings": "Настройки",
   "system.subtabs.diagnostics": "Диагностика",
   "system.subtabs.recipes": "Рецепти на машината",
@@ -56,6 +57,8 @@ export default {
   "status.cup_total": "Общо чаши",
   "status.cup_by_recipe": "Чаши по рецепта",
   "status.no_status": "Все още няма получен статус.",
+  "status.statistics": "Статистика",
+  "status.last_known": "Последни известни стойности",
   "status.last_update": "Последно обновяване на статуса",
   "status.profile_active": "Активен профил",
   "status.selected_recipe": "Избрана рецепта",

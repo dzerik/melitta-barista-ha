@@ -17,13 +17,14 @@ from homeassistant.exceptions import ServiceValidationError
 
 from homeassistant.const import CONF_ADDRESS
 
+from ._stat_history import entry_history
 from .ble_client import resolve_caps_from_scanner
 from .const import CONF_FAMILY_OVERRIDE
 from .brands.nivona._options import nivona_number_range
 from .coffee_platform.contract import CoffeeMachineClient
 from .coffee_platform.domain import MachineCapabilities
 from .const import DOMAIN, MELITTA_SETTING_TABLES
-from .entity import MelittaDeviceMixin
+from .entity import RememberedSetting, MelittaDeviceMixin
 
 
 PARALLEL_UPDATES = 0  # BLE: single connection, serialize via locks
@@ -105,6 +106,11 @@ async def async_setup_entry(
         entry.options.get(CONF_FAMILY_OVERRIDE),
     )
     added_ids: set[str] = set()
+    history = entry_history(hass, entry)
+    if (client.capabilities is None and history and history.family and caps_resolved
+            and caps_resolved.family_key != history.family):
+        caps_resolved = None
+    setting_entities = {}
     definitions = SETTING_DEFINITIONS + [
         _number_definition(row) for row in client.brand.additional_generic_settings
         if row["control"] == "number"
@@ -149,13 +155,19 @@ async def async_setup_entry(
         # whose families publish a non-empty settings tuple (Nivona). Melitta
         # has its own hand-tailored MachineSettingNumber entities below and
         # leaves `caps.settings = ()`, so this block naturally skips it.
-        if caps is not None and caps.settings:
-            for descriptor in caps.settings:
-                if descriptor.options:
-                    continue
-                entities.append(
-                    BrandSettingNumber(client, entry, name, descriptor),
-                )
+        descriptors = {d.setting_id: d for d in caps.settings} if caps else {}
+        if history is not None and client.capabilities is None:
+            descriptors.update({d.setting_id: d for d in history.descriptors.values()})
+        for descriptor in descriptors.values():
+            if descriptor.options:
+                continue
+            existing = setting_entities.get(descriptor.setting_id)
+            if existing is None:
+                entity = BrandSettingNumber(client, entry, name, descriptor)
+                setting_entities[descriptor.setting_id] = entity
+                entities.append(entity)
+            elif existing._desc != descriptor:
+                existing.set_descriptor(descriptor)
 
         # Brew-override inputs — register for families that support per-brew
         # temp-recipe overrides (currently every Nivona family; Melitta uses
@@ -227,7 +239,7 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-class MelittaSettingNumber(MelittaDeviceMixin, NumberEntity):
+class MelittaSettingNumber(RememberedSetting, NumberEntity):
     """Number entity for a machine setting."""
 
     _attr_has_entity_name = True
@@ -259,16 +271,11 @@ class MelittaSettingNumber(MelittaDeviceMixin, NumberEntity):
     def unique_id(self) -> str:
         return f"{self._client.address}_setting_{self._setting_id}"
 
-    @property
-    def available(self) -> bool:
-        """Hide a generic control when the resolved model cannot serve its register."""
-        return self._client.connected and bool(self._client.brand.can_read_setting(
-            self._client.capabilities, self._setting_id,
-        ))
-
     async def async_added_to_hass(self) -> None:
         """Subscribe to reconnects and load the current value if already connected."""
-        self._client.add_connection_callback(self._on_connection_change)
+        if (saved := self._reading.get("value")) is not None:
+            self._attr_native_value = float(saved)
+        await super().async_added_to_hass()
         if self._client.connected:
             await self._async_read_value()
 
@@ -277,6 +284,7 @@ class MelittaSettingNumber(MelittaDeviceMixin, NumberEntity):
 
     @callback
     def _on_connection_change(self, connected: bool) -> None:
+        super()._on_connection_change(connected)
         if connected:
             self.hass.async_create_task(self._async_read_value())
         self.async_write_ha_state()
@@ -284,7 +292,7 @@ class MelittaSettingNumber(MelittaDeviceMixin, NumberEntity):
     async def _async_read_value(self) -> None:
         """Read setting from the machine (once on connect)."""
         try:
-            value = await self._client.read_setting(self._setting_id)
+            value = await self._read_setting(self._client.read_setting, self._setting_id)
             if value is not None:
                 self._attr_native_value = float(value)
                 self.async_write_ha_state()
@@ -292,12 +300,12 @@ class MelittaSettingNumber(MelittaDeviceMixin, NumberEntity):
             _LOGGER.debug("Failed to read setting %d", self._setting_id)
 
     async def async_set_native_value(self, value: float) -> None:
-        if await self._client.write_setting(self._setting_id, int(value)):
+        if await self._write_setting(self._client.write_setting, self._setting_id, int(value)):
             self._attr_native_value = value
             self.async_write_ha_state()
 
 
-class BrandSettingNumber(MelittaDeviceMixin, NumberEntity):
+class BrandSettingNumber(RememberedSetting, NumberEntity):
     """Number entity for a brand capability setting without a discrete
     options list (e.g. AutoOn hour / minute fields on Nivona 900 /
     900-Light / 1030 / 1040).
@@ -324,6 +332,11 @@ class BrandSettingNumber(MelittaDeviceMixin, NumberEntity):
         self._client = client
         self._entry = entry
         self._machine_name = machine_name
+        self.set_descriptor(descriptor)
+
+    def set_descriptor(self, descriptor) -> None:
+        """Apply the range and units of the identified machine."""
+        self._attr_native_unit_of_measurement = None
         self._desc = descriptor
         self._setting_id: int = descriptor.setting_id
         self._attr_translation_key = descriptor.key
@@ -347,16 +360,11 @@ class BrandSettingNumber(MelittaDeviceMixin, NumberEntity):
     def unique_id(self) -> str:
         return f"{self._client.address}_brand_setting_{self._setting_id}"
 
-    @property
-    def available(self) -> bool:
-        """Offer only settings whose meaning is verified for this model."""
-        return self._client.connected and bool(self._client.brand.can_read_setting(
-            self._client.capabilities, self._setting_id,
-        ))
-
     async def async_added_to_hass(self) -> None:
         """Subscribe to reconnects and load the current value if already connected."""
-        self._client.add_connection_callback(self._on_connection_change)
+        if (saved := self._reading.get("value")) is not None:
+            self._attr_native_value = float(saved)
+        await super().async_added_to_hass()
         if self._client.connected:
             await self._async_read_value()
 
@@ -365,13 +373,14 @@ class BrandSettingNumber(MelittaDeviceMixin, NumberEntity):
 
     @callback
     def _on_connection_change(self, connected: bool) -> None:
+        super()._on_connection_change(connected)
         if connected:
             self.hass.async_create_task(self._async_read_value())
         self.async_write_ha_state()
 
     async def _async_read_value(self) -> None:
         try:
-            value = await self._client.read_setting(self._setting_id)
+            value = await self._read_setting(self._client.read_setting, self._setting_id)
             if value is not None:
                 self._attr_native_value = float(value)
                 self.async_write_ha_state()
@@ -380,6 +389,7 @@ class BrandSettingNumber(MelittaDeviceMixin, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         """Validate integral numeric input before writing a machine setting."""
+        self._require_write()
         if not self._desc.is_writable:
             return
         if (
@@ -390,7 +400,7 @@ class BrandSettingNumber(MelittaDeviceMixin, NumberEntity):
                 f"Setting {self._setting_id} must be an integer between "
                 f"{self.native_min_value} and {self.native_max_value}"
             )
-        if await self._client.write_setting(self._setting_id, int(value)):
+        if await self._write_setting(self._client.write_setting, self._setting_id, int(value)):
             self._attr_native_value = value
             self.async_write_ha_state()
 
