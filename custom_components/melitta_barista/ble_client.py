@@ -1893,7 +1893,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
             await self._read_dis_service()
 
             # Resolve capabilities via brand (advertisement + DIS + override).
-            self._capabilities = self._resolve_capabilities()
+            self._capabilities, read_only_profile = self._resolve_identity()
             if self._protocol.debug_trace is not None:
                 self._protocol.debug_trace.configure(self._capabilities)
             if self._capabilities is not None:
@@ -1909,6 +1909,8 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
                     self._capabilities.family_key,
                     status_profile_key=self._capabilities.status_profile_key,
                 )
+            else:
+                self._protocol.set_family(None, status_profile_key=read_only_profile)
 
             await self._read_optional_identity()
 
@@ -2319,15 +2321,21 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         if self._dis_info:
             _LOGGER.info("DIS: %s", self._dis_info)
 
-    def _resolve_capabilities(self):
-        """Resolve model capabilities from HL, DIS and advertisement identity."""
-        return _capabilities_from_identity(
-            self._brand,
-            (self._serial, self._dis_info.get("serial"),
-             getattr(self._ble_device, "name", None), self._device_name),
-            self._dis_info or None,
-            self._family_override,
-        )
+    def _resolve_identity(self) -> tuple[MachineCapabilities | None, str | None]:
+        """Resolve command capabilities or a read-only status profile for this connection."""
+        candidates = (self._serial, self._dis_info.get("serial"),
+                      getattr(self._ble_device, "name", None), self._device_name)
+        dis = self._dis_info or None
+        observer = getattr(self._brand, "read_only_status_profile", None)
+        if observer and self._family_override not in self._brand.families:
+            profile = observer(candidates, dis)
+            if profile:
+                return None, profile
+        return _capabilities_from_identity(self._brand, candidates, dis, self._family_override), None
+
+    def _resolve_capabilities(self) -> MachineCapabilities | None:
+        """Return command capabilities for the connected machine's identity."""
+        return self._resolve_identity()[0]
 
     def _fallback_capabilities(self):
         """Melitta-only capability fallback from the HR machine type.
