@@ -1,6 +1,7 @@
 """Serial-prefix tables for Nivona family / model resolution.
 
-Two layers:
+The bundled YAML catalog supplies prefixes and status profile bindings.
+Python retains the remaining capability and setting overrides.
 
 - ``_PREFIX_TO_FAMILY`` — exhaustive 3- or 4-char serial prefix to
   family key (``"600"``, ``"700"``, …). Consumed by
@@ -18,16 +19,12 @@ share the leading digits with ``NICR 8xxx``-class hypothetical models).
 
 from __future__ import annotations
 
-from ._family_700 import STATS_778
+from ._catalog import MODEL_FAMILIES, MODEL_STATUS, OBSERVERS
+from ...protocol_catalog import CATALOG, nivona_registers
 from ._options import _PROFILE_STANDARD_OPTIONS
 
-# Exact model identities that provide incoming status only.
-_READ_ONLY_STATUS_PROFILES = {
-    "8112": "ef1040",
-    "8111": "ef1040-nitro", "8113": "ef1040-nitro",
-    "8115": "ef1040-nitro", "8117": "ef1040-nitro",
-    "8141": "ef1187",
-}
+_PREFIX_TO_FAMILY = MODEL_FAMILIES
+_READ_ONLY_STATUS_PROFILES = OBSERVERS
 
 # Per-model overrides applied on top of the family default.
 # Key: 3- or 4-char serial prefix; value: ``{field: override_value}``.
@@ -38,7 +35,7 @@ _MODEL_OVERRIDES: dict[str, dict] = {
     "8107": {"my_coffee_slots": 9, "strength_levels": 5},
     # NICR 600 — all 5 strength levels; MyCoffee slot count varies.
     "660": {
-        "my_coffee_slots": 1, "strength_levels": 5, "status_profile_key": "legacy-660",
+        "my_coffee_slots": 1, "strength_levels": 5,
     },
     "670": {"my_coffee_slots": 5, "strength_levels": 5},
     "675": {"my_coffee_slots": 5, "strength_levels": 5},
@@ -52,7 +49,7 @@ _MODEL_OVERRIDES: dict[str, dict] = {
     "768": {"my_coffee_slots": 1, "strength_levels": 5},
     "769": {"my_coffee_slots": 1, "strength_levels": 5},
     "778": {
-        "my_coffee_slots": 1, "strength_levels": 5, "stats": STATS_778,
+        "my_coffee_slots": 1, "strength_levels": 5,
         "care_diagnostic_ids": (105, 215, 217, 620, 621, 630, 640, 641, 642),
     },
     "779": {"my_coffee_slots": 1, "strength_levels": 5},
@@ -66,7 +63,7 @@ _MODEL_OVERRIDES: dict[str, dict] = {
     "793": {"my_coffee_slots": 5, "strength_levels": 5},
     "794": {"my_coffee_slots": 5, "strength_levels": 5},
     "795": {
-        "my_coffee_slots": 5, "strength_levels": 5, "status_profile_key": "ef253-795",
+        "my_coffee_slots": 5, "strength_levels": 5,
         "unsupported_firmware_stats": (("0253C021B15", 217), ("0253C021B15", 218)),
         "unsupported_identity_probe_firmware": ("0253C021B15",),
         "unsupported_firmware_setting_reads": tuple(
@@ -99,29 +96,16 @@ _MODEL_OVERRIDES: dict[str, dict] = {
 # Currently the only surgical filter is dropping ``profile`` (id 106)
 # for NICR758 — that specific model omits the aroma-balance profile
 # feature, so reading id 106 would NACK/timeout on real hardware.
-_MODEL_SETTINGS_EXCLUDE: dict[str, frozenset[int]] = {
-    "758": frozenset({106}),
-}
+_MODEL_SETTINGS_EXCLUDE: dict[str, frozenset[int]] = {}
+for _family, _registers in CATALOG.nivona.families.items():
+    for _prefix in _registers.exclude_settings.keys() | _registers.extra_statistics.keys():
+        if _PREFIX_TO_FAMILY.get(_prefix) != _family:
+            raise ValueError(f"Invalid register override for {_family}/{_prefix}")
+        if _prefix in _registers.exclude_settings:
+            _MODEL_SETTINGS_EXCLUDE[_prefix] = frozenset(_registers.exclude_settings[_prefix])
+        if _prefix in _registers.extra_statistics:
+            _MODEL_OVERRIDES.setdefault(_prefix, {})["stats"] = nivona_registers(_family, _prefix)[1]
 
 
-# Serial-prefix → family. Exhaustive 4-char then 3-char cascade.
-_PREFIX_TO_FAMILY: dict[str, str] = {
-    # 4-char (NIVO 8xxx serials). Only 8101 / 8103 / 8107 are confirmed
-    # model codes in the 8000 family. Newer 81xx variants reported in
-    # the field (#15) fall through to "unknown family"; we'd rather
-    # surface that honestly than guess at capability layouts.
-    "8101": "8000", "8103": "8000", "8107": "8000",
-    # NIVO 9101 has an independent Ef1109 contract.
-    "9101": "9101",
-    # 3-char (NICR series; matched after 4-char miss)
-    "660": "600", "670": "600", "675": "600", "680": "600",
-    "756": "700", "758": "700", "759": "700",
-    "768": "700", "769": "700", "778": "700", "779": "700",
-    "788": "700", "789": "700",
-    "790": "79x", "791": "79x", "792": "79x", "793": "79x",
-    "794": "79x", "795": "79x", "796": "79x", "797": "79x", "799": "79x",
-    "920": "900", "930": "900",
-    "960": "900-light", "965": "900-light", "970": "900-light",
-    "030": "1030",
-    "040": "1040",
-}
+for _prefix, _profile in MODEL_STATUS.items():
+    _MODEL_OVERRIDES.setdefault(_prefix, {})["status_profile_key"] = _profile

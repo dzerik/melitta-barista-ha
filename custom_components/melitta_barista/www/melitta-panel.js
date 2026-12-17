@@ -18,6 +18,7 @@ await Promise.all([
   import(`./components/melitta-maintenance.js${_q}`),
   import(`./components/melitta-status.js${_q}`),
   import(`./components/melitta-diagnostics.js${_q}`),
+  import(`./components/melitta-status-editor.js${_q}`),
   import(`./components/melitta-ble-debugger.js${_q}`),
   import(`./components/melitta-recipes.js${_q}`),
   import(`./components/melitta-beans.js${_q}`),
@@ -40,7 +41,7 @@ import { setServerStrings } from "./i18n/server-strings.js";
 import { panelStateKey, readPanelState, writePanelState } from "./panel-state.js";
 
 const TAB_IDS = [
-  "sommelier", "recipes", "beans", "additives", "producers", "system",
+  "sommelier", "recipes", "beans", "additives", "producers", "system", "debug",
 ];
 
 class MelittaPanel extends LitElement {
@@ -298,7 +299,8 @@ class MelittaPanel extends LitElement {
   /** Tab ids visible for the active machine (capability gating). */
   _visibleTabs() {
     return TAB_IDS.filter(
-      (id) => id !== "recipes" || this._supportsRecipeEditor(),
+      (id) => (id !== "recipes" || this._supportsRecipeEditor()) &&
+        (id !== "debug" || this.hass?.user?.is_admin),
     );
   }
 
@@ -391,6 +393,9 @@ class MelittaPanel extends LitElement {
         return html`<melitta-producers .hass=${props.hass} .entryId=${props.entryId} .lang=${props.lang}></melitta-producers>`;
       case "system":
         return html`<melitta-system .hass=${props.hass} .entryId=${props.entryId} .lang=${props.lang} .contract=${this._contract} .serverStrings=${this._serverStrings}></melitta-system>`;
+      case "debug":
+        return this.hass?.user?.is_admin ? html`<melitta-diagnostics debug
+          .hass=${props.hass} .entryId=${props.entryId} .lang=${props.lang}></melitta-diagnostics>` : "";
       default:
         return "";
     }
@@ -494,6 +499,11 @@ class MelittaPanel extends LitElement {
       }
       main {
         padding: 16px 20px;
+      }
+      @media (max-width: 760px) {
+        nav { flex-wrap: wrap; padding: 6px 8px; }
+        nav button { padding: 8px 10px; }
+        main { padding: 12px 8px; }
       }
       .error {
         margin: 12px 20px;

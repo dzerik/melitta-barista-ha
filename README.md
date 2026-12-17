@@ -19,7 +19,12 @@ A custom Home Assistant integration for controlling **Melitta Barista T/TS Smart
 
 > 📖 **Documentation site**: [dzerik.github.io/melitta-barista-ha](https://dzerik.github.io/melitta-barista-ha/) — BLE architecture, wire protocol, ADRs and changelog with navigation, search, and rendered Mermaid diagrams.
 
-> **⚠️ Nivona testers wanted.** The integration has a stable release, while Nivona support remains **experimental** and model-dependent. Community reports confirm statistics and brew events on NICR 660 and identification, entity registration, counters and start confirmation on NICR 795. Unverified remote power-off and maintenance starts remain unavailable. See [Nivona support](#nivona-alpha-testers-wanted) for limits and testing guidance.
+> [!IMPORTANT]
+> **Nivona testers wanted.** Support is experimental and varies by model and firmware.
+>
+> **[Start here — Nivona and Melitta debugging guide](docs/DEBUGGING.md)**
+>
+> Capture the status shown on your machine, compare it with Home Assistant and share a short report. You can do this with the live BLE debugger switched off. See [Nivona support](#nivona-alpha-testers-wanted) for model limits.
 
 ---
 
@@ -32,7 +37,7 @@ A custom Home Assistant integration for controlling **Melitta Barista T/TS Smart
 | **Barista T Smart** | 258 | 8301, 8311, 8401 | 21 | 1 (single) |
 | **Barista TS Smart** | 259 | 8501, 8601, 8604 | 24 | 2 (dual) |
 
-### Nivona (alpha — testers wanted)
+### Nivona model families (experimental)
 
 | Family | Representative models | MyCoffee | Strength | Notes |
 |---|---|---|---|---|
@@ -60,7 +65,12 @@ when labels are corrected. These fixes do not repair previously recorded values;
 maintenance commands and unrecognized maintenance states still need hardware
 validation (see [#59](https://github.com/dzerik/melitta-barista-ha/issues/59)).
 
-## Nivona (alpha) — testers wanted
+## Nivona (alpha) testers wanted
+
+> [!TIP]
+> **[Testing a Nivona? Open the step-by-step debugging guide](docs/DEBUGGING.md)**
+>
+> [Capture a missing message](docs/DEBUGGING.md#capture-a-status) · [Check a counter or warning](docs/DEBUGGING.md#compare-snapshots) · [Share your findings](docs/DEBUGGING.md#share-a-report)
 
 **Status**: Nivona remains experimental within the stable integration package. The maintainer does not own a Nivona machine; support is checked with automated tests and community hardware reports. NICR 660 statistics and brew events are [confirmed on b11](https://github.com/dzerik/melitta-barista-ha/issues/58#issuecomment-6690844248). A [NICR 795 report](https://github.com/dzerik/melitta-barista-ha/issues/59#issuecomment-6704577607) confirms entity registration, counters and start confirmation, but also records unresolved MyCoffee display/counter attribution, unknown rinse states, Activity reporting and repeated timeouts on some statistics reads. Support on one model does not establish support on every family or firmware.
 
@@ -84,9 +94,9 @@ Unverified Nivona maintenance and power-off commands are blocked. Do not try alt
 
 **How to help**:
 
-1. Install the latest stable integration through HACS and restart Home Assistant.
-2. Pair your Nivona via the normal config-flow — it should be auto-discovered.
-3. [Open an issue](https://github.com/dzerik/melitta-barista-ha/issues/new) with the model, firmware version, and a log snippet filtered on `melitta_barista`.
+1. Install the integration through HACS. For the new **Debug tools** tab, choose [0.99.0b4](https://github.com/dzerik/melitta-barista-ha/releases/tag/v0.99.0b4) or later. Restart Home Assistant after installing.
+2. Pair your Nivona through the normal setup flow. Open **Melitta → Debug tools** as a Home Assistant administrator and select the correct machine.
+3. Follow the [debugging guide](docs/DEBUGGING.md). Reply to the matching issue or [open an issue](https://github.com/dzerik/melitta-barista-ha/issues/new) with the model, firmware, exact display text and a short, reviewed capture.
 
 Crypto and handshake are identical in structure to Melitta; the risk is primarily per-firmware-family quirks in brew payload bytes and stats register IDs.
 
@@ -1457,6 +1467,21 @@ logger:
 ```
 
 Restart Home Assistant and reproduce the issue, then check the logs.
+
+### Inspecting BLE requests
+
+**[Read the debugging guide](docs/DEBUGGING.md)** for the passive journal, status editor, traffic filters, offline decoding and snapshot comparisons.
+
+Administrators can enable the BLE debugger in the integration options for
+one machine. Open **Debug tools → BLE debugger → Open debugger → Request builder** to choose
+a setting or statistic. Changing a field updates the HEX request. You can
+also paste a complete HR or HW request or open a transmitted request from
+the trace. The byte groups show the command, register and proposed value.
+
+**Confirming a write changes the connected machine.** Check the selected
+machine and its current setting first. Editing a request, previewing it or
+opening a trace row sends no BLE command. Only the model's supported
+operations are available. For other frames use the offline decoder.
 
 ## Disclaimer
 

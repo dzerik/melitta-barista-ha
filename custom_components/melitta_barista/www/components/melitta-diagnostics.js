@@ -12,6 +12,10 @@
 
 import { LitElement, html, css } from "../lit-base.js";
 import { t } from "../i18n/index.js";
+import { serverString } from "../i18n/server-strings.js";
+import { statusFields } from "../status-fields.js";
+import { commandLabel, filterJournal, groupNotifications } from "../debug-journal.js";
+import "./melitta-frame-filter.js";
 
 const POLL_INTERVAL_MS = 8000;
 
@@ -21,6 +25,11 @@ class MelittaDiagnostics extends LitElement {
       hass: { type: Object },
       entryId: { type: String },
       lang: { type: String },
+      debug: { type: Boolean },
+      _tool: { state: true },
+      _frozen: { state: true },
+      _filter: { state: true },
+      _hiddenTypes: { state: true },
       _data: { type: Object },
       _llmCalls: { type: Array },
       _error: { type: String },
@@ -41,7 +50,7 @@ class MelittaDiagnostics extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
-    this._load();
+    if (this.hasUpdated) this._load();
     this._timer = setInterval(() => this._load(), POLL_INTERVAL_MS);
   }
 
@@ -53,8 +62,16 @@ class MelittaDiagnostics extends LitElement {
     }
   }
 
-  updated(changedProps) {
-    if (changedProps.has("entryId") && this.entryId) this._load();
+  willUpdate(changed) {
+    if (changed.has("entryId") || changed.has("debug")) {
+      this._tool = "yaml";
+      this._filter = "";
+      this._hiddenTypes = new Set();
+      this._frozen = null;
+      this._data = null;
+      this._error = "";
+      this._load();
+    }
   }
 
   async _load() {
@@ -67,12 +84,12 @@ class MelittaDiagnostics extends LitElement {
           type: "melitta_barista/diagnostics",
           entry_id: this.entryId,
         }),
-        this.hass.callWS({ type: "melitta_barista/diagnostics/llm_calls" }),
+        this.debug ? null : this.hass.callWS({ type: "melitta_barista/diagnostics/llm_calls" }),
       ]);
       if (request !== this._request || this.entryId !== entryId || !this.isConnected) return;
       this._loadedEntry = entryId;
       this._data = diag;
-      this._llmCalls = llm.llm_calls || [];
+      this._llmCalls = llm?.llm_calls || [];
       this._error = "";
     } catch (e) {
       if (request === this._request && this.entryId === entryId) this._error = e.message || String(e);
@@ -192,30 +209,104 @@ class MelittaDiagnostics extends LitElement {
     `;
   }
 
-  _renderFrames() {
-    const frames = this._data?.recent_frames || [];
+  _fields(reply) {
+    return statusFields(reply, reply.codes, key => this._t(key), serverString);
+  }
+
+  _recipeLabel(reply) {
+    const name = (reply.name_key && serverString("recipes.name." + reply.name_key)) || reply.name;
+    const ml = new Intl.NumberFormat(this.lang || "en", {style:"unit", unit:"milliliter"});
+    if (reply.components.length === 1) {
+      const c = reply.components[0];
+      if (reply.name_key === "hot_water" && c.process === "water" && name) return name + " · " + ml.format(c.portion_ml);
+      if (["milk", "milk_froth"].includes(reply.name_key) && c.process === "milk" && c.shots) {
+        const kind = c.shots === "none" ? "milk_froth" : "warm_milk";
+        return this._t("recipes.opt." + kind) + " · " + ml.format(c.portion_ml);
+      }
+    }
+    const ingredients = reply.components.map(c => {
+      let key = c.process;
+      if (key === "milk" && c.shots) key = c.shots === "none" ? "milk_froth" : "warm_milk";
+      const label = key ? this._t("recipes.opt." + key) : this._t("recipes.process") + " #" + c.process_code;
+      return label + " " + ml.format(c.portion_ml);
+    });
+    return [name || (this._t("modal.type") + " " + reply.recipe_type), ...ingredients].join(" · ");
+  }
+
+  _renderReply(reply, expanded) {
+    if (reply.cmd === "HC") {
+      return html`<div class="reply"><b>HC · #${reply.recipe_id}</b> ${this._recipeLabel(reply)}</div>`;
+    }
+    if (reply.cmd === "HR") {
+      return html`<div class="reply"><b>HR · #${reply.register}</b> ${reply.name}
+        · ${reply.meaning ?? reply.value} ${reply.unit || ""}
+        ${reply.meaning != null && reply.meaning !== reply.value ? "(" + reply.value + ")" : ""}</div>`;
+    }
+    if (reply.cmd !== "HX") {
+      return html`<div class="reply"><b>${commandLabel(reply.cmd)}</b></div>`;
+    }
+    const label = (kind, token) => token && (serverString(`status.${kind}.${token}`) || token);
+    const parts = [
+      reply.care || label("process", reply.process) || this._t("common.unknown"),
+      label("sub_process", reply.phase),
+      label("manipulation", reply.action) || (reply.message !== "none" && reply.message),
+      ...reply.info.map(flag => label("info_message", flag)),
+      reply.progress > 0 && reply.progress <= 100 && reply.progress + "%",
+    ];
+    return html`<div class="reply">
+      <b>HX</b> ${parts.filter(Boolean).join(" · ")}
+      ${reply.local ? html`<span class="badge">${this._t("hx.local")}</span>` : ""}
+      <details class="positions" ?open=${expanded}>
+        <summary><code>${reply.codes.join("/")}</code> · ${this._t("hx.fields")}</summary>
+        <ol>${this._fields(reply).map(({name, value, code}, i) => html`
+          <li><span>${i + 1}. ${name}</span><code>${code}</code><strong>${value}</strong></li>
+        `)}</ol>
+      </details>
+    </div>`;
+  }
+
+  _renderFrames(journal) {
+    const all = journal.visible;
+    if (journal.total > 0 && !all.length) return "";
+    const filter = this._filter.trim().toLowerCase();
+    const frames = filter ? all.filter(f =>
+      f.hex.includes(filter.replace(/\s/g, "")) ||
+      f.decoded?.some(d => [d.cmd, commandLabel(d.cmd), d.recipe_id, d.recipe_type,
+        d.cmd === "HC" ? this._recipeLabel(d) : "",
+        d.name, d.register, d.process, d.phase, d.message, d.action, d.care, d.codes?.join("/"),
+        ...(d.cmd === "HX" ? this._fields(d).map(f => f.value) : [])]
+        .join(" ").toLowerCase().includes(filter))
+    ) : all;
     if (frames.length === 0) {
       return html`<div class="hint">${this._t("diag.no_frames")}</div>`;
     }
-    const collapsed = this._collapseDuplicates(frames, (f) => f.hex);
+    const collapsed = this._collapseDuplicates(frames, f => JSON.stringify([f.hex, f.len, f.decoded, f.parts?.map(p => p.len)]));
+    const newest = collapsed.find(f => f.decoded?.some(d => d.cmd === "HX"));
+    const latestHX = newest?.decoded.filter(d => d.cmd === "HX").at(-1);
     return html`
-      <table class="log">
+      <table class="log frames">
         <thead>
           <tr>
             <th>${this._t("status.last_update")}</th>
-            <th class="num">${this._t("recipes.portion").replace(" (ml)", "")}</th>
-            <th>HEX</th>
+            <th class="num">B</th>
+            <th>BLE / HEX</th>
           </tr>
         </thead>
         <tbody>
           ${collapsed.map((f) => html`
             <tr>
               <td class="ts">
-                ${this._formatTimestamp(f.ts)}
+                <time title=${this._formatTimestamp(f.ts)}>${new Date(f.ts * 1000).toLocaleTimeString(this.lang || undefined)}</time>
                 ${f._count > 1 ? html`<span class="badge">×${f._count}</span>` : ""}
               </td>
-              <td class="num">${f.len}</td>
-              <td class="mono">${f.hex}</td>
+              <td class="num">${f.len ?? "—"}</td>
+              <td class="frame">
+                ${(f.decoded || []).map(reply => this._renderReply(reply, reply === latestHX))}
+                ${f.parts ? html`<details class="positions fragments">
+                  <summary>BLE · ${f.parts.map(p => p.len).join(" + ")} B · HEX</summary>
+                  ${f.parts.map((p, i) => html`<div><code>${i+1}/${f.parts.length} · ${p.hex}${p.len * 2 > p.hex.length ? "…" : ""}</code></div>`)}
+                </details>` : f.hex ? html`<code>${f.hex}${f.len * 2 > f.hex.length ? "…" : ""}</code>` : ""}
+              </td>
             </tr>
           `)}
         </tbody>
@@ -223,8 +314,66 @@ class MelittaDiagnostics extends LitElement {
     `;
   }
 
+  _renderDebug() {
+    const d = this._data;
+    const rows = this._frozen ?? d.recent_frames ?? [];
+    const journal = filterJournal(groupNotifications(rows), this._hiddenTypes);
+    const label = this._t("diag.recent_frames");
+    const model = d.debugger_model || d.brand || "Melitta";
+    return html`
+      <div class="workspace">
+        <section class="card tools">
+          <div class="switch">
+            <button aria-pressed=${this._tool === "yaml"} @click=${() => { this._tool = "yaml"; }}>
+              ${this._t("hx.title")} · YAML</button>
+            <button aria-pressed=${this._tool === "ble"} @click=${() => { this._tool = "ble"; }}>
+              ${this._t("debug.title")}</button>
+            <button class="jump" @click=${() => this.renderRoot.querySelector("aside").scrollIntoView()}>${label} ↓</button>
+          </div>
+          <melitta-status-editor ?hidden=${this._tool !== "yaml"} .hass=${this.hass}
+            .entryId=${this.entryId} .demo=${d.brand !== "nivona"} .lang=${this.lang}
+            @profile-changed=${() => { this._frozen = null; this._load(); }}></melitta-status-editor>
+          ${this._tool !== "ble" ? "" : d.debugger_available ? html`
+            <melitta-ble-debugger .hass=${this.hass} .entryId=${this.entryId} .lang=${this.lang}
+              .brand=${d.brand} .model=${d.debugger_model}
+              .connected=${!!d.bluetooth?.connected}></melitta-ble-debugger>` : html`
+            <p class="note">${this._t("debug.activate")}</p>`}
+        </section>
+        <aside class="card journal" aria-label=${label}>
+          <header class="card-head">
+            <h2>${label}</h2><span class="badge">${journal.total}</span>
+          </header>
+          <div class="machine">
+            <strong>${model}</strong>
+            <span class=${d.bluetooth?.connected ? "online" : ""}>
+              ${this._t(d.bluetooth?.connected ? "status.connected" : "status.disconnected")}</span>
+          </div>
+          <details class="legend">
+            <summary>${this._t("hx.reference")} · HX / HR${d.brand === "melitta" ? " / HC" : ""}</summary>
+            <p>${this._t("debug.legend")}</p>
+            ${d.brand === "melitta" ? html`<p>HC · ${this._t("recipes.title")} · ${this._t("recipes.portion")}</p>` : ""}
+            <p>HX · ${d.brand === "nivona" ? "Nivona" : "Melitta"}<br>
+              ${[this._t("status.process"), this._t("hx.phase"),
+                ...(d.brand === "nivona" ? [this._t("hx.message")] : [this._t("hx.info"), this._t("hx.action")]),
+                this._t("hx.progress")].join(" / ")}</p>
+          </details>
+          <div class="controls">
+            <input type="search" aria-label=${this._t("debug.filter")} placeholder=${this._t("debug.filter")}
+              .value=${this._filter} @input=${e => { this._filter = e.target.value; }}>
+            <button @click=${() => { this._frozen = this._frozen ? null : rows; }}>
+              ${this._t(this._frozen ? "debug.resume" : "debug.pause")}</button>
+          </div>
+          <melitta-frame-filter .counts=${journal.counts} .choices=${journal.choices} .hiddenTypes=${this._hiddenTypes} .lang=${this.lang}
+            @filter-change=${e => { this._hiddenTypes = e.detail; }}></melitta-frame-filter>
+          ${this._error ? html`<p class="error" role="alert">${this._error}</p>` : ""}
+          <div class="stream" tabindex="0">${this._renderFrames(journal)}</div>
+          <button class="jump" @click=${() => this.renderRoot.querySelector(".tools").scrollIntoView()}>↑ ${this._t("tabs.debug")}</button>
+        </aside>
+      </div>`;
+  }
+
   render() {
-    if (this._error) {
+    if (this._error && (!this.debug || !this._data)) {
       return html`<div class="error">${this._t("common.error")}: ${this._error}</div>`;
     }
     if (!this._data || this._loadedEntry !== this.entryId) {
@@ -234,6 +383,7 @@ class MelittaDiagnostics extends LitElement {
       return html`<div class="hint">${this._t("common.unknown")}</div>`;
     }
 
+    if (this.debug) return this.hass?.user?.is_admin ? this._renderDebug() : "";
     return html`
       <section class="card">
         <header class="card-head">
@@ -243,16 +393,9 @@ class MelittaDiagnostics extends LitElement {
           </button>
         </header>
         ${this._renderConfig()}
-        ${this._data.debugger_available ? html`<melitta-ble-debugger
-          .hass=${this.hass} .entryId=${this.entryId} .lang=${this.lang}
-          .brand=${this._data.brand} .model=${this._data.debugger_model}
-          .connected=${!!this._data.bluetooth?.connected}></melitta-ble-debugger>` : ""}
 
         <h3>${this._t("diag.recent_errors")}</h3>
         ${this._renderErrors()}
-
-        <h3>${this._t("diag.recent_frames")}</h3>
-        ${this._renderFrames()}
 
         <h3>${this._t("diag.llm_calls")}</h3>
         ${this._renderLlmCalls()}
@@ -314,7 +457,53 @@ class MelittaDiagnostics extends LitElement {
 
   static get styles() {
     return css`
+      :host { display:block; container: diagnostic / inline-size; }
+      .workspace {
+        display:grid; grid-template-columns:minmax(0, 1fr) clamp(340px, 35%, 560px);
+        align-items:start; gap:16px;
+      }
+      .workspace .card { min-width:0; padding:16px; }
+      .workspace [hidden] { display:none; }
+      .switch,.machine,.controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+      .switch { padding-bottom:12px; border-bottom:1px solid var(--divider-color); }
+      .workspace button,.controls input {
+        color:inherit; font:inherit; font-size:13px; padding:8px 10px; min-height:36px;
+        background:transparent; border:1px solid var(--divider-color,#aaa); border-radius:6px;
+        cursor:pointer; overflow-wrap:anywhere;
+      }
+      .workspace button:hover,.workspace button[aria-pressed=true] {
+        border-color:var(--primary-color); color:var(--primary-color);
+        background:color-mix(in srgb,var(--primary-color) 8%,transparent);
+      }
+      .workspace button[aria-pressed=true] { font-weight:600; }
+      .controls input { min-width:100px; flex:1; cursor:text; }
+      .journal { position:sticky; top:12px; display:flex; flex-direction:column;
+        max-height:calc(100dvh - 60px); scroll-margin-top:12px; }
+      .journal .card-head { margin-bottom:8px; }
+      .machine { justify-content:space-between; color:var(--secondary-text-color); font-size:13px; }
+      .machine strong { color:var(--primary-text-color); overflow-wrap:anywhere; }
+      .online::before { content:""; display:inline-block; width:7px; height:7px;
+        border-radius:50%; margin-inline-end:6px; background:var(--success-color,#168358); }
+      .legend,.note { color:var(--secondary-text-color); font-size:13px; line-height:1.55; margin:12px 0; }
+      .legend { overflow-wrap:anywhere; max-height:28dvh; overflow:auto; }
+      .legend summary { cursor:pointer; color:var(--primary-color); }
+      .stream { overflow:auto; margin-top:12px; min-height:72px; scrollbar-gutter:stable; }
+      .stream table.log td.frame { padding-bottom:10px; }
+      .stream .hint { margin-block:12px; }
+      .workspace .jump { display:none; }
+      @container diagnostic (max-width: 840px) {
+        .workspace { grid-template-columns:minmax(0,1fr); gap:12px; }
+        .workspace .card { padding:12px; }
+        .workspace .jump { display:block; font-size:12px; color:var(--primary-color); border:0; }
+        .journal { position:static; max-height:none; }
+        .stream { max-height:62dvh; }
+      }
+      @media (max-height: 490px) {
+        .journal { position:static; max-height:none; }
+        .stream { max-height:85dvh; }
+      }
       .card {
+        container-type: inline-size;
         background: var(--card-background-color);
         border-radius: 8px;
         padding: 16px 20px;
@@ -419,14 +608,37 @@ class MelittaDiagnostics extends LitElement {
         color: var(--secondary-text-color);
         font-variant-numeric: tabular-nums;
       }
-      table.log td.mono {
+      .frame { overflow-wrap: anywhere; }
+      .reply { margin-bottom: 4px; line-height: 1.5; }
+      .reply b { color: var(--primary-color); }
+      .positions { margin-top:5px; }
+      .positions summary { cursor:pointer; font-size:12px; color:var(--primary-color); }
+      .positions summary code { color:var(--primary-color); font-weight:600; }
+      .positions ol { list-style:none; margin:6px 0; padding:6px 8px; border-radius:6px;
+        background:var(--secondary-background-color); }
+      .positions li { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(3ch,auto) minmax(0,1fr);
+        align-items:baseline; gap:8px; font-size:12px; padding:3px 0; }
+      .positions li span { color:var(--secondary-text-color); }
+      .positions li code { color:var(--primary-text-color); text-align:end; }
+      .positions li strong { font-weight:500; text-align:end; }
+      .frame code {
         font-family: var(--code-font-family, monospace);
         font-size: 12px;
+        color: var(--secondary-text-color);
         word-break: break-all;
+      }
+      @container (max-width: 580px) {
+        table.frames, .frames tbody { display: block; }
+        .frames thead { display: none; }
+        .frames tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding-top: 6px; }
+        table.frames td { padding-inline: 0; }
+        table.frames td:not(.frame) { border: none; color: var(--secondary-text-color); font-size: 12px; }
+        table.frames td.num::after { content: " B"; }
+        .frame { grid-column: 1 / -1; padding-bottom: 8px; }
       }
       button.action {
         background: var(--primary-color);
-        color: var(--text-primary-color);
+        color: var(--text-primary-color, #fff);
         border: none;
         padding: 6px 14px;
         border-radius: 4px;

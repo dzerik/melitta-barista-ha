@@ -2,6 +2,9 @@ import { LitElement, html, css, nothing } from "../lit-base.js";
 import { t } from "../i18n/index.js";
 import { serverString } from "../i18n/server-strings.js";
 import { compareSamples, sampleText, snapshotReport, publicSnapshot } from "../debug-samples.js";
+import { parseRequest, requestFrame } from "../debug-frame.js";
+import { commandLabel, filterJournal } from "../debug-journal.js";
+import "./melitta-frame-filter.js";
 
 const PREFIX = "melitta_barista/debug/";
 const MAX_IMPORT_BYTES = 256 * 1024;
@@ -22,6 +25,9 @@ class MelittaBleDebugger extends LitElement {
     this.session = "";
     this.tab = "trace";
     this.fields = [];
+    this.commands = {};
+    this._draft = null;
+    this._revision = 0;
     this.field = "";
     this.op = "";
     this.value = "";
@@ -35,6 +41,7 @@ class MelittaBleDebugger extends LitElement {
     this.checked = new Set();
     this.traceExport = null;
     this.filter = "";
+    this.hiddenTypes = new Set();
     this.paused = false;
     this.profile = this.brand === "nivona" ? "nivona" : "melitta";
     this.variant = "";
@@ -200,6 +207,7 @@ class MelittaBleDebugger extends LitElement {
       this.variant = catalog.variant || "";
       this.decoderVariants = catalog.decoder_variants || {};
       this.fields = catalog.fields;
+      this.commands = catalog.commands;
       this._chooseField(this.fields[0]?.field || "");
       const care = ["621", "630", "641", "642"].map(id => "statistic:" + id);
       this.selection = new Set(care.every(id => this.fields.some(f => f.field === id)) ? care : []);
@@ -235,30 +243,92 @@ class MelittaBleDebugger extends LitElement {
     this.value = "";
     this._clearPreview();
   }
-  _clearPreview() { this.preview = null; this.result = null; this.requestUpdate(); }
+  _clearPreview(draft = null) {
+    this._draft = draft;
+    this._revision++;
+    this.error = "";
+    this.preview = null;
+    this.result = null;
+    this.requestUpdate();
+  }
+
+  _editHex(text) {
+    this._clearPreview(text);
+    const parsed = parseRequest(this.commands, this.fields, text);
+    if (!parsed) return;
+    this.field = parsed.field;
+    this.op = parsed.operation;
+    this.value = parsed.input;
+  }
+
+  _currentFrame() {
+    if (this._draft != null && !parseRequest(this.commands, this.fields, this._draft)) return null;
+    const field = this.fields.find(f => f.field === this.field);
+    return requestFrame(this.commands, field, this.op, this.value);
+  }
 
   _command(execute) {
-    const write = this.op === "write_setting";
+    const frame = this._currentFrame();
+    if (this.busy || !frame?.complete) return;
     const payload = {operation: this.op, field: this.field};
-    if (write) {
-      if (!/^-?\d+$/.test(this.value)) return;
-      payload.value = Number(this.value);
-      if (execute) payload.confirmation = this.preview?.confirmation;
+    if (this.op === "write_setting") {
+      payload.value = frame.value;
+      if (execute) {
+        if (!this.preview?.confirmation || this.preview.encoded_hex !== frame.payload) return;
+        payload.confirmation = this.preview.confirmation;
+      }
     }
-    if (execute) this.preview = null;
+    const revision = this._revision;
+    this.preview = null;
+    this.result = null;
     this._run(() => this._call(execute ? "execute" : "preview", payload), data => {
+      if (revision !== this._revision) return;
       if (execute) this.result = data;
-      else { this.preview = data; this.result = null; }
+      else if (data.command === frame.command && data.encoded_hex === frame.payload &&
+               data.operation === payload.operation && data.field === payload.field &&
+               data.value === frame.value) this.preview = data;
+      else this.error = this._label("invalid_frame");
     });
+  }
+
+  _frameEditor(spec, frame) {
+    const labels = [
+      this._label(this.op),
+      this._fieldTitle(spec),
+      frame?.complete ? this._valueLabel(spec, frame.value, frame.value) : "—",
+    ];
+    const codes = [frame?.command, spec.register, frame?.value];
+    return html`<div class="editor">
+      <label>HEX · TX
+        <input class="bytes" aria-label="HEX" maxlength="64" spellcheck="false" autocomplete="off"
+          .value=${this._draft ?? frame?.hex ?? ""} aria-invalid=${String(!frame)}
+          @input=${e => this._editHex(e.target.value)}>
+      </label>
+      <small>${this._label("frame_help")}</small>
+      ${frame ? html`<div class="parts">${frame.parts.map((part, i) => html`
+        <div class="part">
+          <small>${part.offset} · ${part.type}</small>
+          <code>${part.hex}</code>
+          <span>${codes[i] ?? "—"} · ${labels[i]}</span>
+        </div>`)}</div>` :
+        html`<p role="alert">${this._label("invalid_frame")}</p>
+          <button @click=${() => this._clearPreview()}>${this._t("common.cancel")}</button>
+          <button @click=${() => {
+            this.hex = this._draft || ""; this.layer = "application";
+            this.decoded = null; this.tab = "decoder"; this.requestUpdate();
+          }}>${this._label("decoder")}</button>`}
+    </div>`;
   }
 
   _builder() {
     const spec = this.fields.find(f => f.field === this.field);
     if (!spec) return this._t("common.empty");
     const write = this.op === "write_setting";
+    const frame = this._currentFrame();
     return html`
+      <div class="controls">
       <label>${this._label("field")}<select .value=${this.field} @change=${e => this._chooseField(e.target.value)}>
-        ${this.fields.map(f => html`<option value=${f.field} .selected=${f.field === this.field}>${this._fieldTitle(f)} · ${f.field}</option>`)}
+        ${this.fields.map(f => html`<option value=${f.field} .selected=${f.field === this.field}>${f.register} · ${this._fieldTitle(f)}</option>`)}
       </select></label>
       <label>${this._label("operation")}<select @change=${e => {this.op = e.target.value; this._clearPreview();}}>
         ${spec.operations.map(op => html`<option value=${op} .selected=${op === this.op}>${this._label(op)}</option>`)}
@@ -266,11 +336,13 @@ class MelittaBleDebugger extends LitElement {
       ${write ? html`<label>${this._label("value")} ${spec.unit || ""}
         ${spec.options?.length ? html`<select @change=${e => {this.value = e.target.value; this._clearPreview();}}>
           <option value="" .selected=${this.value === ""}>—</option>
-          ${spec.options.map(o => html`<option value=${o.value} .selected=${this.value === String(o.value)}>${this._optionLabel(spec, o)}</option>`)}
+          ${spec.options.map(o => html`<option value=${o.value} .selected=${this.value === String(o.value)}>${o.value} · ${this._optionLabel(spec, o)}</option>`)}
         </select>` : html`<input type="number" step="1" min=${spec.min ?? nothing} max=${spec.max ?? nothing}
           .value=${this.value} @input=${e => {this.value = e.target.value; this._clearPreview();}}>`}
       </label>` : nothing}
-      <button ?disabled=${!this.connected || (write && this.value === "")} @click=${() => this._command(false)}>${this._label("preview")}</button>
+      </div>
+      ${this._frameEditor(spec, frame)}
+      <button ?disabled=${!this.connected || !frame?.complete} @click=${() => this._command(false)}>${this._label("preview")}</button>
       ${this.preview ? html`
         ${write ? html`<p>${this._label("before_value")} · ${this._valueLabel(spec, this.preview.old_value, this.preview.old_value)}
           → ${this._label("after_value")} · ${this._valueLabel(spec, this.preview.value, this.preview.value)}</p>` : nothing}
@@ -310,8 +382,11 @@ class MelittaBleDebugger extends LitElement {
   }
 
   _trace() {
-    const visible = this.rows.filter(row =>
-      [row.operation, row.direction, row.status, row.seq].join(" ").toLowerCase().includes(this.filter.toLowerCase()));
+    const journal = filterJournal(this.rows, this.hiddenTypes);
+    const filter = this.filter.trim().toLowerCase();
+    const visible = journal.visible.filter(row =>
+      [row.direction, commandLabel(row.operation), row.operation, row.status, row.seq, row.value, row.hex]
+        .join(" ").toLowerCase().includes(filter));
     return html`<div class="tools">
       <label>${this._label("filter")}<input type="search" .value=${this.filter}
         @input=${e => {this.filter = e.target.value; this.requestUpdate();}}></label>
@@ -320,15 +395,21 @@ class MelittaBleDebugger extends LitElement {
       <button ?disabled=${!this.checked.size} @click=${() => this._run(
         () => this._call("export", {ids: [...this.checked]}), data => { this.traceExport = data; }
       )}>${this._t("backup.export")}</button></div>
+      <melitta-frame-filter .counts=${journal.counts} .choices=${journal.choices} .hiddenTypes=${this.hiddenTypes} .lang=${this.lang}
+        @filter-change=${e => {this.hiddenTypes = e.detail; this.requestUpdate();}}></melitta-frame-filter>
       ${this.layers.length ? html`<small>${this._label("layer")} · ${this.layers.join(" / ")}</small>` : nothing}
       ${this.dropped ? html`<p>${this._label("dropped")} · ${this.dropped}</p>` : nothing}
       ${visible.length ? visible.slice().reverse().map(row => html`<div class="frame">
         <label><input type="checkbox" .checked=${this.checked.has(row.seq)} aria-label=${"#" + row.seq}
           @change=${() => {this._toggle(this.checked, row.seq); this.traceExport = null;}}>
           #${row.seq} · ${new Date(row.timestamp * 1000).toLocaleTimeString(this.lang)}</label>
-        <span>${row.direction.toUpperCase()} · ${row.operation} · ${row.layer} · ${row.length == null ? String(row.value ?? "—") : row.length + " B"} · ${row.status} · ${row.correlation}</span>
+        <span>${row.direction.toUpperCase()} · ${commandLabel(row.operation)} · ${row.layer} · ${row.operation === "HC" ?
+          "#" + row.value + " · " + this._t("modal.type") + " " + row.recipe_type :
+          row.length == null ? String(row.value ?? "—") : row.length + " B"} · ${row.status} · ${row.correlation}</span>
         ${row.hex ? html`<button class="bytes" @click=${() => this._inspect(row)}>${row.hex}</button>` : nothing}
-      </div>`) : html`<p>${this._t("diag.no_frames")}</p>`}
+        ${row.direction === "tx" && parseRequest(this.commands, this.fields, row.hex) ?
+          html`<button @click=${() => {this.tab = "builder"; this._editHex(row.hex);}}>${this._label("builder")}</button>` : nothing}
+      </div>`) : journal.total && !journal.visible.length ? nothing : html`<p>${this._t("diag.no_frames")}</p>`}
       ${this._exportView(this.traceExport, "ble-trace.json")}`;
   }
 
@@ -443,6 +524,19 @@ class MelittaBleDebugger extends LitElement {
     textarea {width:100%;min-height:4em} .fields {max-height:14rem;overflow:auto}
     .frame {border-bottom:1px solid var(--divider-color,#8886);padding:6px 0;display:grid;gap:3px}
     .bytes,pre,code {font-family:monospace;text-align:start;overflow-wrap:anywhere;white-space:pre-wrap}
+    .controls,.parts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px}
+    .controls label {display:grid;align-content:start;min-width:0}
+    .controls select,.controls input {width:100%;min-width:0}
+    .editor {margin:14px 0}
+    .editor input {flex:1;min-width:min(100%,24ch);font-size:15px;letter-spacing:.03em}
+    .editor small {color:var(--secondary-text-color,#777)}
+    .parts {margin-top:12px}
+    .part {display:grid;gap:7px;align-content:start;padding:10px;border-radius:6px;overflow-wrap:anywhere;
+      background:var(--secondary-background-color,#8881);border-top:3px solid var(--primary-color,#1685bf)}
+    .part:nth-child(2) {border-color:#239982}
+    .part:nth-child(3) {border-color:#d59131}
+    .part code {font-size:16px;font-weight:bold}
+    .warning-button,output {display:block;margin-top:12px}
     pre {max-height:20em;overflow:auto}
     .warning-button {background:#ffcb70;color:#301c00}
     [role=alert] {color:var(--error-color,#b00020)}

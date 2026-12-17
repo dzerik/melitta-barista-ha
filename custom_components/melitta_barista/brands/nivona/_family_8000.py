@@ -21,17 +21,9 @@ from ..base import (
     MachineCapabilities,
     RecipeDescriptor,
     RecipeFieldLayout,
-    SettingDescriptor,
-    StatDescriptor,
-)
-from ._options import (
-    _AUTO_OFF_8000_OPTIONS,
-    _HARDNESS_OPTIONS,
-    _OFF_ON_OPTIONS,
-    _TEMP_ON_OFF,
 )
 from ._family_600 import UNSUPPORTED_GENERIC_SETTINGS
-from ._stats_helpers import _count, _flag, _pct
+from ...protocol_catalog import nivona_registers
 
 RECIPES_8000: tuple[RecipeDescriptor, ...] = (
     RecipeDescriptor(0, "Espresso", "espresso", name_key="espresso"),
@@ -57,54 +49,7 @@ RECIPES_8000_CHILLED: tuple[RecipeDescriptor, ...] = RECIPES_8000 + (
 CHILLED_SELECTORS: frozenset[int] = frozenset({8, 9, 10})
 
 
-SETTINGS_8000: tuple[SettingDescriptor, ...] = (
-    SettingDescriptor(101, "water_hardness", "Water hardness", _HARDNESS_OPTIONS),
-    SettingDescriptor(103, "off_rinse", "Off-rinse", _OFF_ON_OPTIONS),
-    SettingDescriptor(104, "auto_off", "Auto-off", _AUTO_OFF_8000_OPTIONS),
-    SettingDescriptor(105, "coffee_temperature", "Coffee temperature", _TEMP_ON_OFF),
-)
-
-
-# id 206 = "Heisse Milch" (Hot milk, not Warm). Slug changed from
-# `warm_milk` in v0.77.0 to align with vendor terminology; entity
-# registry migration in async_migrate_entry v2 → v3 renames existing
-# user entries.
-STATS_8000: tuple[StatDescriptor, ...] = (
-    _count(200, "espresso", "Espresso"),
-    _count(201, "coffee", "Coffee"),
-    _count(202, "americano", "Americano"),
-    _count(203, "cappuccino", "Cappuccino"),
-    _count(204, "caffe_latte", "Caffè latte"),
-    _count(205, "macchiato", "Latte macchiato"),
-    _count(206, "hot_milk", "Hot milk"),
-    _count(207, "hot_water", "Hot water"),
-    _count(208, "my_coffee", "My coffee"),
-    _count(209, "steam_drinks", "Steam drinks"),
-    _count(210, "powder_coffee", "Powder coffee"),
-    # Added in v0.77.0 from extended vendor register set:
-    _count(211, "grinding_count", "Grinding count", "maintenance"),
-    _count(212, "reserve_count", "Reserve count", "maintenance"),
-    _count(213, "total_beverages", "Total beverages"),
-    _count(214, "clean_coffee_system", "Clean coffee system", "maintenance"),
-    _count(215, "clean_frother", "Clean frother", "maintenance"),
-    _count(216, "rinse_cycles", "Rinse cycles", "maintenance"),
-    _count(219, "filter_changes", "Filter changes", "maintenance"),
-    _count(220, "descaling", "Descaling", "maintenance"),
-    _count(221, "beverages_via_app", "Beverages via app", "maintenance"),
-    _pct(600, "descale_percent", "Descale progress"),
-    _flag(601, "descale_warning", "Descale warning"),
-    # Added in v0.77.0: "Entkalken_Status" — descale state machine.
-    _flag(602, "descale_status", "Descale status"),
-    _pct(610, "brew_unit_clean_percent", "Brew unit clean progress"),
-    _flag(611, "brew_unit_clean_warning", "Brew unit clean warning"),
-    _pct(620, "frother_clean_percent", "Frother clean progress"),
-    _flag(621, "frother_clean_warning", "Frother clean warning"),
-    # Added in v0.77.0: "SpuelenAufsch_Notwendig" — frother-rinse needed.
-    _flag(630, "frother_rinse_needed", "Frother rinse needed"),
-    _pct(640, "filter_percent", "Filter progress"),
-    _flag(641, "filter_warning", "Filter warning"),
-    _flag(642, "filter_dependency", "Filter dependency"),
-)
+SETTINGS_8000, STATS_8000 = nivona_registers("8000")
 
 
 STANDARD_LAYOUT_8000 = RecipeFieldLayout(

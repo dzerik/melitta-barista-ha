@@ -20,6 +20,7 @@ from .coffee_platform.domain import MachineCapabilities, StatDescriptor
 from .const import FeatureFlags, InfoMessage, MachineProcess, Manipulation, SubProcess
 from .entity import MelittaDeviceMixin
 from .protocol import MachineStatus
+from .status_editor import StatusEditor, display_status
 from .ui_contract import build_bridge_attributes, build_status_tokens
 
 
@@ -237,12 +238,20 @@ class _MelittaSensorBase(MelittaDeviceMixin, SensorEntity):
         self._machine_name = name
 
     async def async_added_to_hass(self) -> None:
+        """Subscribe to machine and display profile changes."""
         self._client.add_status_callback(self._on_status_update)
         self._client.add_connection_callback(self._on_connection_change)
+        editor = getattr(self._client, "status_editor", None)
+        if isinstance(editor, StatusEditor):
+            editor.listeners.add(self.async_write_ha_state)
 
     async def async_will_remove_from_hass(self) -> None:
+        """Remove machine and display profile subscriptions."""
         self._client.remove_status_callback(self._on_status_update)
         self._client.remove_connection_callback(self._on_connection_change)
+        editor = getattr(self._client, "status_editor", None)
+        if isinstance(editor, StatusEditor):
+            editor.listeners.discard(self.async_write_ha_state)
 
     @callback
     def _on_status_update(self, status: MachineStatus) -> None:
@@ -270,7 +279,7 @@ class MelittaStateSensor(_MelittaSensorBase):
     @property
     def native_value(self) -> str | None:
         """Return the process name for the connected machine."""
-        status = self._client.status
+        status = display_status(self._client)
         if status is None or status.process is None:
             return None
         return status.maintenance_label or PROCESS_LABELS.get(status.process, status.process.name)
@@ -286,7 +295,7 @@ class MelittaStateSensor(_MelittaSensorBase):
         availability gate and `native_value` stay frozen (spec §5.2.3),
         so HA strips these attributes exactly when it did before.
         """
-        status = self._client.status
+        status = display_status(self._client)
         attrs: dict = {}
         if status is not None:
             if status.process is not None:
@@ -298,7 +307,13 @@ class MelittaStateSensor(_MelittaSensorBase):
                     attrs["maintenance_entry_id"] = self._entry.entry_id
                     if status.info_messages & InfoMessage.EASY_CLEAN:
                         attrs["care_action_due"] = "easy_clean"
-        attrs.update(build_status_tokens(status, self._client.connected))
+        tokens = build_status_tokens(status, self._client.connected)
+        if status is not self._client.status:
+            # Keep control signals aligned with the actual machine, even for custom labels.
+            native = build_status_tokens(self._client.status, self._client.connected)
+            for key in ("is_brewing", "awaiting_confirmation"):
+                tokens[key] = native[key]
+        attrs.update(tokens)
         return attrs
 
 
@@ -319,7 +334,7 @@ class MelittaActivitySensor(_MelittaSensorBase):
     @property
     def native_value(self) -> str | None:
         """Show the current activity using decoded phase or maintenance status."""
-        status = self._client.status
+        status = display_status(self._client)
         if status is None:
             return "Idle"
         if status.maintenance_label:
@@ -351,7 +366,7 @@ class MelittaProgressSensor(_MelittaSensorBase):
 
     @property
     def native_value(self) -> int | None:
-        status = self._client.status
+        status = display_status(self._client)
         if status is None:
             return None
         if status.process in (MachineProcess.READY, None):
@@ -376,14 +391,14 @@ class MelittaActionRequiredSensor(_MelittaSensorBase):
 
     @property
     def native_value(self) -> str | None:
-        status = self._client.status
+        status = display_status(self._client)
         if status is None:
             return None
         return MANIPULATION_LABELS.get(status.manipulation, "None")
 
     @property
     def icon(self) -> str:
-        status = self._client.status
+        status = display_status(self._client)
         if status and status.manipulation != Manipulation.NONE:
             return "mdi:alert-circle"
         return "mdi:check-circle"

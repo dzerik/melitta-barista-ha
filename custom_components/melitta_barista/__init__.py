@@ -43,6 +43,7 @@ from .ble_client import MelittaBleClient, UnpairOutcome
 from .bond_state import BondState, BondStateMachine
 from .milk_mode import MILK_MODES, component_shots
 from .scanner_reach import observation_timestamp
+from .status_editor import StatusEditor, profile_store
 # Imported at module level on purpose: HA loads this package in the import
 # executor, so the pydantic chain (panel_api → pydantic) is pulled in off
 # the event loop. A first-time lazy import inside async_setup_entry trips
@@ -1392,6 +1393,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, _async_language_changed)
     )
 
+    if brand.brand_slug == "nivona":
+        client.status_editor = StatusEditor(hass, entry, client)
+        await client.status_editor.load()
     entry.runtime_data = client
 
     source_issue_id = f"ble_source_unavailable_{address}"
@@ -2446,6 +2450,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     from ._stat_history import statistics_store
 
     await statistics_store(hass, entry.entry_id).async_remove()
+    await profile_store(hass, entry.entry_id).async_remove()
 
 
 async def _async_update_listener(

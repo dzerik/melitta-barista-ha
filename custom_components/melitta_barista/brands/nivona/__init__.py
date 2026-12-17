@@ -72,7 +72,7 @@ _SERIAL_IDENTITY = re.compile(r"^(?:NIVONA-)?[0-9]{10,}-*$")
 # merged result into per-aspect dispatch tables removes ~40 lines of
 # mechanical per-family aliasing.
 #
-# Each family module owns its recipe, setting, quantity and process metadata.
+# Families combine catalog registers with recipe, quantity and process metadata.
 # ---------------------------------------------------------------------------
 
 _FAMILY_DATA: dict[str, dict] = {}
@@ -91,7 +91,6 @@ _NIVONA_FAMILIES: dict[str, MachineCapabilities] = {
         v["capabilities"], status_profile_key=_status.FAMILY_STATUS_PROFILES[k],
         brew_water_amount_max=240 if k in ("600", "900") else 500,
         recipe_amount_unit=None if k in ("600", "900") else "mL",
-        settings=_settings.settings_for_family(k, v["capabilities"].settings),
         unsupported_setting_keys=(
             "off_rinse", "tank_light", "tank_light_color", "tank_light_brightness", "touch_lock",
         ) if k == "900" else v["capabilities"].unsupported_setting_keys,
@@ -118,6 +117,20 @@ def _dis_model_number(dis: dict[str, str]) -> str | None:
         r"(?:NICR|NIVO)[ -]+([0-9]{3,4})", dis.get("model", "").strip(), re.I,
     )
     return model[1] if model else None
+
+
+def status_model_number(dis: dict[str, str], candidates: tuple[str | None, ...]) -> str | None:
+    """Return only a catalogued model number, including status-only machines."""
+    number = _dis_model_number(dis)
+    if number in _PREFIX_TO_FAMILY or number in _READ_ONLY_STATUS_PROFILES:
+        return number
+    for candidate in candidates:
+        if candidate and _SERIAL_IDENTITY.fullmatch(candidate):
+            serial = candidate.removeprefix("NIVONA-")
+            for length in (4, 3):
+                if serial[:length] in _PREFIX_TO_FAMILY or serial[:length] in _READ_ONLY_STATUS_PROFILES:
+                    return serial[:length]
+    return None
 
 
 def _dis_model_prefix(dis: dict[str, str]) -> str | None:

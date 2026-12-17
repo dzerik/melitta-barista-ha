@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Nivona HX status profile",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "profile", "processes", "phases", "messages"],
+  "properties": {
+    "format": {"const": "nivona-hx-v1"},
+    "profile": {"type": "string", "pattern": "^[a-z0-9-]{1,32}$"},
+    "processes": {
+      "$ref": "#/$defs/codes",
+      "additionalProperties": {"enum": [
+        "READY", "PRODUCT", "BUSY", "BREW_UNIT_RINSE", "FROTHER_RINSE",
+        "CLEANING", "INTENSIVE_CLEAN", "DESCALING", "SWITCH_OFF",
+        "FILTER_INSERT", "FILTER_REPLACE", "FILTER_REMOVE", "EVAPORATING"
+      ]}
+    },
+    "phases": {
+      "$ref": "#/$defs/codes",
+      "additionalProperties": {"enum": ["GRINDING", "COFFEE", "STEAM", "WATER", "PREPARE"]}
+    },
+    "messages": {
+      "$ref": "#/$defs/codes",
+      "propertyNames": {"not": {"const": "0"}},
+      "additionalProperties": {"enum": [
+        "bu_removed", "trays_missing", "empty_trays", "fill_water", "fill_powder",
+        "fill_beans", "close_powder_lid", "other", "wait", "confirm_rinse",
+        "recipe_not_valid", "process_aborted"
+      ]}
+    }
+  },
+  "$defs": {
+    "codes": {
+      "type": "object",
+      "maxProperties": 128,
+      "propertyNames": {"pattern": "^(0|-?[1-9][0-9]{0,4})$"}
+    }
+  }
+}

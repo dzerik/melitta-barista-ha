@@ -215,7 +215,10 @@ async def async_get_config_entry_diagnostics(
     # currently decode.
     protocol = getattr(client, "_protocol", None)
     frame_log = list(getattr(protocol, "_frame_log", []))
-    recent_frames = list(getattr(client, "_recent_frames", []))
+    recent_frames = [
+        {k: v for k, v in row.items() if k != "_replies"}
+        for row in getattr(client, "_recent_frames", [])
+    ]
 
     domain_entries = hass.config_entries.async_entries(DOMAIN)
 

@@ -188,12 +188,19 @@ async def _dispatch(hass, connection, msg):
     if action == "export":
         return state.trace.export(msg["ids"])
     if action == "decode":
+        client = state.client
+        active = decoder_catalog(client.brand.brand_slug, client.capabilities)
+        same_model = (
+            msg["profile"] == active["profile"] and active["variant"] is not None
+            and msg.get("variant") == active["variant"]
+        )
         return decode_hex(
             msg["profile"],
             msg["layer"],
             msg["hex"],
             direction=msg.get("direction"),
             variant=msg.get("variant"),
+            firmware=client.firmware_version if same_model else None,
         )
     if action == "import":
         return import_trace(msg["text"])

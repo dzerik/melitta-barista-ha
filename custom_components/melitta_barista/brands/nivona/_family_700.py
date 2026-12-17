@@ -5,9 +5,6 @@ identical setting register set apart from the 79X drop of off-rinse
 (id 103), and the same 105 filter-dependency. Stat tables differ in
 recipe-counter labels — 700 has "Creme" (id 201) and a Cappuccino slot;
 79X has "Kaffee" and lacks selector 204.
-
-700-proper inherits its setting list from 600 by importing
-``_family_600.SETTINGS`` to keep the family relationship explicit.
 """
 
 from __future__ import annotations
@@ -18,11 +15,8 @@ from ..base import (
     MachineCapabilities,
     RecipeDescriptor,
     RecipeFieldLayout,
-    SettingDescriptor,
-    StatDescriptor,
 )
-from . import _family_600
-from ._stats_helpers import _count, _flag, _pct
+from ...protocol_catalog import nivona_registers
 
 RECIPES_700: tuple[RecipeDescriptor, ...] = (
     RecipeDescriptor(0, "Espresso", "espresso", name_key="espresso"),
@@ -46,102 +40,8 @@ RECIPES_79X: tuple[RecipeDescriptor, ...] = (
 )
 
 
-# 700-proper: identical to 600 settings.
-SETTINGS_700: tuple[SettingDescriptor, ...] = _family_600.SETTINGS
-
-# 79X: drops id 103 (off-rinse not exposed on 79X hardware).
-SETTINGS_79X: tuple[SettingDescriptor, ...] = tuple(
-    s for s in SETTINGS_700 if s.setting_id != 103
-)
-
-
-# 700 family — recipe counters 200..208 plus the 209-221 cumulative block
-# shared with the 900 family. These were dropped once because their values
-# came back scrambled, but that turned out to be a session leak (several
-# clients sharing one notification channel paired responses with the wrong
-# requests, fixed in 0.93.0), not absent hardware: on a NICR 779 the
-# registers read back distinct, self-consistent and growing with use (#43).
-# A family that really lacks one leaves that sensor unavailable, which is
-# the honest outcome. Maintenance gauges universal; 105 is the filter
-# dependency.
-STATS_700: tuple[StatDescriptor, ...] = (
-    _count(200, "espresso", "Espresso"),
-    _count(201, "cream", "Cream"),                          # "Creme" (700-proper)
-    _count(202, "lungo", "Lungo"),
-    _count(203, "americano", "Americano"),
-    _count(204, "cappuccino", "Cappuccino"),
-    _count(205, "latte_macchiato", "Latte macchiato"),
-    _count(206, "milk", "Milk"),
-    _count(207, "hot_water", "Hot water"),
-    _count(208, "my_coffee", "My coffee"),
-    _count(209, "steam_drinks", "Steam drinks"),
-    _count(210, "powder_coffee", "Powder coffee"),
-    _count(211, "single_cup", "Single cup brews"),
-    _count(212, "double_cup", "Double cup brews"),
-    _count(213, "total_beverages", "Total beverages"),
-    _count(214, "clean_coffee_system", "Clean coffee system", "maintenance"),
-    _count(215, "clean_frother", "Clean frother", "maintenance"),
-    _count(216, "rinse_cycles", "Rinse cycles", "maintenance"),
-    _count(217, "rinse_frother", "Rinse frother", "maintenance"),
-    _count(218, "rinse_filter", "Rinse filter", "maintenance"),
-    _count(219, "filter_changes", "Filter changes", "maintenance"),
-    _count(220, "descaling", "Descaling", "maintenance"),
-    _count(221, "beverages_via_app", "Beverages via app", "maintenance"),
-    _pct(600, "descale_percent", "Descaling progress"),
-    _flag(601, "descale_warning", "Descaling warning"),
-    _pct(610, "brew_unit_clean_percent", "Brewing unit cleaning progress"),
-    _flag(611, "brew_unit_clean_warning", "Brewing unit cleaning warning"),
-    _pct(620, "frother_clean_percent", "Frother cleaning progress"),
-    _flag(621, "frother_clean_warning", "Frother cleaning warning"),
-    _pct(640, "filter_percent", "Filter progress"),
-    _flag(641, "filter_warning", "Filter warning"),
-    _flag(105, "filter_dependency", "Filter dependency"),
-)
-
-# The two filter-related flags on NICR 778 need independent field observations.
-STATS_778 = STATS_700 + (
-    _flag(630, "frother_rinse_warning", "Frother rinse required"),
-    _flag(642, "care_flag_642", "Care flag 642"),
-)
-
-# 79X recipe stats follow the 79X selector table (202 Americano, 203
-# Cappuccino, no 204). Six counters pack their count into the low word;
-# the high word contains a related usage/aggregate value, not more count bits.
-STATS_79X: tuple[StatDescriptor, ...] = (
-    _count(200, "espresso", "Espresso"),
-    _count(201, "coffee", "Coffee"),                        # "Kaffee" on 79X
-    _count(202, "americano", "Americano", entity_key="lungo"),
-    _count(203, "cappuccino", "Cappuccino", entity_key="americano"),
-    # selector 204 absent on 79X hardware
-    _count(205, "latte_macchiato", "Latte macchiato"),
-    _count(206, "milk", "Milk"),
-    _count(207, "hot_water", "Hot water"),
-    _count(208, "my_coffee", "My coffee"),
-    _count(209, "steam_drinks", "Steam drinks", value_mask=0xFFFF),
-    _count(210, "powder_coffee", "Powder coffee", value_mask=0xFFFF),
-    _count(211, "single_coffee_brews", "Single coffee brews", entity_key="single_cup"),
-    _count(212, "double_cup", "Double cup brews"),
-    _count(213, "total_coffee_brews", "Total coffee brews", entity_key="total_beverages"),
-    _count(214, "clean_coffee_system", "Clean coffee system", "maintenance", value_mask=0xFFFF),
-    _count(215, "clean_frother", "Clean frother", "maintenance", value_mask=0xFFFF),
-    _count(216, "rinse_cycles", "Rinse cycles", "maintenance"),
-    _count(217, "rinse_frother", "Rinse frother", "maintenance"),
-    _count(218, "rinse_filter", "Rinse filter", "maintenance"),
-    _count(219, "filter_changes", "Filter changes", "maintenance", value_mask=0xFFFF),
-    _count(220, "descaling", "Descaling", "maintenance", value_mask=0xFFFF),
-    _count(221, "beverages_via_app", "Beverages via app", "maintenance"),
-    # These registers report raw usage, not percentages (values can exceed
-    # 100). Keep their released keys; do not invent a scaling denominator.
-    StatDescriptor(600, "descale_percent", "Descaling progress"),
-    _flag(601, "descale_warning", "Descaling warning"),
-    StatDescriptor(610, "brew_unit_clean_percent", "Brewing unit cleaning progress"),
-    _flag(611, "brew_unit_clean_warning", "Brewing unit cleaning warning"),
-    StatDescriptor(620, "frother_clean_percent", "Frother cleaning progress"),
-    _flag(621, "frother_clean_warning", "Frother cleaning warning"),
-    StatDescriptor(640, "filter_percent", "Filter progress"),
-    _flag(641, "filter_warning", "Filter warning"),
-    _flag(105, "filter_dependency", "Filter dependency"),
-)
+SETTINGS_700, STATS_700 = nivona_registers("700")
+SETTINGS_79X, STATS_79X = nivona_registers("79x")
 
 
 STANDARD_LAYOUT_700 = RecipeFieldLayout(

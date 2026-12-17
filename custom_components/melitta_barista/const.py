@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from enum import IntEnum, IntFlag
+from uuid import UUID
 
 from .coffee_platform.domain import (
     InfoMessage as InfoMessage,  # re-exported for `from .const import InfoMessage`
@@ -10,7 +11,7 @@ from .coffee_platform.domain import (
     MachineProcess as MachineProcess,  # re-export shim (used by sensor.py)
     SubProcess as SubProcess,  # re-export shim
 )
-from uuid import UUID
+from .protocol_catalog import CATALOG
 
 DOMAIN = "melitta_barista"
 
@@ -453,83 +454,40 @@ class MachineSettingId(IntEnum):
 # Melitta machine-setting tables (UI Contract §9.1, moved per §5.2 rule 9)
 # ---------------------------------------------------------------------------
 
+# Public tables keep their original enum IDs and entity display order.
 MELITTA_TIMER_PRESETS = {
-    MachineSettingId.ENERGY_SAVING: (
-        (0, "3 min"), (1, "30 min"), (2, "1 h"), (3, "2 h"), (4, "4 h"),
-    ),
-    MachineSettingId.AUTO_OFF_AFTER: (
-        (0, "9 min"), (1, "30 min"), (2, "1 h"), (3, "4 h"), (4, "8 h"), (5, "Off"),
-    ),
+    MachineSettingId(reg): CATALOG.choices(row.options)
+    for reg, row in CATALOG.melitta.settings.items() if row.control == "select"
 }
 
 
 def melitta_timer_options(setting_id: int, firmware: str | None) -> tuple[tuple[int, str], ...]:
-    """Resolve the timer presets, including the firmware-specific last Auto Off choice."""
+    """Resolve the timer presets, hiding ambiguous values on unknown builds."""
     options = MELITTA_TIMER_PRESETS[setting_id]
-    if setting_id != MachineSettingId.AUTO_OFF_AFTER:
+    variant = CATALOG.melitta.timer_variants.get(setting_id)
+    if variant is None:
         return options
     # HV starts with a four-character model identifier, followed by the build.
     build = firmware[4:] if isinstance(firmware, str) else ""
     if not build.isascii() or not build.isdecimal():
         return options[:-1]
-    if int(build) >= 21008:
-        return (*options[:-1], (5, "16 h"))
+    if int(build) >= variant.build:
+        return (*options[:-1], (variant.code, variant.label))
     return options
 
 
-# Single source of truth for the Melitta switch, number and select entities
-# AND the contract `settings` block (UI Contract §9.1.2.5 predicate
-# equality). Consumed by the entity platforms and
-# ui_contract.build_settings_block — never hand-copied. Pure data: no
-# homeassistant imports; `display` is the contract hint ("slider"/"box",
-# mapped to NumberMode by number.py) and `unit` the contract unit token
-# ("min"), byte-equal to the HA unit string.
-#
-# Row order is the §9.1.3 normative render order (grouped: brew, water,
-# power, system). `setting` tokens are byte-equal to the slugified
-# entity names (test-enforced, §9.1.2.1).
-MELITTA_SETTING_TABLES: tuple[dict, ...] = (
-    {"setting": "auto_bean_select", "id": MachineSettingId.AUTO_BEAN_SELECT,
-     "control": "switch", "group": "brew", "name": "Auto Bean Select",
-     "icon": "mdi:grain", "ts_only": True},
-    {"setting": "brew_temperature", "id": MachineSettingId.TEMPERATURE,
-     "control": "number", "group": "brew", "name": "Brew Temperature",
-     "icon": "mdi:thermometer", "ts_only": False,
-     "min": 0, "max": 2, "step": 1, "display": "slider"},
-    {"setting": "water_hardness", "id": MachineSettingId.WATER_HARDNESS,
-     "control": "number", "group": "water", "name": "Water Hardness",
-     "icon": "mdi:water-opacity", "ts_only": False,
-     "min": 1, "max": 4, "step": 1, "display": "slider"},
-    {"setting": "filter", "id": MachineSettingId.FILTER,
-     "control": "number", "group": "water", "name": "Filter",
-     "icon": "mdi:filter-outline", "ts_only": False,
-     "min": 0, "max": 1, "step": 1, "display": "slider"},
-    {"setting": "rinsing_disabled", "id": MachineSettingId.RINSING_OFF,
-     "control": "switch", "group": "water", "name": "Rinsing Disabled",
-     "icon": "mdi:water-off", "ts_only": False},
-    {"setting": "energy_saving", "id": MachineSettingId.ENERGY_SAVING,
-     "control": "select", "group": "power", "name": "Energy Saving",
-     "options": MELITTA_TIMER_PRESETS[MachineSettingId.ENERGY_SAVING],
-     "icon": "mdi:leaf", "ts_only": False},
-    {"setting": "auto_off_after", "id": MachineSettingId.AUTO_OFF_AFTER,
-     "control": "select", "group": "power", "name": "Auto Off After",
-     "options": MELITTA_TIMER_PRESETS[MachineSettingId.AUTO_OFF_AFTER],
-     "icon": "mdi:timer-off-outline", "ts_only": False},
-    # LANGUAGE stays a plain numeric control: the register mapping is
-    # unverified (issue #10 79x precedent) — served numeric-only, no levels.
-    {"setting": "language", "id": MachineSettingId.LANGUAGE,
-     "control": "number", "group": "system", "name": "Language",
-     "icon": "mdi:translate", "ts_only": False,
-     "min": 0, "max": 15, "step": 1, "display": "box"},
+MELITTA_SETTING_TABLES: tuple[dict, ...] = tuple(
+    {
+        **row.model_dump(exclude={"options", "levels"}, exclude_none=True),
+        "id": MachineSettingId(reg),
+        **({"options": MELITTA_TIMER_PRESETS[reg]} if row.control == "select" else {}),
+    }
+    for reg, row in CATALOG.melitta.settings.items()
 )
 
-# Semantic (value, token) ladders for discrete Melitta number settings
-# (UI Contract §9.1.1: tokens are the semantic identity, values the wire
-# mapping). Settings without an authored ladder are plain numerics.
 SETTING_LEVEL_TOKENS: dict[str, tuple[tuple[int, str], ...]] = {
-    "brew_temperature": ((0, "low"), (1, "normal"), (2, "high")),
-    "water_hardness": ((1, "soft"), (2, "medium"), (3, "hard"), (4, "very_hard")),
-    "filter": ((0, "off"), (1, "on")),
+    row.setting: CATALOG.choices(row.levels)
+    for row in CATALOG.melitta.settings.values() if row.levels
 }
 
 # TS-only settings (Barista T has one bean hopper). Derived from the
@@ -545,36 +503,9 @@ TS_ONLY_SETTINGS: set[int] = {
 
 # Per-recipe cup counter: HR ID = CUP_COUNTER_BASE + RecipeType
 # e.g. Espresso (type 0) → ID 100, Cappuccino (type 13) → ID 113
-CUP_COUNTER_BASE_ID = 100
-TOTAL_CUPS_ID = 150
-
-# Map RecipeType offset → recipe name for cup counters
-CUP_COUNTER_RECIPES: dict[int, str] = {
-    0: "Espresso",
-    1: "Ristretto",
-    2: "Lungo",
-    3: "Espresso Doppio",
-    4: "Ristretto Doppio",
-    5: "Café Crème",
-    6: "Café Crème Doppio",
-    7: "Americano",
-    8: "Americano Extra",
-    9: "Long Black",
-    10: "Red Eye",
-    11: "Black Eye",
-    12: "Dead Eye",
-    13: "Cappuccino",
-    14: "Espresso Macchiato",
-    15: "Caffè Latte",
-    16: "Café au Lait",
-    17: "Flat White",
-    18: "Latte Macchiato",
-    19: "Latte Macchiato Extra",
-    20: "Latte Macchiato Triple",
-    21: "Milk",
-    22: "Milk Froth",
-    23: "Hot Water",
-}
+CUP_COUNTER_BASE_ID = CATALOG.melitta.counter_base
+TOTAL_CUPS_ID = CATALOG.melitta.total_cups
+CUP_COUNTER_RECIPES: dict[int, str] = CATALOG.melitta.cups.copy()
 
 # ---------------------------------------------------------------------------
 # Freestyle / service parameter mappings (name → protocol value)

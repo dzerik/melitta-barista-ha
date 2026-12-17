@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass
 from secrets import token_urlsafe
 from time import monotonic
@@ -11,17 +11,10 @@ from typing import Any
 from bleak.exc import BleakError
 
 from .ble_client import MelittaBleClient
-from .brands.nivona._options import nivona_number_range
-from .const import (
-    CMD_READ_NUMERICAL,
-    CMD_WRITE_NUMERICAL,
-    MELITTA_SETTING_TABLES,
-    MELITTA_TIMER_PRESETS,
-    SETTING_LEVEL_TOKENS,
-    MachineType,
-    melitta_timer_options,
-)
+from .const import CMD_READ_NUMERICAL, CMD_WRITE_NUMERICAL
+from .debug_registers import Register, registers
 from .protocol import encode_numerical_request
+from .protocol_catalog import CATALOG
 
 _MAX_CONFIRMATIONS = 32
 _CONFIRMATION_SECONDS = 60
@@ -58,110 +51,6 @@ def require_ready(client: MelittaBleClient, *, owns_brew_lock: bool = False) -> 
 
 
 @dataclass(frozen=True)
-class _Field:
-    register: int
-    key: str
-    title: str
-    read: str
-    writable: bool = False
-    unit: str | None = None
-    options: tuple[tuple[int, str], ...] = ()
-    minimum: int | None = None
-    maximum: int | None = None
-    mask: int | None = None
-
-    @property
-    def field(self) -> str:
-        prefix = "statistic" if self.read == "read_statistic" else "setting"
-        return f"{prefix}:{self.register}"
-
-    def describe(self) -> dict:
-        return {
-            "field": self.field,
-            "register": self.register,
-            "key": self.key,
-            "title": self.title,
-            "operations": [self.read, "write_setting"]
-            if self.writable
-            else [self.read],
-            "type": "integer",
-            "unit": self.unit,
-            "min": self.minimum,
-            "max": self.maximum,
-            "options": [
-                {"value": code, "label": label} for code, label in self.options
-            ],
-        }
-
-    def interpret(self, raw: int) -> int | str:
-        if self.mask is not None:
-            return raw & self.mask
-        return dict(self.options).get(raw, raw)
-
-
-def _fields(client: MelittaBleClient) -> Iterator[_Field]:
-    caps = client.capabilities
-    if caps is None:
-        return
-    for stat in caps.stats:
-        title = "Unresolved care flag" if stat.key == "care_flag_642" else stat.title
-        yield _Field(
-            stat.stat_id,
-            stat.key,
-            title,
-            "read_statistic",
-            unit=stat.unit,
-            mask=stat.value_mask,
-        )
-    if client.brand.brand_slug == "melitta":
-        for row in MELITTA_SETTING_TABLES:
-            register = int(row["id"])
-            if register in caps.unsupported_generic_setting_ids:
-                continue
-            if row["ts_only"] and (
-                caps.family_key != "barista_ts"
-                or client.machine_type == MachineType.BARISTA_T
-            ):
-                continue
-            options = SETTING_LEVEL_TOKENS.get(row["setting"], ())
-            if register in MELITTA_TIMER_PRESETS:
-                options = melitta_timer_options(register, client.firmware_version)
-            elif row["control"] == "switch":
-                options = ((0, "off"), (1, "on"))
-            yield _Field(
-                register,
-                row["setting"],
-                row["name"],
-                "read_setting",
-                True,
-                row.get("unit"),
-                options,
-                row.get("min"),
-                row.get("max"),
-            )
-    else:
-        for setting in caps.settings:
-            if not setting.is_verified or not client.brand.can_read_setting(
-                caps, setting.setting_id
-            ):
-                continue
-            minimum, maximum, unit = (
-                (None, None, None) if setting.options else nivona_number_range(setting)
-            )
-            yield _Field(
-                setting.setting_id,
-                setting.key,
-                setting.title,
-                "read_setting",
-                setting.is_writable,
-                setting.unit or unit,
-                setting.options,
-                minimum,
-                maximum,
-            )
-
-
-@dataclass(frozen=True)
 class _Confirmation:
     user: str
     field: str
@@ -179,7 +68,8 @@ class DebugOperations:
         self.entry_id = entry_id
         self._is_current = is_current
         self._identity = connection_identity(client)
-        self._fields = {row.field: row for row in _fields(client)}
+        rows = registers(client.brand, client.capabilities, client.firmware_version, client.machine_type)
+        self._fields = {row.field: row for row in rows}
         self._known: dict[str, int] = {}
         self._confirmations: dict[str, _Confirmation] = {}
         self._closed = False
@@ -213,9 +103,15 @@ class DebugOperations:
     def catalog(self) -> dict:
         """Describe the operations and value domains for this model without BLE traffic."""
         self._check_current()
-        return {"fields": [row.describe() for row in self._fields.values()]}
+        return {
+            "fields": [row.describe() for row in self._fields.values()],
+            "commands": {
+                name: {"payload_size": row.tx, "request": list(row.request)}
+                for name, row in CATALOG.commands.items() if row.request is not None
+            },
+        }
 
-    def _resolve(self, operation: str, field: str, value: int | None) -> _Field:
+    def _resolve(self, operation: str, field: str, value: int | None) -> Register:
         self._guard()
         row = self._fields.get(field)
         if row is None:

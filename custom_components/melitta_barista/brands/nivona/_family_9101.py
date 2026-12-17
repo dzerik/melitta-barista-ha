@@ -4,9 +4,8 @@ from ..base import (
     MachineCapabilities,
     RecipeDescriptor,
     RecipeFieldLayout,
-    SettingDescriptor,
 )
-from ._stats_helpers import _count, _pct
+from ...protocol_catalog import nivona_registers
 
 _DRINKS = (
     ("Lungo", "coffee", "coffee"),
@@ -111,160 +110,9 @@ STANDARD_OFFSETS = {
     12: (3, 4, 11, 12, 13),
 }
 
-_OFF_ON = ((0, "off"), (1, "on"))
-SETTINGS = (
-    SettingDescriptor(
-        100,
-        "language",
-        "Language",
-        tuple(
-            enumerate(
-                (
-                    "EN",
-                    "DE",
-                    "FR",
-                    "IT",
-                    "ES",
-                    "PT",
-                    "PL",
-                    "NL",
-                    "RU",
-                    "CS",
-                    "SV",
-                    "ET",
-                    "HU",
-                    "DA",
-                    "LT",
-                    "LV",
-                    "SK",
-                    "NO",
-                    "FI",
-                    "UK",
-                    "KO",
-                ),
-                1,
-            )
-        ),
-    ),
-    SettingDescriptor(
-        101,
-        "easy_clean_after_minutes",
-        "Easy clean after minutes",
-        tuple((i, f"{i} min") for i in (5, 10, 20, 30, 40)),
-    ),
-    SettingDescriptor(
-        102,
-        "auto_off",
-        "Auto-off",
-        (
-            (10, "10 min"),
-            (30, "30 min"),
-            (60, "1 h"),
-            (120, "2 h"),
-            (240, "4 h"),
-            (360, "6 h"),
-            (480, "8 h"),
-            (600, "10 h"),
-            (720, "12 h"),
-        ),
-    ),
-    SettingDescriptor(
-        119,
-        "water_hardness",
-        "Water hardness",
-        ((0, "very soft"), (1, "soft"), (2, "medium"), (3, "hard")),
-    ),
-    SettingDescriptor(120, "extreme_mode", "Extreme mode", _OFF_ON),
-    SettingDescriptor(
-        121, "big_picture_mode", "Big picture mode", ((0, "small"), (1, "large"))
-    ),
-    SettingDescriptor(122, "quick_select", "Quick select", _OFF_ON),
-    SettingDescriptor(124, "flying_picture", "Flying picture", _OFF_ON),
-    SettingDescriptor(
-        125,
-        "brew_unit_wash_interval",
-        "Brew unit wash interval",
-        ((0, "off"), (1, "25"), (2, "50"), (3, "100"), (4, "150")),
-    ),
-    SettingDescriptor(
-        126,
-        "tank_light_color",
-        "Accent color",
-        (
-            (14, "Aqua"),
-            (12, "Blue"),
-            (13, "Fuchsia"),
-            (10, "Lime"),
-            (16, "Orange"),
-            (9, "Red"),
-            (128, "Spectrum"),
-            (15, "White"),
-            (11, "Yellow"),
-        ),
-    ),
-    SettingDescriptor(
-        127,
-        "tank_light_brightness",
-        "Accent brightness",
-        ((1, "low"), (2, "medium"), (3, "high")),
-    ),
-    SettingDescriptor(128, "tank_light", "Accent lighting", _OFF_ON),
-    SettingDescriptor(129, "filter_inserted", "Filter inserted", _OFF_ON),
-)
-_STAT_KEYS = (
-    "coffee",
-    "espresso",
-    "americano",
-    "caffe_latte",
-    "cappuccino",
-    "espresso_macchiato",
-    "flat_white",
-    "latte_macchiato",
-    "hot_milk",
-    "hot_water",
-    "chilled_coffee",
-    "chilled_espresso",
-    "chilled_americano",
-    "total_beverages",
-    "one_cup",
-    "two_cups",
-    "powder",
-    "with_milk",
-    "two_cups_with_milk",
-    "with_coffee",
-    "two_cups_with_coffee",
-    "with_water",
-    "two_cups_with_water",
-    *(
-        f"{profile}_{drink}"
-        for profile in ("quick", "dynamic", "constant", "harmonic", "intense")
-        for drink in ("coffee", "espresso", "cappuccino")
-    ),
-    "remote_starts",
-)
-STATS = (
-    *(
-        _count(200 + i, key, key.replace("_", " ").capitalize())
-        for i, key in enumerate(_STAT_KEYS)
-    ),
-    *(
-        _count(240 + i, key, key.replace("_", " ").capitalize())
-        for i, key in enumerate(
-            (
-                "brewing_operations",
-                "water_operations",
-                "steam_operations",
-                "powder_operations",
-                "milling_operations",
-            )
-        )
-    ),
-    _pct(600, "descale_percent", "Descale progress"),
-    _pct(610, "brew_unit_clean_percent", "Brew unit clean progress"),
-    _pct(620, "frother_clean_percent", "Frother clean progress"),
-    _pct(640, "filter_percent", "Filter progress"),
-    _pct(650, "brew_unit_wash_percent", "Brew unit wash progress"),
-)
+SETTINGS, STATS = nivona_registers("9101")
+
+
 CAPABILITIES = MachineCapabilities(
     family_key="9101",
     model_name="Nivona NIVO 9101",

@@ -60,6 +60,21 @@ async function harness(path, storage = new Map(), html = () => "") {
 }
 
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+
+test("the debug tab is administrator-only and separate from System", async () => {
+  const {Class} = await harness("melitta-panel.js", new Map(), strings => strings.join(""));
+  const panel = new Class();
+  panel._activeEntry = "a";
+  panel.hass = {user:{is_admin:true}};
+  assert.ok(panel._visibleTabs().includes("debug"));
+  panel._tab = "debug";
+  assert.match(panel._renderActiveTab(), /melitta-diagnostics debug/);
+  panel.hass = {user:{is_admin:false}};
+  assert.ok(!panel._visibleTabs().includes("debug"));
+  assert.equal(panel._renderActiveTab(), "");
+  panel._ensureVisibleTab();
+  assert.notEqual(panel._tab, "debug");
+});
 const update = async (element, ...keys) => {
   element.updated?.(new Map(keys.map((key) => [key, undefined])));
   await flush();
