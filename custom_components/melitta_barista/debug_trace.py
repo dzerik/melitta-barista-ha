@@ -8,20 +8,17 @@ import json
 import math
 import string
 import time
-from typing import NamedTuple
 
 from .brands import get_profile
 from .coffee_platform.domain import MachineCapabilities
-from .protocol import KNOWN_COMMANDS
+from .debug_registers import Register, registers
+from .protocol import MachineRecipe
+from .protocol_catalog import CATALOG
 from .const import (
     CUP_COUNTER_BASE_ID,
     CUP_COUNTER_RECIPES,
-    MELITTA_SETTING_TABLES,
-    MELITTA_TIMER_PRESETS,
-    SETTING_LEVEL_TOKENS,
     TOTAL_CUPS_ID,
     FeatureFlags,
-    melitta_timer_options,
 )
 
 MAX_ROWS = 200
@@ -29,7 +26,7 @@ MAX_FRAME = 256
 MAX_IMPORT = 256 * 1024
 _FORMAT = "ble-debug-trace"
 _PROFILES = ("melitta", "nivona")
-_NIVONA_MODEL_VARIANTS = ("660", "778", "795")
+_NIVONA_MODEL_VARIANTS = ("660", "758", "778", "795")
 _PROTECTED = (b"HU", b"HA", b"HB", b"HL")
 _CORRELATIONS = ("request", "possible_response", "unsolicited_or_late")
 
@@ -38,11 +35,27 @@ def _parsed_feature(value: bool) -> dict:
     return {"layer": "parsed", "operation": "image_transfer", "value": value, "length": None, "hex": None}
 
 
+def _parsed_recipe(recipe_id: int, recipe_type: int) -> dict:
+    # Never include the unclassified remainder of a recipe in a trace export.
+    return {
+        "layer": "parsed", "operation": "HC", "value": recipe_id, "recipe_type": recipe_type,
+        "length": None, "hex": None,
+    }
+
+
+def _recipe_reply(profile: str, payload: bytes) -> MachineRecipe | None:
+    if profile != "melitta" or len(payload) != CATALOG.commands["HC"].rx:
+        return None
+    return MachineRecipe.from_payload(payload)
+
+
 def _variant(caps: MachineCapabilities | None) -> str | None:
     if caps is None:
         return None
     if caps.family_key == "700" and 642 in caps.care_diagnostic_ids:
         return "778"
+    if caps.family_key == "700" and not any(s.setting_id == 106 for s in caps.settings):
+        return "758"
     if caps.status_profile_key in ("legacy-660", "ef253-795"):
         return caps.status_profile_key[-3:]
     return caps.family_key
@@ -68,43 +81,22 @@ def _capabilities(profile: str, variant: str | None) -> MachineCapabilities | No
         raise ValueError("Unknown decoder variant") from None
 
 
-class _Register(NamedTuple):
-    title: str
-    unit: str | None = None
-    mask: int | None = None
-    options: tuple[tuple[int, str], ...] = ()
-    writable: bool = False
-
-
 @lru_cache(maxsize=32)
-def _registers(profile: str, variant: str | None) -> dict[int, _Register]:
-    """Classify public numeric settings and counters using their declared descriptors."""
+def _registers(profile: str, variant: str | None, firmware: str | None = None) -> dict[int, Register]:
+    """Resolve passive annotations without expanding the manual operation list."""
     caps = _capabilities(profile, variant)
+    brand = get_profile(profile)
+    if profile == "melitta" and caps is None:
+        # Legacy offline captures lack a model. Only annotate shared settings.
+        caps = brand.capabilities_for("barista_t")
+    rows = {r.register: r for r in registers(brand, caps, firmware)}
     if profile == "melitta":
-        rows = {
-            CUP_COUNTER_BASE_ID + key: _Register(name, "count") for key, name in CUP_COUNTER_RECIPES.items()
-        }
-        rows[TOTAL_CUPS_ID] = _Register("Total cups", "count")
-        for row in MELITTA_SETTING_TABLES:
-            options = SETTING_LEVEL_TOKENS.get(row["setting"], ())
-            if row["id"] in MELITTA_TIMER_PRESETS:
-                options = melitta_timer_options(row["id"], None)
-            rows[row["id"]] = _Register(row["name"], row.get("unit"), options=options, writable=True)
-        return rows
-    if caps is None:
-        return {}
-    rows = {
-        s.stat_id: _Register(
-            "Unresolved care flag" if s.key == "care_flag_642" else s.title, s.unit, s.value_mask
+        for key, name in CUP_COUNTER_RECIPES.items():
+            reg = CUP_COUNTER_BASE_ID + key
+            rows[reg] = Register(reg, f"cups_{key}", name, "read_statistic", unit="count")
+        rows[TOTAL_CUPS_ID] = Register(
+            TOTAL_CUPS_ID, "total_cups", "Total cups", "read_statistic", unit="count"
         )
-        for s in caps.stats
-    }
-    rows.update(
-        {
-            s.setting_id: _Register(s.title, s.unit, options=s.options, writable=s.is_writable)
-            for s in caps.settings
-        }
-    )
     return rows
 
 
@@ -193,7 +185,8 @@ def _decode_status(profile, variant, payload):
 
 
 def decode_frame(
-    profile: str, layer: str, data: bytes, *, variant: str | None = None, direction: str | None = None
+    profile: str, layer: str, data: bytes, *, variant: str | None = None, direction: str | None = None,
+    firmware: str | None = None,
 ) -> dict:
     """Decode one explicitly selected byte layer without a transport or mutable protocol."""
     if profile not in _PROFILES or layer not in ("transport", "application"):
@@ -234,11 +227,11 @@ def decode_frame(
         elif len(data) >= 3 and data[1:2] == b"H":
             cmd = data[1:3].decode("ascii", errors="replace")
             fields.append(_field("command", "ascii", 1, data[1:3], cmd))
-            rx_shape = KNOWN_COMMANDS.get(cmd)
-            tx_length = {"HR": 2, "HW": 6, "HX": 0, "HI": 0}.get(cmd)
+            shape = CATALOG.commands.get(cmd)
+            tx_length = shape.tx if shape else None
             lengths = set()
-            if direction != "tx" and rx_shape is not None:
-                lengths.add(rx_shape[0] + 5)
+            if direction != "tx" and shape and shape.rx is not None:
+                lengths.add(shape.rx + 5)
             if direction != "rx" and tx_length is not None:
                 lengths.update((tx_length + 5, tx_length + 7))
             framed = len(data) in lengths and data.endswith(b"E")
@@ -265,17 +258,17 @@ def decode_frame(
     if cmd in (b"A", b"N"):
         result["status"] = "complete"
         return result
+    shape = CATALOG.commands[cmd.decode("ascii")]
     if cmd == b"HX":
-        expected = 0 if direction == "tx" else 8
+        expected = shape.tx if direction == "tx" else shape.rx
         fields.extend(_decode_status(profile, variant, payload[:expected]))
     else:
-        expected = (
-            2 if cmd == b"HR" and (direction == "tx" or (direction is None and len(payload) == 2)) else 6
-        )
+        request = cmd == b"HW" or direction == "tx" or (direction is None and len(payload) == shape.tx)
+        expected = shape.tx if request else shape.rx
         descriptor = None
         if len(payload) >= 2:
             register = int.from_bytes(payload[:2], "big", signed=True)
-            descriptor = _registers(profile, variant).get(register)
+            descriptor = _registers(profile, variant, firmware).get(register)
             fields.append(
                 _field(
                     "register",
@@ -312,23 +305,57 @@ def decode_frame(
 
 
 def decode_hex(
-    profile: str, layer: str, text: str, *, variant: str | None = None, direction: str | None = None
+    profile: str, layer: str, text: str, *, variant: str | None = None, direction: str | None = None,
+    firmware: str | None = None,
 ) -> dict:
     """Decode bounded pasted hex and report invalid character offsets."""
-    return decode_frame(profile, layer, _parse_hex(text), variant=variant, direction=direction)
+    return decode_frame(profile, layer, _parse_hex(text), variant=variant, direction=direction, firmware=firmware)
 
 
 def _permitted(profile, variant, direction, cmd, payload):
-    if direction == "rx" and cmd in ("A", "N"):
-        return not payload
-    if cmd == "HX":
-        return len(payload) == (0 if direction == "tx" else 8)
-    if cmd not in ("HR", "HW") or (cmd == "HW" and direction != "tx"):
+    if cmd not in ("A", "N", "HX", "HR", "HW"):
         return False
-    if len(payload) != (2 if cmd == "HR" and direction == "tx" else 6):
+    shape = CATALOG.commands[cmd]
+    if len(payload) != (shape.tx if direction == "tx" else shape.rx):
         return False
+    if cmd in ("A", "N", "HX"):
+        return True
     descriptor = _registers(profile, variant).get(int.from_bytes(payload[:2], "big"))
     return descriptor is not None and (cmd != "HW" or descriptor.writable)
+
+
+def preview_reply(
+    profile: str, caps: MachineCapabilities | None, command: str, payload: bytes, *, firmware: str | None = None,
+) -> dict | None:
+    """Keep classified fields of verified replies in the diagnostics preview."""
+    if command == "HC":
+        recipe = _recipe_reply(profile, payload)
+        if recipe is None:
+            return None
+        return {
+            "cmd": command, "recipe_id": recipe.recipe_id, "recipe_type": recipe.recipe_type,
+            "components": [
+                {"process_code": c.process, "shots_code": c.shots, "portion_ml": c.portion_ml}
+                for c in (recipe.component1, recipe.component2) if c.process
+            ],
+        }
+    variant = _variant(caps)
+    if not _permitted(profile, variant, "rx", command, payload):
+        return None
+    result = {"cmd": command}
+    if command == "HX":
+        # Reinterpret these eight bytes when the local display profile changes.
+        result["hex"] = payload.hex()
+    elif command == "HR":
+        fields = decode_frame(
+            profile, "application", b"HR" + payload, variant=variant, direction="rx", firmware=firmware,
+        )["fields"]
+        register, value = fields[1:3]
+        result.update(
+            register=register["value"], name=register["interpretation"], value=value["value"],
+            meaning=value["interpretation"], unit=value["unit"],
+        )
+    return result
 
 
 class TraceBuffer:
@@ -352,6 +379,11 @@ class TraceBuffer:
             return
         if command == "HI" and direction == "rx" and len(payload) == 10:
             detail = _parsed_feature(bool(payload[0] & FeatureFlags.IMAGE_TRANSFER))
+        elif command == "HC" and direction == "rx":
+            recipe = _recipe_reply(profile, payload)
+            if recipe is None:
+                return
+            detail = _parsed_recipe(recipe.recipe_id, recipe.recipe_type)
         elif _permitted(profile, self._variant, direction, command, payload):
             raw = command.encode("ascii") + payload
             detail = {"layer": "application", "operation": command, "length": len(raw), "hex": raw.hex()}
@@ -439,13 +471,17 @@ def import_trace(text: str) -> dict:
             raise ValueError(f"Invalid trace metadata in row {i}")
         if row["layer"] == "parsed":
             _capabilities(profile, variant)
-            if (
-                direction != "rx"
-                or row.get("operation") != "image_transfer"
-                or type(row.get("value")) is not bool
+            value = row.get("value")
+            if direction == "rx" and row.get("operation") == "image_transfer" and type(value) is bool:
+                detail = _parsed_feature(value)
+            elif (
+                direction == "rx" and profile == "melitta" and row.get("operation") == "HC"
+                and type(value) is int and -32768 <= value <= 32767
+                and type(row.get("recipe_type")) is int and 0 <= row["recipe_type"] <= 255
             ):
+                detail = _parsed_recipe(value, row["recipe_type"])
+            else:
                 raise ValueError(f"Invalid parsed value in row {i}")
-            detail = _parsed_feature(row["value"])
         else:
             raw = _parse_hex(row.get("hex"))
             result = decode_frame(profile, "application", raw, direction=direction, variant=variant)

@@ -59,6 +59,7 @@ from .const import (
     detect_machine_type_from_name,
 )
 from .bond_state import BondState, BondStateMachine
+from .debug_trace import preview_reply
 from .protocol import CommandAborted, MachineRecipe, MachineStatus, MelittaProtocol
 
 _LOGGER = logging.getLogger("melitta_barista")
@@ -1117,16 +1118,28 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         self._protocol.debug_trace = trace
 
     def _on_notification(self, _sender: int, data: bytearray) -> None:
-        self._protocol.on_ble_data(bytes(data))
-        # Keep a short hex preview for the diagnostics tab. We avoid storing
-        # full frames to cap memory; the first ~32 bytes are enough to spot
-        # what command came through.
+        pending = len(self._protocol._recv_buffer)
+        replies = self._protocol.on_ble_data(bytes(data))
         if data:
-            self._recent_frames.append({
-                "ts": time.time(),
-                "len": len(data),
-                "hex": bytes(data[:32]).hex(),
-            })
+            row = {"ts": time.time(), "len": len(data), "hex": bytes(data[:32]).hex()}
+            for command, payload in replies:
+                try:
+                    summary = preview_reply(
+                        self.brand.brand_slug, self._capabilities, command, payload, firmware=self.firmware_version,
+                    )
+                except ValueError:
+                    # A variant unknown to the debugger still has a raw preview.
+                    continue
+                if summary:
+                    # Group only a verified frame ending exactly at this notification boundary.
+                    # Mixed notifications and discarded bytes retain their original rows.
+                    wire_size = len(command) + len(payload) + 3
+                    if pending and pending + len(data) == wire_size and len(replies) == 1:
+                        summary["wire_size"] = wire_size
+                    if command == "HX":
+                        summary.update(family=self._protocol._family, profile=self._protocol._status_profile_key)
+                    row.setdefault("_replies", []).append(summary)
+            self._recent_frames.append(row)
 
     def record_error(self, source: str, message: str) -> None:
         """Append a diagnostic error entry surfaced through the panel.

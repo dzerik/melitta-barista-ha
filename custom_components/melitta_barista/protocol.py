@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 from .coffee_platform.domain import MachineStatus
+from .protocol_catalog import CATALOG
 from .const import (
     AES_IV,
     AES_KEY_PART_A,
@@ -57,10 +58,7 @@ _LOGGER = logging.getLogger("melitta_barista")
 # with A/N (ACK/NACK) to those.
 # Format: {cmd: (payload_size, encrypted)}
 KNOWN_COMMANDS: dict[str, tuple[int, bool]] = {
-    "A": (0, False), "N": (0, False),
-    "HA": (66, True), "HC": (66, True), "HR": (6, True), "HV": (11, True),
-    "HX": (8, True), "HU": (8, True), "HI": (10, True),
-    "HF": (16, True), "HL": (20, True), "HQ": (15, True), "HP": (14, True),
+    name: (row.rx, row.encrypted) for name, row in CATALOG.commands.items() if row.rx is not None
 }
 
 
@@ -367,13 +365,12 @@ class EugsterProtocol:
         """Split data into BLE MTU-sized chunks."""
         return [data[i:i + BLE_MTU] for i in range(0, len(data), BLE_MTU)]
 
-    def on_ble_data(self, data: bytes) -> None:
-        """Process incoming BLE notification data."""
+    def on_ble_data(self, data: bytes) -> list[tuple[str, bytes]]:
+        """Dispatch the stream and return verified replies completed by this notification."""
         _LOGGER.debug("BLE RX [%d]: %s", len(data), data.hex())
-        for byte_val in data:
-            self._process_byte(byte_val)
+        return [reply for byte in data if (reply := self._process_byte(byte)) is not None]
 
-    def _process_byte(self, byte_val: int) -> None:
+    def _process_byte(self, byte_val: int) -> tuple[str, bytes] | None:
         """Process a single byte from BLE stream.
 
         Matches the original Melitta app algorithm (Q3/q.java):
@@ -432,10 +429,11 @@ class EugsterProtocol:
                 matched = True
 
         if matched:
-            self._try_parse_frame()
+            return self._try_parse_frame()
         # else: E byte but wrong length — continue collecting bytes
+        return None
 
-    def _try_parse_frame(self) -> None:
+    def _try_parse_frame(self) -> tuple[str, bytes] | None:
         """Try to parse a complete frame from buffer."""
         buf = bytes(self._recv_buffer)
         self._recv_buffer.clear()
@@ -501,6 +499,7 @@ class EugsterProtocol:
 
         _LOGGER.debug("Frame: cmd=%s payload=%s (%d bytes)", cmd, payload.hex(), len(payload))
         self._dispatch_frame(cmd, payload)
+        return cmd, payload
 
     def _dispatch_frame(self, command: str, payload: bytes) -> None:
         """Dispatch parsed frame to handler."""

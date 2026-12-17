@@ -16,18 +16,9 @@ from ..base import (
     MachineCapabilities,
     RecipeDescriptor,
     RecipeFieldLayout,
-    SettingDescriptor,
-    StatDescriptor,
-)
-from ._options import (
-    _AUTO_OFF_9XX_OPTIONS,
-    _HARDNESS_OPTIONS,
-    _OFF_ON_OPTIONS,
-    _TANK_LIGHT_BRIGHTNESS_900_OPTIONS,
-    _TANK_LIGHT_COLOR_900_OPTIONS,
 )
 from ._family_600 import UNSUPPORTED_GENERIC_SETTINGS
-from ._stats_helpers import _count, _flag, _pct
+from ...protocol_catalog import nivona_registers
 
 RECIPES_900: tuple[RecipeDescriptor, ...] = (
     RecipeDescriptor(0, "Espresso", "espresso", name_key="espresso"),
@@ -44,73 +35,8 @@ RECIPES_900: tuple[RecipeDescriptor, ...] = (
 RECIPES_900_LIGHT: tuple[RecipeDescriptor, ...] = RECIPES_900
 
 
-# Physical 960/965/970, including AutoOn hours/minutes.
-SETTINGS_900_LIGHT: tuple[SettingDescriptor, ...] = (
-    SettingDescriptor(102, "water_hardness", "Water hardness", _HARDNESS_OPTIONS),
-    SettingDescriptor(103, "off_rinse", "Off-rinse", _OFF_ON_OPTIONS),
-    SettingDescriptor(104, "save_energy", "Save energy", _OFF_ON_OPTIONS),
-    SettingDescriptor(105, "tank_light", "Tank light", _OFF_ON_OPTIONS),
-    SettingDescriptor(106, "tank_light_color", "Tank light color", _TANK_LIGHT_COLOR_900_OPTIONS),
-    SettingDescriptor(107, "tank_light_brightness", "Tank light brightness", _TANK_LIGHT_BRIGHTNESS_900_OPTIONS),
-    SettingDescriptor(108, "touch_lock", "Touch lock", _OFF_ON_OPTIONS),
-    SettingDescriptor(109, "auto_off", "Auto-off", _AUTO_OFF_9XX_OPTIONS),
-    SettingDescriptor(110, "auto_on_deactivated", "Auto-on deactivated", _OFF_ON_OPTIONS),
-    # Hours / minutes for AutoOn time. No options list — numeric.
-    SettingDescriptor(111, "auto_on_hours", "Auto-on hours"),
-    SettingDescriptor(112, "auto_on_minutes", "Auto-on minutes"),
-)
-
-# Physical 920/930: save-energy and AutoOn without accent controls.
-SETTINGS_900: tuple[SettingDescriptor, ...] = (
-    SettingDescriptor(102, "water_hardness", "Water hardness", _HARDNESS_OPTIONS),
-    SettingDescriptor(104, "save_energy", "Save energy", _OFF_ON_OPTIONS),
-    SettingDescriptor(109, "auto_off", "Auto-off", _AUTO_OFF_9XX_OPTIONS),
-    SettingDescriptor(110, "auto_on_deactivated", "Auto-on deactivated", _OFF_ON_OPTIONS),
-    SettingDescriptor(111, "auto_on_hours", "Auto-on hours"),
-    SettingDescriptor(112, "auto_on_minutes", "Auto-on minutes"),
-)
-
-
-
-# 900 / 900-Light family — 21 counters (recipe 200..208 + cumulative
-# 209..221), maintenance gauges, 101 dependency.
-STATS_900: tuple[StatDescriptor, ...] = (
-    _count(200, "espresso", "Espresso"),
-    _count(201, "coffee", "Coffee"),
-    _count(202, "americano", "Americano"),
-    _count(203, "cappuccino", "Cappuccino"),
-    _count(204, "caffe_latte", "Caffè latte"),
-    _count(205, "macchiato", "Latte macchiato"),
-    _count(206, "milk", "Milk"),
-    _count(207, "hot_water", "Hot water"),
-    _count(208, "my_coffee", "My coffee"),
-    _count(209, "steam_drinks", "Steam drinks"),
-    _count(210, "powder_coffee", "Powder coffee"),
-    _count(211, "single_cup", "Single cup brews"),
-    _count(212, "double_cup", "Double cup brews"),
-    _count(213, "total_beverages", "Total beverages"),
-    _count(214, "clean_coffee_system", "Clean coffee system", "maintenance"),
-    _count(215, "clean_frother", "Clean frother", "maintenance"),
-    _count(216, "rinse_cycles", "Rinse cycles", "maintenance"),
-    _count(217, "rinse_frother", "Rinse frother", "maintenance"),
-    _count(218, "rinse_filter", "Rinse filter", "maintenance"),
-    _count(219, "filter_changes", "Filter changes", "maintenance"),
-    _count(220, "descaling", "Descaling", "maintenance"),
-    _count(221, "beverages_via_app", "Beverages via app", "maintenance"),
-    _pct(600, "descale_percent", "Descale progress"),
-    _flag(601, "descale_warning", "Descale warning"),
-    _pct(610, "brew_unit_clean_percent", "Brew unit clean progress"),
-    _flag(611, "brew_unit_clean_warning", "Brew unit clean warning"),
-    _pct(620, "frother_clean_percent", "Frother clean progress"),
-    _flag(621, "frother_clean_warning", "Frother clean warning"),
-    _pct(640, "filter_percent", "Filter progress"),
-    _flag(641, "filter_warning", "Filter warning"),
-    _flag(101, "filter_dependency", "Filter dependency"),
-)
-
-# 900-Light shares the same stats table as 900 (same hardware counter
-# set on both variants).
-STATS_900_LIGHT: tuple[StatDescriptor, ...] = STATS_900
+SETTINGS_900, STATS_900 = nivona_registers("900")
+SETTINGS_900_LIGHT, STATS_900_LIGHT = nivona_registers("900-light")
 
 
 # Keep 920/930 separate from the 960/965/970 quantity conversion below.

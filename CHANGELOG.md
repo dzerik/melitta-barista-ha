@@ -2,6 +2,19 @@
 
 All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
+## [Unreleased]
+
+## [0.99.0b5] — 2026-12-17 (beta)
+
+- Add a [debugging guide](https://github.com/dzerik/melitta-barista-ha/blob/v0.99.0b5/docs/DEBUGGING.md) for Nivona and Melitta testers covering passive captures, status comparisons and sharing a small, reviewed report.
+- Hide observed commands or individual replies while keeping their counts in the BLE monitor and recent frame journal. Group verified Melitta recipe fragments and display the stored drink and portions.
+- Share a validated YAML catalog across the BLE protocol, machine settings, statistics and debugger. Resolve Melitta Auto Off codes with the active firmware and honor Nivona register exclusions in the trace.
+- Edit HR and HW requests as form fields or application-layer hex in the BLE debugger. Inspect the byte ranges, load a captured request and verify the server preview before a confirmed write.
+- Add a Debug tools tab with schema-based YAML completion, a separate BLE debugger and a live, filterable frame journal. Expand an HX code sequence to inspect each position for Melitta or Nivona.
+- Let Melitta administrators try the YAML editor with a recorded NIVO 8112 cycle in Debug tools. The demo runs without saving edits or contacting the machine.
+- Show decoded status, known register values and acknowledgements next to raw BLE notifications in Debug tools for Melitta and Nivona.
+- Move Nivona model bindings and incoming status maps into a bundled YAML catalog. Administrators can validate a local display profile, compare it against recent or imported HX frames, export a report and restore defaults. Local edits leave BLE commands and automatic confirmations unchanged.
+
 ## [0.99.0b3] — 2026-12-17 (beta)
 
 - Show brewing, grinding, extraction, brewing unit rinsing and busy states on NIVO 8101, 8103, 8107, 8111, 8112, 8113, 8115, 8117 and 8141. Status-only models receive no command capabilities. Decode the abort message according to the machine's board (#90).

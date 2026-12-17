@@ -14,6 +14,7 @@ import json
 import logging
 import pathlib
 import re
+import struct
 import time
 from collections import deque
 from collections.abc import Mapping
@@ -29,6 +30,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 
 from . import debug_ws
+from .status_editor import display_status, ws_status_profile
 from .ai_recipes import LLM_TIMEOUT
 from .const import (
     API_VERSION,
@@ -128,7 +130,7 @@ def _build_status_payload(client) -> dict[str, Any]:
     if client is None:
         return {"available": False}
 
-    status = client.status
+    status = display_status(client)
     caps = client.capabilities
     machine_type = client.machine_type
 
@@ -183,8 +185,8 @@ def _build_status_payload(client) -> dict[str, Any]:
             # normalizes per-family raw codes into MachineProcess), and
             # awaiting_confirmation mirrors the awaiting_confirmation
             # binary sensor so the wizard can surface machine prompts.
-            "is_brewing": bool(status.is_brewing),
-            "awaiting_confirmation": status.manipulation in PROMPT_MANIPULATIONS,
+            "is_brewing": bool(client.status.is_brewing),
+            "awaiting_confirmation": client.status.manipulation in PROMPT_MANIPULATIONS,
         }
         if status.process_label_key:
             payload["status"]["process_label_key"] = status.process_label_key
@@ -475,6 +477,48 @@ def _ws_vocab_get(hass: HomeAssistant, connection, msg) -> None:
 # ── /diagnostics ────────────────────────────────────────────────────────
 
 
+def _recent_frames(client) -> list[dict]:
+    """Render verified replies on their final notification, retaining raw previews."""
+    rows = []
+    for frame in getattr(client, "_recent_frames", []):
+        row = dict(frame)
+        decoded = []
+        for reply in row.pop("_replies", ()):
+            if "wire_size" in reply:
+                reply = dict(reply)
+                row["wire_size"] = reply.pop("wire_size")
+            if reply["cmd"] == "HC":
+                identity = configured_recipe_identity(reply["recipe_type"]) or {}
+                decoded.append({
+                    **reply, "name": identity.get("name"), "name_key": identity.get("name_key"),
+                    "components": [
+                        {**c, "process": _process_name(c["process_code"]), "shots": _SHOTS_NAMES.get(c["shots_code"])}
+                        for c in reply["components"]
+                    ],
+                })
+                continue
+            if reply["cmd"] != "HX":
+                decoded.append(reply)
+                continue
+            data = bytes.fromhex(reply["hex"])
+            native = client.brand.parse_status(reply["family"], data, status_profile_key=reply["profile"])
+            status = display_status(client, native)
+            layout = ">hhhh" if client.brand.brand_slug == "nivona" else ">hhBBh"
+            decoded.append({
+                "cmd": "HX", "codes": list(struct.unpack(layout, data)),
+                "process": status.process.name if status.process is not None else None,
+                "phase": status.sub_process.name if status.sub_process is not None else None,
+                "care": status.maintenance_label, "message": status.message_key,
+                "action": status.manipulation.name if status.manipulation else None,
+                "info": [flag.name for flag in type(status.info_messages) if status.info_messages & flag],
+                "progress": status.progress, "local": status is not native,
+            })
+        if decoded:
+            row["decoded"] = decoded
+        rows.append(row)
+    return rows
+
+
 @callback
 def _ws_diagnostics(hass: HomeAssistant, connection, msg) -> None:
     """Return diagnostic snapshot: recent errors, recent frames, transport info."""
@@ -508,7 +552,7 @@ def _ws_diagnostics(hass: HomeAssistant, connection, msg) -> None:
         "ble_connect_timeout": getattr(client, "_ble_connect_timeout", None),
         "frame_timeout": getattr(client, "_frame_timeout", None),
         "recent_errors": list(getattr(client, "_recent_errors", [])),
-        "recent_frames": list(getattr(client, "_recent_frames", [])),
+        "recent_frames": _recent_frames(client),
     }
     _send_versioned(connection, msg["id"], payload)
 
@@ -2290,6 +2334,7 @@ def async_register_panel_websocket(hass: HomeAssistant) -> None:
         return
 
     debug_ws.register_commands(hass)
+    async_register_command(hass, ws_status_profile)
     async_register_command(hass, _ws_api_info)
     async_register_command(hass, _wrap_sync_with_schema(_ws_status, _STATUS_SCHEMA))
     async_register_command(

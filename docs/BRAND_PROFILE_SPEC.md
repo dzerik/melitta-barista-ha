@@ -317,6 +317,52 @@ skip when empty.
 
 ---
 
+### Nivona incoming status catalog
+
+`brands/nivona/status.yaml` binds model prefixes to families or status-only
+profiles. Quote model numbers to preserve leading zeroes. A family supplies
+the default profile. A model may specify a more precise one. A model with
+only a profile has no command family.
+
+Each profile maps incoming HX process, phase and message codes to a fixed
+vocabulary. `status.schema.json` defines the editable document and valid
+tokens. The parser accepts signed 16-bit decimal codes and reserves message
+zero for the absence of a message. The decoder still owns conditional phase
+rules, maintenance transitions and progress scales.
+
+Keep outgoing commands, capability checks and automatic confirmations on the
+bundled decoder. Local edits affect the displayed readings and offline
+comparisons only. When adding a binding, include a regression test for
+neighboring models and any status-only variants.
+
+### Bundled command and register metadata
+
+`custom_components/melitta_barista/protocol_catalog.yaml` describes application
+payload sizes, option sets, Melitta controls and cup counters, and Nivona
+settings and statistics. It ships with the integration. On import,
+`protocol_catalog.py` rejects duplicate keys, invalid ranges, conflicting
+registers and missing references. The loader derives the existing platform
+descriptors and preserves their display order and entity identities.
+
+- Use decimal register IDs. Quote boolean-like YAML labels such as `'off'`,
+  numeric strings, model prefixes and family names. Keep sparse option codes
+  in display order. A timer variant can replace the last label for a known
+  firmware build. An unknown build hides that choice.
+- Each Nivona family lists ordered statistic groups and a mapping of settings.
+  Settings require explicit `access` (`ro` or `rw`). Mark uncertain settings
+  `is_verified: false` and `access: ro`. The client checks the active model
+  before use. `exclude_settings` removes specific IDs for a model, and
+  `extra_statistics` adds a named group to one model. Model prefixes must
+  resolve to that family in the bundled status bindings.
+- A command's `tx` and `rx` sizes exclude its opcode and transport envelope.
+  Only HR and HW declare a manual request layout. The typed codec, client
+  validation and per-session confirmation remain in Python. Adding a shape
+  cannot register a new manual command. The admin editor is scoped to the
+  separate incoming status profile.
+
+Run `tests/test_protocol_catalog.py` and the debugger and UI contract suites
+when editing these tables. Include a sibling model in override tests.
+
 ## 3. How to add a new brand
 
 ### Step 1 — create the package
@@ -325,9 +371,8 @@ skip when empty.
 brands/<vendor>/
   __init__.py              # YourProfile class + module-level helpers
   _crypto.py               # RC4 key + HU table constants (if brand-wide)
-  _options.py              # setting-option enums (optional)
+  _options.py              # option tokens and numeric ranges (optional)
   _registers.py            # register bases + address helpers (if brand has them)
-  _stats_helpers.py        # _count / _pct / _flag factories (optional)
   _prefixes.py             # serial-prefix → family map (if multiple families)
   _family_<key>.py         # one per family, exporting CAPABILITIES + EXPORTS dict
 ```

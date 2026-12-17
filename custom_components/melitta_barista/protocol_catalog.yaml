@@ -1,0 +1,454 @@
+# Bundled protocol metadata. Only HR/HW are eligible for manual operations.
+# Sizes exclude the ASCII opcode, transport envelope and optional session prefix.
+version: 1
+commands:
+  A:  {rx: 0, encrypted: false}
+  N:  {rx: 0, encrypted: false}
+  HA: {tx: 2, rx: 66}
+  HB: {tx: 66}
+  HC: {tx: 2, rx: 66}
+  HD: {tx: 2}
+  HE: {tx: 18}
+  HJ: {tx: 66}
+  HR: {tx: 2, rx: 6, request: [register]}
+  HW: {tx: 6, request: [register, value]}
+  HV: {tx: 0, rx: 11}
+  HX: {tx: 0, rx: 8}
+  HY: {tx: 4}
+  HZ: {tx: 4}
+  HU: {tx: 6, rx: 8}
+  HI: {tx: 0, rx: 10}
+  HF: {rx: 16}
+  HL: {tx: 0, rx: 20}
+  HQ: {rx: 15}
+  HP: {rx: 14}
+
+# Ordered wire values. Quoted labels preserve numeric strings and YAML booleans.
+options:
+  switch: {0: 'off', 1: 'on'}
+  melitta_brew_temperature: {0: low, 1: normal, 2: high}
+  melitta_water_hardness: {1: soft, 2: medium, 3: hard, 4: very_hard}
+  melitta_energy_saving: {0: 3 min, 1: 30 min, 2: 1 h, 3: 2 h, 4: 4 h}
+  melitta_auto_off_after: {0: 9 min, 1: 30 min, 2: 1 h, 3: 4 h, 4: 8 h, 5: 'Off'}
+  water_hardness_600: {0: soft, 1: medium, 2: hard, 3: very hard}
+  temperature_600: {0: normal, 1: high, 2: max, 3: individual}
+  auto_off_600: {0: 10 min, 1: 30 min, 2: 1 h, 3: 2 h, 4: 4 h, 5: 6 h, 6: 8 h, 7: 10 h, 8: 12 h, 9: 'off'}
+  profile_600: {0: dynamic, 1: constant, 2: intense, 3: individual}
+  auto_off_700: {0: 10 min, 1: 30 min, 2: 1 h, 3: 2 h, 4: 4 h, 5: 6 h, 6: 8 h, 7: 10 h, 8: 12 h}
+  auto_off_900: {0: 10 min, 1: 30 min, 2: 1 h, 3: 2 h, 4: 4 h, 5: 6 h, 6: 8 h, 7: 10 h, 8: 12 h, 9: 14 h, 10: 16 h}
+  tank_light_color_900_light: {0: red, 1: orange, 2: yellow, 3: green, 4: cyan, 5: blue, 6: magenta, 7: white, 8: rainbow}
+  tank_light_brightness_900_light: {0: low, 1: medium, 2: high}
+  milk_temperature_1030: {0: high, 1: max, 2: individual}
+  auto_off_1040: {0: 10 min, 1: 30 min, 2: 1 h, 3: 2 h, 4: 4 h, 5: 6 h, 6: 8 h, 7: 10 h, 8: 12 h, 9: 14 h}
+  profile_1040: {0: dynamic, 1: constant, 2: intense, 3: quick, 4: individual}
+  milk_temperature_1040: {0: normal, 1: high, 2: hot, 3: max, 4: individual}
+  milk_foam_temperature_1040: {0: warm, 1: max, 2: individual}
+  power_on_frother_time_1040: {0: 10 min, 1: 20 min, 2: 30 min, 3: 40 min}
+  language_9101: {1: EN, 2: DE, 3: FR, 4: IT, 5: ES, 6: PT, 7: PL, 8: NL, 9: RU, 10: CS, 11: SV, 12: ET, 13: HU, 14: DA, 15: LT, 16: LV, 17: SK, 18: 'NO', 19: FI, 20: UK, 21: KO}
+  easy_clean_after_minutes_9101: {5: 5 min, 10: 10 min, 20: 20 min, 30: 30 min, 40: 40 min}
+  auto_off_9101: {10: 10 min, 30: 30 min, 60: 1 h, 120: 2 h, 240: 4 h, 360: 6 h, 480: 8 h, 600: 10 h, 720: 12 h}
+  water_hardness_9101: {0: very soft, 1: soft, 2: medium, 3: hard}
+  big_picture_mode_9101: {0: small, 1: large}
+  brew_unit_wash_interval_9101: {0: 'off', 1: '25', 2: '50', 3: '100', 4: '150'}
+  tank_light_color_9101: {14: Aqua, 12: Blue, 13: Fuchsia, 10: Lime, 16: Orange, 9: Red, 128: Spectrum, 15: White, 11: Yellow}
+  tank_light_brightness_9101: {1: low, 2: medium, 3: high}
+
+melitta:
+  # IDs are shared with MachineSettingId. Preserve the entity display order.
+  settings:
+    16: {setting: auto_bean_select, control: switch, group: brew, name: Auto Bean Select, icon: 'mdi:grain', ts_only: true, options: switch}
+    22: {setting: brew_temperature, control: number, group: brew, name: Brew Temperature, icon: 'mdi:thermometer', min: 0, max: 2, step: 1, display: slider, levels: melitta_brew_temperature}
+    11: {setting: water_hardness, control: number, group: water, name: Water Hardness, icon: 'mdi:water-opacity', min: 1, max: 4, step: 1, display: slider, levels: melitta_water_hardness}
+    91: {setting: filter, control: number, group: water, name: Filter, icon: 'mdi:filter-outline', min: 0, max: 1, step: 1, display: slider, levels: switch}
+    18: {setting: rinsing_disabled, control: switch, group: water, name: Rinsing Disabled, icon: 'mdi:water-off', options: switch}
+    12: {setting: energy_saving, control: select, group: power, name: Energy Saving, options: melitta_energy_saving, icon: 'mdi:leaf'}
+    13: {setting: auto_off_after, control: select, group: power, name: Auto Off After, options: melitta_auto_off_after, icon: 'mdi:timer-off-outline'}
+    15: {setting: language, control: number, group: system, name: Language, icon: 'mdi:translate', min: 0, max: 15, step: 1, display: box}
+  # Hide the final choice if the build following the model ID is unknown.
+  timer_variants:
+    13: {build: 21008, code: 5, label: 16 h}
+  counter_base: 100
+  total_cups: 150
+  cups:
+    0: Espresso
+    1: Ristretto
+    2: Lungo
+    3: Espresso Doppio
+    4: Ristretto Doppio
+    5: Café Crème
+    6: Café Crème Doppio
+    7: Americano
+    8: Americano Extra
+    9: Long Black
+    10: Red Eye
+    11: Black Eye
+    12: Dead Eye
+    13: Cappuccino
+    14: Espresso Macchiato
+    15: Caffè Latte
+    16: Café au Lait
+    17: Flat White
+    18: Latte Macchiato
+    19: Latte Macchiato Extra
+    20: Latte Macchiato Triple
+    21: Milk
+    22: Milk Froth
+    23: Hot Water
+
+nivona:
+  # Statistic groups are ordered. Duplicate register IDs in a family are invalid.
+  statistics:
+    counts_600:
+      200: {key: espresso, title: Espresso, unit: count, is_diagnostic: false}
+      201: {key: coffee, title: Coffee, unit: count, is_diagnostic: false}
+      203: {key: americano, title: Americano, unit: count, is_diagnostic: false}
+      204: {key: cappuccino, title: Cappuccino, unit: count, is_diagnostic: false}
+      206: {key: milk, title: Milk, unit: count, is_diagnostic: false}
+      207: {key: hot_water, title: Hot water, unit: count, is_diagnostic: false}
+      208: {key: my_coffee, title: My coffee, unit: count, is_diagnostic: false}
+    care_600:
+      600: {key: descale_percent, title: Descaling progress, unit: '%'}
+      601: {key: descale_warning, title: Descaling warning}
+      610: {key: brew_unit_clean_percent, title: Brewing unit cleaning progress, unit: '%'}
+      611: {key: brew_unit_clean_warning, title: Brewing unit cleaning warning}
+      620: {key: frother_clean_percent, title: Frother cleaning progress, unit: '%'}
+      621: {key: frother_clean_warning, title: Frother cleaning warning}
+      640: {key: filter_percent, title: Filter progress, unit: '%'}
+      641: {key: filter_warning, title: Filter warning}
+      105: {key: filter_dependency, title: Filter dependency}
+    counts_700:
+      200: {key: espresso, title: Espresso, unit: count, is_diagnostic: false}
+      201: {key: cream, title: Cream, unit: count, is_diagnostic: false}
+      202: {key: lungo, title: Lungo, unit: count, is_diagnostic: false}
+      203: {key: americano, title: Americano, unit: count, is_diagnostic: false}
+      204: {key: cappuccino, title: Cappuccino, unit: count, is_diagnostic: false}
+      205: {key: latte_macchiato, title: Latte macchiato, unit: count, is_diagnostic: false}
+      206: {key: milk, title: Milk, unit: count, is_diagnostic: false}
+      207: {key: hot_water, title: Hot water, unit: count, is_diagnostic: false}
+      208: {key: my_coffee, title: My coffee, unit: count, is_diagnostic: false}
+      209: {key: steam_drinks, title: Steam drinks, unit: count, is_diagnostic: false}
+      210: {key: powder_coffee, title: Powder coffee, unit: count, is_diagnostic: false}
+      211: {key: single_cup, title: Single cup brews, unit: count, is_diagnostic: false}
+      212: {key: double_cup, title: Double cup brews, unit: count, is_diagnostic: false}
+      213: {key: total_beverages, title: Total beverages, unit: count, is_diagnostic: false}
+      214: {key: clean_coffee_system, title: Clean coffee system, unit: count}
+      215: {key: clean_frother, title: Clean frother, unit: count}
+      216: {key: rinse_cycles, title: Rinse cycles, unit: count}
+      217: {key: rinse_frother, title: Rinse frother, unit: count}
+      218: {key: rinse_filter, title: Rinse filter, unit: count}
+      219: {key: filter_changes, title: Filter changes, unit: count}
+      220: {key: descaling, title: Descaling, unit: count}
+      221: {key: beverages_via_app, title: Beverages via app, unit: count}
+    counts_79x:
+      200: {key: espresso, title: Espresso, unit: count, is_diagnostic: false}
+      201: {key: coffee, title: Coffee, unit: count, is_diagnostic: false}
+      202: {key: americano, title: Americano, unit: count, is_diagnostic: false, entity_key: lungo}
+      203: {key: cappuccino, title: Cappuccino, unit: count, is_diagnostic: false, entity_key: americano}
+      205: {key: latte_macchiato, title: Latte macchiato, unit: count, is_diagnostic: false}
+      206: {key: milk, title: Milk, unit: count, is_diagnostic: false}
+      207: {key: hot_water, title: Hot water, unit: count, is_diagnostic: false}
+      208: {key: my_coffee, title: My coffee, unit: count, is_diagnostic: false}
+      209: {key: steam_drinks, title: Steam drinks, unit: count, is_diagnostic: false, value_mask: 65535}
+      210: {key: powder_coffee, title: Powder coffee, unit: count, is_diagnostic: false, value_mask: 65535}
+      211: {key: single_coffee_brews, title: Single coffee brews, unit: count, is_diagnostic: false, entity_key: single_cup}
+      212: {key: double_cup, title: Double cup brews, unit: count, is_diagnostic: false}
+      213: {key: total_coffee_brews, title: Total coffee brews, unit: count, is_diagnostic: false, entity_key: total_beverages}
+      214: {key: clean_coffee_system, title: Clean coffee system, unit: count, value_mask: 65535}
+      215: {key: clean_frother, title: Clean frother, unit: count, value_mask: 65535}
+      216: {key: rinse_cycles, title: Rinse cycles, unit: count}
+      217: {key: rinse_frother, title: Rinse frother, unit: count}
+      218: {key: rinse_filter, title: Rinse filter, unit: count}
+      219: {key: filter_changes, title: Filter changes, unit: count, value_mask: 65535}
+      220: {key: descaling, title: Descaling, unit: count, value_mask: 65535}
+      221: {key: beverages_via_app, title: Beverages via app, unit: count}
+    care_79x:
+      600: {key: descale_percent, title: Descaling progress}
+      601: {key: descale_warning, title: Descaling warning}
+      610: {key: brew_unit_clean_percent, title: Brewing unit cleaning progress}
+      611: {key: brew_unit_clean_warning, title: Brewing unit cleaning warning}
+      620: {key: frother_clean_percent, title: Frother cleaning progress}
+      621: {key: frother_clean_warning, title: Frother cleaning warning}
+      640: {key: filter_percent, title: Filter progress}
+      641: {key: filter_warning, title: Filter warning}
+      105: {key: filter_dependency, title: Filter dependency}
+    counts_900:
+      200: {key: espresso, title: Espresso, unit: count, is_diagnostic: false}
+      201: {key: coffee, title: Coffee, unit: count, is_diagnostic: false}
+      202: {key: americano, title: Americano, unit: count, is_diagnostic: false}
+      203: {key: cappuccino, title: Cappuccino, unit: count, is_diagnostic: false}
+      204: {key: caffe_latte, title: Caffè latte, unit: count, is_diagnostic: false}
+      205: {key: macchiato, title: Latte macchiato, unit: count, is_diagnostic: false}
+      206: {key: milk, title: Milk, unit: count, is_diagnostic: false}
+      207: {key: hot_water, title: Hot water, unit: count, is_diagnostic: false}
+      208: {key: my_coffee, title: My coffee, unit: count, is_diagnostic: false}
+      209: {key: steam_drinks, title: Steam drinks, unit: count, is_diagnostic: false}
+      210: {key: powder_coffee, title: Powder coffee, unit: count, is_diagnostic: false}
+      211: {key: single_cup, title: Single cup brews, unit: count, is_diagnostic: false}
+      212: {key: double_cup, title: Double cup brews, unit: count, is_diagnostic: false}
+      213: {key: total_beverages, title: Total beverages, unit: count, is_diagnostic: false}
+      214: {key: clean_coffee_system, title: Clean coffee system, unit: count}
+      215: {key: clean_frother, title: Clean frother, unit: count}
+      216: {key: rinse_cycles, title: Rinse cycles, unit: count}
+      217: {key: rinse_frother, title: Rinse frother, unit: count}
+      218: {key: rinse_filter, title: Rinse filter, unit: count}
+      219: {key: filter_changes, title: Filter changes, unit: count}
+      220: {key: descaling, title: Descaling, unit: count}
+      221: {key: beverages_via_app, title: Beverages via app, unit: count}
+    care_900:
+      600: {key: descale_percent, title: Descale progress, unit: '%'}
+      601: {key: descale_warning, title: Descale warning}
+      610: {key: brew_unit_clean_percent, title: Brew unit clean progress, unit: '%'}
+      611: {key: brew_unit_clean_warning, title: Brew unit clean warning}
+      620: {key: frother_clean_percent, title: Frother clean progress, unit: '%'}
+      621: {key: frother_clean_warning, title: Frother clean warning}
+      640: {key: filter_percent, title: Filter progress, unit: '%'}
+      641: {key: filter_warning, title: Filter warning}
+      101: {key: filter_dependency, title: Filter dependency}
+    counts_1030:
+      200: {key: espresso, title: Espresso, unit: count, is_diagnostic: false}
+      201: {key: coffee, title: Coffee, unit: count, is_diagnostic: false}
+      202: {key: americano, title: Americano, unit: count, is_diagnostic: false}
+      203: {key: cappuccino, title: Cappuccino, unit: count, is_diagnostic: false}
+      204: {key: caffe_latte, title: Caffè latte, unit: count, is_diagnostic: false}
+      205: {key: macchiato, title: Latte macchiato, unit: count, is_diagnostic: false}
+      206: {key: warm_milk, title: Warm milk, unit: count, is_diagnostic: false}
+      207: {key: hot_milk, title: Hot milk, unit: count, is_diagnostic: false}
+      208: {key: milk_foam, title: Milk foam, unit: count, is_diagnostic: false}
+      209: {key: hot_water, title: Hot water, unit: count, is_diagnostic: false}
+      210: {key: my_coffee, title: My coffee, unit: count, is_diagnostic: false}
+      211: {key: steam_drinks, title: Steam drinks, unit: count, is_diagnostic: false}
+      212: {key: powder_coffee, title: Powder coffee, unit: count, is_diagnostic: false}
+      213: {key: single_cup, title: Single cup brews, unit: count, is_diagnostic: false}
+      214: {key: double_cup, title: Double cup brews, unit: count, is_diagnostic: false}
+      215: {key: total_beverages, title: Total beverages, unit: count, is_diagnostic: false}
+      216: {key: clean_coffee_system, title: Clean coffee system, unit: count}
+      217: {key: clean_frother, title: Clean frother, unit: count}
+      218: {key: rinse_cycles, title: Rinse cycles, unit: count}
+      219: {key: rinse_frother, title: Rinse frother, unit: count}
+      220: {key: rinse_filter, title: Rinse filter, unit: count}
+      221: {key: filter_changes, title: Filter changes, unit: count}
+      222: {key: descaling, title: Descaling, unit: count}
+      223: {key: beverages_via_app, title: Beverages via app, unit: count}
+      224: {key: beverages_via_kanne, title: Beverages via Kanne (experimental), unit: count}
+    counts_1040:
+      200: {key: espresso, title: Espresso, unit: count, is_diagnostic: false}
+      201: {key: coffee, title: Coffee, unit: count, is_diagnostic: false}
+      202: {key: americano, title: Americano, unit: count, is_diagnostic: false}
+      203: {key: cappuccino, title: Cappuccino, unit: count, is_diagnostic: false}
+      204: {key: caffe_latte, title: Caffè latte, unit: count, is_diagnostic: false}
+      205: {key: macchiato, title: Latte macchiato, unit: count, is_diagnostic: false}
+      206: {key: warm_milk, title: Warm milk, unit: count, is_diagnostic: false}
+      208: {key: milk_foam, title: Milk foam, unit: count, is_diagnostic: false}
+      209: {key: hot_water, title: Hot water, unit: count, is_diagnostic: false}
+      210: {key: my_coffee, title: My coffee, unit: count, is_diagnostic: false}
+      211: {key: steam_drinks, title: Steam drinks, unit: count, is_diagnostic: false}
+      212: {key: powder_coffee, title: Powder coffee, unit: count, is_diagnostic: false}
+      213: {key: single_cup, title: Single cup brews, unit: count, is_diagnostic: false}
+      214: {key: double_cup, title: Double cup brews, unit: count, is_diagnostic: false}
+      215: {key: total_beverages, title: Total beverages, unit: count, is_diagnostic: false}
+      216: {key: clean_coffee_system, title: Clean coffee system, unit: count}
+      217: {key: clean_frother, title: Clean frother, unit: count}
+      218: {key: rinse_cycles, title: Rinse cycles, unit: count}
+      219: {key: rinse_frother, title: Rinse frother, unit: count}
+      220: {key: rinse_filter, title: Rinse filter, unit: count}
+      221: {key: filter_changes, title: Filter changes, unit: count}
+      222: {key: descaling, title: Descaling, unit: count}
+      223: {key: beverages_via_app, title: Beverages via app, unit: count}
+      224: {key: beverages_via_kanne, title: Beverages via Kanne (experimental), unit: count}
+    counts_8000:
+      200: {key: espresso, title: Espresso, unit: count, is_diagnostic: false}
+      201: {key: coffee, title: Coffee, unit: count, is_diagnostic: false}
+      202: {key: americano, title: Americano, unit: count, is_diagnostic: false}
+      203: {key: cappuccino, title: Cappuccino, unit: count, is_diagnostic: false}
+      204: {key: caffe_latte, title: Caffè latte, unit: count, is_diagnostic: false}
+      205: {key: macchiato, title: Latte macchiato, unit: count, is_diagnostic: false}
+      206: {key: hot_milk, title: Hot milk, unit: count, is_diagnostic: false}
+      207: {key: hot_water, title: Hot water, unit: count, is_diagnostic: false}
+      208: {key: my_coffee, title: My coffee, unit: count, is_diagnostic: false}
+      209: {key: steam_drinks, title: Steam drinks, unit: count, is_diagnostic: false}
+      210: {key: powder_coffee, title: Powder coffee, unit: count, is_diagnostic: false}
+      211: {key: grinding_count, title: Grinding count, unit: count}
+      212: {key: reserve_count, title: Reserve count, unit: count}
+      213: {key: total_beverages, title: Total beverages, unit: count, is_diagnostic: false}
+      214: {key: clean_coffee_system, title: Clean coffee system, unit: count}
+      215: {key: clean_frother, title: Clean frother, unit: count}
+      216: {key: rinse_cycles, title: Rinse cycles, unit: count}
+      219: {key: filter_changes, title: Filter changes, unit: count}
+      220: {key: descaling, title: Descaling, unit: count}
+      221: {key: beverages_via_app, title: Beverages via app, unit: count}
+    care_8000:
+      600: {key: descale_percent, title: Descale progress, unit: '%'}
+      601: {key: descale_warning, title: Descale warning}
+      602: {key: descale_status, title: Descale status}
+      610: {key: brew_unit_clean_percent, title: Brew unit clean progress, unit: '%'}
+      611: {key: brew_unit_clean_warning, title: Brew unit clean warning}
+      620: {key: frother_clean_percent, title: Frother clean progress, unit: '%'}
+      621: {key: frother_clean_warning, title: Frother clean warning}
+      630: {key: frother_rinse_needed, title: Frother rinse needed}
+      640: {key: filter_percent, title: Filter progress, unit: '%'}
+      641: {key: filter_warning, title: Filter warning}
+      642: {key: filter_dependency, title: Filter dependency}
+    counts_9101:
+      200: {key: coffee, title: Coffee, unit: count, is_diagnostic: false}
+      201: {key: espresso, title: Espresso, unit: count, is_diagnostic: false}
+      202: {key: americano, title: Americano, unit: count, is_diagnostic: false}
+      203: {key: caffe_latte, title: Caffe latte, unit: count, is_diagnostic: false}
+      204: {key: cappuccino, title: Cappuccino, unit: count, is_diagnostic: false}
+      205: {key: espresso_macchiato, title: Espresso macchiato, unit: count, is_diagnostic: false}
+      206: {key: flat_white, title: Flat white, unit: count, is_diagnostic: false}
+      207: {key: latte_macchiato, title: Latte macchiato, unit: count, is_diagnostic: false}
+      208: {key: hot_milk, title: Hot milk, unit: count, is_diagnostic: false}
+      209: {key: hot_water, title: Hot water, unit: count, is_diagnostic: false}
+      210: {key: chilled_coffee, title: Chilled coffee, unit: count, is_diagnostic: false}
+      211: {key: chilled_espresso, title: Chilled espresso, unit: count, is_diagnostic: false}
+      212: {key: chilled_americano, title: Chilled americano, unit: count, is_diagnostic: false}
+      213: {key: total_beverages, title: Total beverages, unit: count, is_diagnostic: false}
+      214: {key: one_cup, title: One cup, unit: count, is_diagnostic: false}
+      215: {key: two_cups, title: Two cups, unit: count, is_diagnostic: false}
+      216: {key: powder, title: Powder, unit: count, is_diagnostic: false}
+      217: {key: with_milk, title: With milk, unit: count, is_diagnostic: false}
+      218: {key: two_cups_with_milk, title: Two cups with milk, unit: count, is_diagnostic: false}
+      219: {key: with_coffee, title: With coffee, unit: count, is_diagnostic: false}
+      220: {key: two_cups_with_coffee, title: Two cups with coffee, unit: count, is_diagnostic: false}
+      221: {key: with_water, title: With water, unit: count, is_diagnostic: false}
+      222: {key: two_cups_with_water, title: Two cups with water, unit: count, is_diagnostic: false}
+      223: {key: quick_coffee, title: Quick coffee, unit: count, is_diagnostic: false}
+      224: {key: quick_espresso, title: Quick espresso, unit: count, is_diagnostic: false}
+      225: {key: quick_cappuccino, title: Quick cappuccino, unit: count, is_diagnostic: false}
+      226: {key: dynamic_coffee, title: Dynamic coffee, unit: count, is_diagnostic: false}
+      227: {key: dynamic_espresso, title: Dynamic espresso, unit: count, is_diagnostic: false}
+      228: {key: dynamic_cappuccino, title: Dynamic cappuccino, unit: count, is_diagnostic: false}
+      229: {key: constant_coffee, title: Constant coffee, unit: count, is_diagnostic: false}
+      230: {key: constant_espresso, title: Constant espresso, unit: count, is_diagnostic: false}
+      231: {key: constant_cappuccino, title: Constant cappuccino, unit: count, is_diagnostic: false}
+      232: {key: harmonic_coffee, title: Harmonic coffee, unit: count, is_diagnostic: false}
+      233: {key: harmonic_espresso, title: Harmonic espresso, unit: count, is_diagnostic: false}
+      234: {key: harmonic_cappuccino, title: Harmonic cappuccino, unit: count, is_diagnostic: false}
+      235: {key: intense_coffee, title: Intense coffee, unit: count, is_diagnostic: false}
+      236: {key: intense_espresso, title: Intense espresso, unit: count, is_diagnostic: false}
+      237: {key: intense_cappuccino, title: Intense cappuccino, unit: count, is_diagnostic: false}
+      238: {key: remote_starts, title: Remote starts, unit: count, is_diagnostic: false}
+      240: {key: brewing_operations, title: Brewing operations, unit: count, is_diagnostic: false}
+      241: {key: water_operations, title: Water operations, unit: count, is_diagnostic: false}
+      242: {key: steam_operations, title: Steam operations, unit: count, is_diagnostic: false}
+      243: {key: powder_operations, title: Powder operations, unit: count, is_diagnostic: false}
+      244: {key: milling_operations, title: Milling operations, unit: count, is_diagnostic: false}
+    care_9101:
+      600: {key: descale_percent, title: Descale progress, unit: '%'}
+      610: {key: brew_unit_clean_percent, title: Brew unit clean progress, unit: '%'}
+      620: {key: frother_clean_percent, title: Frother clean progress, unit: '%'}
+      640: {key: filter_percent, title: Filter progress, unit: '%'}
+      650: {key: brew_unit_wash_percent, title: Brew unit wash progress, unit: '%'}
+    additional_778:
+      630: {key: frother_rinse_warning, title: Frother rinse required}
+      642: {key: care_flag_642, title: Care flag 642}
+  # Numeric settings use the existing hour/minute ranges. All access is explicit.
+  families:
+    '600':
+      statistics: [counts_600, care_600]
+      settings:
+        101: {key: water_hardness, title: Water hardness, options: water_hardness_600, access: rw}
+        102: {key: temperature, title: Temperature, options: temperature_600, access: rw}
+        103: {key: off_rinse, title: Off-rinse, options: switch, access: rw}
+        104: {key: auto_off, title: Auto-off, options: auto_off_600, access: rw}
+        106: {key: profile, title: Profile, options: profile_600, access: rw}
+    '700':
+      statistics: [counts_700, care_600]
+      extra_statistics: {'778': additional_778}
+      exclude_settings: {'758': [106]}
+      settings:
+        101: {key: water_hardness, title: Water hardness, options: water_hardness_600, access: rw}
+        102: {key: temperature, title: Temperature, options: temperature_600, access: rw}
+        103: {key: off_rinse, title: Off-rinse, options: switch, access: rw}
+        104: {key: auto_off, title: Auto-off, options: auto_off_700, access: rw}
+        106: {key: profile, title: Profile, options: profile_600, access: rw}
+    '79x':
+      statistics: [counts_79x, care_79x]
+      settings:
+        101: {key: water_hardness, title: Water hardness, options: water_hardness_600, access: rw}
+        102: {key: temperature, title: Temperature, options: temperature_600, access: rw}
+        104: {key: auto_off, title: Auto-off, options: auto_off_700, access: rw}
+        106: {key: profile, title: Profile, options: profile_600, access: rw}
+    '900':
+      statistics: [counts_900, care_900]
+      settings:
+        102: {key: water_hardness, title: Water hardness, options: water_hardness_600, access: rw}
+        104: {key: save_energy, title: Save energy, options: switch, access: rw}
+        109: {key: auto_off, title: Auto-off, options: auto_off_900, access: rw}
+        110: {key: auto_on_deactivated, title: Auto-on deactivated, options: switch, access: rw}
+        111: {key: auto_on_hours, title: Auto-on hours, access: rw}
+        112: {key: auto_on_minutes, title: Auto-on minutes, access: rw}
+    '900-light':
+      statistics: [counts_900, care_900]
+      settings:
+        102: {key: water_hardness, title: Water hardness, options: water_hardness_600, access: rw}
+        103: {key: off_rinse, title: Off-rinse, options: switch, access: rw}
+        104: {key: save_energy, title: Save energy, options: switch, access: rw}
+        105: {key: tank_light, title: Tank light, options: switch, access: rw}
+        106: {key: tank_light_color, title: Tank light color, options: tank_light_color_900_light, access: rw}
+        107: {key: tank_light_brightness, title: Tank light brightness, options: tank_light_brightness_900_light, access: rw}
+        108: {key: touch_lock, title: Touch lock, options: switch, access: rw}
+        109: {key: auto_off, title: Auto-off, options: auto_off_900, access: rw}
+        110: {key: auto_on_deactivated, title: Auto-on deactivated, options: switch, access: rw}
+        111: {key: auto_on_hours, title: Auto-on hours, access: rw}
+        112: {key: auto_on_minutes, title: Auto-on minutes, access: rw}
+    '1030':
+      statistics: [counts_1030, care_900]
+      settings:
+        102: {key: water_hardness, title: Water hardness, options: water_hardness_600, access: rw}
+        103: {key: off_rinse, title: Off-rinse, options: switch, access: rw}
+        104: {key: cup_heater, title: Cup heater, options: switch, access: rw}
+        105: {key: milk_products_active, title: Milk products active, options: switch, access: rw}
+        106: {key: direct_start_deactivated, title: Direct-start deactivated, options: switch, access: rw}
+        107: {key: touch_lock, title: Touch lock, options: switch, access: rw}
+        109: {key: auto_off, title: Auto-off, options: auto_off_600, access: rw}
+        110: {key: auto_on_deactivated, title: Auto-on deactivated, options: switch, access: rw}
+        111: {key: auto_on_hours, title: Auto-on hours, access: rw}
+        112: {key: auto_on_minutes, title: Auto-on minutes, access: rw}
+        113: {key: profile, title: Profile, options: profile_600, access: rw}
+        114: {key: coffee_temperature, title: Coffee temperature, options: temperature_600, access: rw}
+        115: {key: water_temperature, title: Water temperature, options: temperature_600, access: rw}
+        116: {key: milk_temperature, title: Milk temperature, options: milk_temperature_1030, access: rw}
+    '1040':
+      statistics: [counts_1040, care_900]
+      settings:
+        102: {key: water_hardness, title: Water hardness, options: water_hardness_600, access: rw}
+        103: {key: off_rinse, title: Off-rinse, options: switch, access: rw}
+        104: {key: cup_heater, title: Cup heater, options: switch, access: rw}
+        105: {key: milk_products_active, title: Milk products active, options: switch, access: rw}
+        106: {key: direct_start_deactivated, title: Direct-start deactivated, options: switch, access: rw}
+        107: {key: touch_lock, title: Touch lock, options: switch, access: rw}
+        109: {key: auto_off, title: Auto-off, options: auto_off_1040, access: rw}
+        110: {key: auto_on_deactivated, title: Auto-on deactivated, options: switch, access: rw}
+        111: {key: auto_on_hours, title: Auto-on hours, access: rw}
+        112: {key: auto_on_minutes, title: Auto-on minutes, access: rw}
+        113: {key: profile, title: Profile, options: profile_1040, access: rw}
+        114: {key: coffee_temperature, title: Coffee temperature, options: temperature_600, access: rw}
+        115: {key: water_temperature, title: Water temperature, options: temperature_600, access: rw}
+        116: {key: milk_temperature, title: Milk temperature, options: milk_temperature_1040, access: rw}
+        117: {key: milk_foam_temperature, title: Milk foam temperature, options: milk_foam_temperature_1040, access: rw}
+        118: {key: power_on_rinse, title: Power-on rinse, options: switch, access: rw}
+        119: {key: power_on_frother_time, title: Power-on frother time, options: power_on_frother_time_1040, access: rw}
+    '8000':
+      statistics: [counts_8000, care_8000]
+      settings:
+        101: {key: water_hardness, title: Water hardness, options: water_hardness_600, access: rw}
+        103: {key: off_rinse, title: Off-rinse, options: switch, access: rw}
+        104: {key: auto_off, title: Auto-off, options: auto_off_1040, access: rw}
+        105: {key: coffee_temperature, title: Coffee temperature, is_verified: false, options: switch, access: ro}
+    '9101':
+      statistics: [counts_9101, care_9101]
+      settings:
+        100: {key: language, title: Language, options: language_9101, access: rw}
+        101: {key: easy_clean_after_minutes, title: Easy clean after minutes, options: easy_clean_after_minutes_9101, access: rw}
+        102: {key: auto_off, title: Auto-off, options: auto_off_9101, access: rw}
+        119: {key: water_hardness, title: Water hardness, options: water_hardness_9101, access: rw}
+        120: {key: extreme_mode, title: Extreme mode, options: switch, access: rw}
+        121: {key: big_picture_mode, title: Big picture mode, options: big_picture_mode_9101, access: rw}
+        122: {key: quick_select, title: Quick select, options: switch, access: rw}
+        124: {key: flying_picture, title: Flying picture, options: switch, access: rw}
+        125: {key: brew_unit_wash_interval, title: Brew unit wash interval, options: brew_unit_wash_interval_9101, access: rw}
+        126: {key: tank_light_color, title: Accent color, options: tank_light_color_9101, access: rw}
+        127: {key: tank_light_brightness, title: Accent brightness, options: tank_light_brightness_9101, access: rw}
+        128: {key: tank_light, title: Accent lighting, options: switch, access: rw}
+        129: {key: filter_inserted, title: Filter inserted, options: switch, access: rw}

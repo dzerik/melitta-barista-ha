@@ -1,24 +1,7 @@
 """Verified setting masks and raw-value domains."""
 
-from dataclasses import replace
-
-from ...coffee_platform.domain import MachineCapabilities, SettingDescriptor
-from ._options import _AUTO_OFF_9XX_OPTIONS, nivona_number_range
-
-
-def settings_for_family(family: str, settings: tuple[SettingDescriptor, ...]) -> tuple[SettingDescriptor, ...]:
-    """Withhold ambiguous values while keeping stable setting identities."""
-    result = []
-    for setting in settings:
-        if setting.key == "auto_off":
-            if family in ("700", "79x"):
-                setting = replace(setting, options=tuple(x for x in setting.options if x[0] < 9))
-            elif family in ("1040", "8000"):
-                setting = replace(setting, options=_AUTO_OFF_9XX_OPTIONS[:10])
-        if family == "8000" and setting.setting_id == 105:
-            setting = replace(setting, is_verified=False, is_writable=False)
-        result.append(setting)
-    return tuple(result)
+from ...coffee_platform.domain import MachineCapabilities
+from ._options import nivona_number_range
 
 
 def can_read_setting(caps: MachineCapabilities | None, setting_id: int) -> bool:

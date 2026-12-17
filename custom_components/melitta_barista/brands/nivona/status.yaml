@@ -1,0 +1,107 @@
+# Family defaults and exact serial prefixes. Keep leading zeros in model numbers.
+families:
+  "600": legacy-600
+  "700": ef573
+  "79x": ef253
+  "900": legacy
+  "900-light": ef698
+  "1030": ef568
+  "1040": ef568
+  "8000": ef1040
+  "9101": ef1109
+models:
+  "8101": {family: "8000"}
+  "8103": {family: "8000"}
+  "8107": {family: "8000"}
+  "9101": {family: "9101"}
+  "660": {family: "600", profile: legacy-660}
+  "670": {family: "600"}
+  "675": {family: "600"}
+  "680": {family: "600"}
+  "756": {family: "700"}
+  "758": {family: "700"}
+  "759": {family: "700"}
+  "768": {family: "700"}
+  "769": {family: "700"}
+  "778": {family: "700"}
+  "779": {family: "700"}
+  "788": {family: "700"}
+  "789": {family: "700"}
+  "790": {family: "79x"}
+  "791": {family: "79x"}
+  "792": {family: "79x"}
+  "793": {family: "79x"}
+  "794": {family: "79x"}
+  "795": {family: "79x", profile: ef253-795}
+  "796": {family: "79x"}
+  "797": {family: "79x"}
+  "799": {family: "79x"}
+  "920": {family: "900"}
+  "930": {family: "900"}
+  "960": {family: "900-light"}
+  "965": {family: "900-light"}
+  "970": {family: "900-light"}
+  "030": {family: "1030"}
+  "040": {family: "1040"}
+  # A profile without a family grants status reporting only.
+  "8112": {profile: ef1040}
+  "8111": {profile: ef1040-nitro}
+  "8113": {profile: ef1040-nitro}
+  "8115": {profile: ef1040-nitro}
+  "8117": {profile: ef1040-nitro}
+  "8141": {profile: ef1187}
+
+# Incoming HX codes. Commands and their authorization are independent.
+profiles:
+  unknown:
+    processes: {}
+    phases: {}
+    messages: {}
+  legacy-600:
+    processes: {8: READY, 11: PRODUCT}
+    phases: {}
+    messages: {2: trays_missing, 4: fill_water}
+  ef573:
+    processes: {8: READY, 11: PRODUCT}
+    phases: {1: GRINDING, 2: COFFEE, 3: STEAM, 4: WATER}
+    messages: {1: bu_removed, 2: trays_missing, 3: empty_trays, 4: fill_water, 5: other, 6: other, 7: fill_powder, 8: other, 9: other, 10: other, 11: other, 12: other, 13: other, 14: other, 16: wait, 20: confirm_rinse}
+  ef253:
+    processes: {8: READY, 11: PRODUCT}
+    phases: {}
+    messages: {1: bu_removed, 2: trays_missing, 3: empty_trays, 4: fill_water, 5: fill_powder, 6: fill_beans, 20: wait, 40: process_aborted}
+  legacy:
+    processes: {8: READY, 11: PRODUCT}
+    phases: {}
+    messages: {}
+  ef698:
+    processes: {8: READY, 11: PRODUCT}
+    phases: {1: GRINDING, 2: COFFEE, 3: STEAM, 4: WATER, 8: WATER}
+    messages: {1: bu_removed, 2: trays_missing, 3: empty_trays, 4: fill_water, 5: close_powder_lid, 10: fill_beans, 11: recipe_not_valid, 20: confirm_rinse, 40: process_aborted}
+  ef568:
+    processes: {8: READY, 11: PRODUCT}
+    phases: {1: GRINDING, 2: COFFEE, 3: STEAM, 4: WATER}
+    messages: {1: bu_removed, 2: trays_missing, 3: empty_trays, 4: fill_water, 5: close_powder_lid, 6: fill_beans}
+  ef1040:
+    processes: {3: READY, 4: PRODUCT, 5: BREW_UNIT_RINSE, 99: BUSY}
+    phases: {1: GRINDING, 2: COFFEE, 4: STEAM, 8: WATER}
+    messages: {1: bu_removed, 2: trays_missing, 3: empty_trays, 4: fill_water, 5: fill_powder, 6: fill_beans, 254: process_aborted, 255: recipe_not_valid}
+  ef1109:
+    processes: {-1: READY, 3: READY, 4: PRODUCT}
+    phases: {2: GRINDING, 5: COFFEE, 7: STEAM, 8: STEAM, 9: WATER}
+    messages: {1: bu_removed, 2: trays_missing, 3: empty_trays, 4: fill_water, 5: close_powder_lid, 6: fill_beans, 7: fill_powder, 8: wait, 9: other, 254: process_aborted, 255: recipe_not_valid}
+  legacy-660:
+    processes: {8: READY, 11: PRODUCT}
+    phases: {}
+    messages: {2: trays_missing, 3: empty_trays, 4: fill_water}
+  ef253-795:
+    processes: {8: READY, 11: PRODUCT, 13: FROTHER_RINSE, 14: CLEANING, 15: INTENSIVE_CLEAN, 16: DESCALING}
+    phases: {}
+    messages: {1: bu_removed, 2: trays_missing, 3: empty_trays, 4: fill_water, 5: fill_powder, 6: fill_beans, 20: wait, 40: process_aborted}
+  ef1040-nitro:
+    processes: {3: READY, 4: PRODUCT, 5: BREW_UNIT_RINSE, 99: BUSY}
+    phases: {1: GRINDING, 2: COFFEE, 4: STEAM, 8: WATER}
+    messages: {1: bu_removed, 2: trays_missing, 3: empty_trays, 4: fill_water, 5: fill_powder, 6: fill_beans, 254: process_aborted, 255: recipe_not_valid}
+  ef1187:
+    processes: {3: READY, 4: PRODUCT, 5: BREW_UNIT_RINSE, 99: BUSY}
+    phases: {1: GRINDING, 2: COFFEE, 4: STEAM, 8: WATER}
+    messages: {1: bu_removed, 2: trays_missing, 3: empty_trays, 4: fill_water, 5: fill_powder, 6: fill_beans, 40: process_aborted, 255: recipe_not_valid}

@@ -74,6 +74,7 @@ markdown_extensions:
 
 nav:
   - Home: index.md
+  - Debugging guide: DEBUGGING.md
   - Architecture:
     - BLE architecture: BLE_ARCHITECTURE.md
     - Wire protocol: PROTOCOL.md

@@ -3699,6 +3699,83 @@ Minor findings — resolutions:
 
 No other findings were rejected.
 
+## Diagnostics and local status profiles
+
+The **Debug tools** tab places the YAML editor and opt-in BLE debugger
+beside the selected machine's recent notifications. Switching to BLE keeps
+the current draft. Leaving BLE closes the debugger session. Freezing the
+journal only pauses display updates. System diagnostics retains transport
+details, recent errors, log clearing and LLM calls.
+
+In the YAML editor, use Ctrl+Space after a numeric code or on its value to
+open suggestions from the matching schema section. Arrow keys move through
+the list, Enter or Tab inserts a value and Escape closes the list. The
+insert button offers the same choices on touch screens. Expand the slash-separated
+HX codes in the journal or replay to inspect each field in order.
+
+`melitta_barista/diagnostics` returns the last 100 incoming BLE notifications
+in `recent_frames`. Each row retains its timestamp, byte count and first
+32 bytes in hex. The optional `decoded` array contains verified replies
+completed by that notification, in wire order. A notification can finish
+several replies or only contain a fragment. A checksum failure, protected
+reply or unclassified register adds no decoded value.
+
+- `HX` carries process, phase, message or action, information flags, progress
+  and original codes. Nivona codes are process, phase, message and progress.
+  Melitta splits the message word into info flags and manipulation.
+  `local` marks a display profile applied when the panel reads the history.
+- `HR` carries the known register, title, raw value, interpretation and unit.
+- Melitta `HC` carries a slot ID, recipe type, known name and the process,
+  preparation code and portion for each active component. The summary describes
+  the stored recipe. It does not imply a brew. Unclassified payload bytes stay
+  out of the decoded object.
+- `A` and `N` indicate ACK and NACK. They do not identify a specific request.
+
+For a verified split reply ending exactly at the notification boundary,
+`wire_size` on its final row gives the entire transport size. The journal
+groups contiguous fragments only if the sizes match and no preceding fragment
+has another decoded reply. Expanding the group reveals the raw notifications.
+Partial captures and mixed notification boundaries retain their original rows.
+
+Both journals let the operator hide a command or a specific observed value.
+The monitor separates RX and TX. Counts describe the current buffer before
+text search or duplicate folding, including hidden frames. Pausing freezes the
+displayed rows and counts. Hiding a command never clears data or changes
+capture, existing export selections, or traffic to the machine. A mixed
+notification with hidden replies shows only the remaining summaries.
+
+The Nivona editor uses the administrator-only `melitta_barista/status_profile`
+websocket command with an explicit loaded `entry_id`. It operates independently
+of the interactive debugger. Send the `model`, `profile` and opaque `revision`
+from the latest snapshot on every action after `read`. Refresh the snapshot
+after a conflict. An invalid document returns `valid: false`, an error and
+one-based line and column.
+
+| Action | Behavior |
+| --- | --- |
+| `read` | Get stock and saved YAML, schema, binding and activation state |
+| `validate` | Check the YAML, JSON Schema and model binding |
+| `compare` | Decode up to 200 HX samples using stock and proposed YAML. Without `frames` the server uses its recent protocol log |
+| `apply` | Save the validated display profile for this entry in HA storage |
+| `reset` | Remove the local profile and restore stock display values |
+
+The panel extracts only `cmd`, `ts` and `hex` from the HX rows of a downloaded
+HA diagnostic. The shareable report includes normalized YAML, a diff, model
+and firmware when known, relative frame times, a timeline and simulated
+event counts. Keep raw diagnostics and original YAML comments private.
+Importing a report opens a draft. Applying a draft updates display sensors,
+which can affect user automations that react to their states. Integration
+commands, lifecycle events, `is_brewing` and `awaiting_confirmation` use the
+native status. A changed stock profile or model makes a saved override inactive
+until an administrator reviews it.
+
+On a Melitta entry, administrators can send `demo: true` to preview the
+NIVO 8112 editor. Only `read`, `validate` and `compare` are available.
+The preview uses a bundled recording of 200 HX samples from issue #90
+with relative timestamps, or an explicitly imported sample. The demo has no
+access to the machine's live frame buffer or profile storage. Reopening the
+stock profile issues a fresh `read`. Exported demo reports carry `demo: true`.
+
 ## Optional administrator BLE debugger
 
 The Diagnostics response includes `debugger_available` and `debugger_model`. An administrator explicitly enables the feature in the options of one config entry. The debugger uses separate unicast websocket requests under `melitta_barista/debug/`, scoped to an explicit `entry_id`. The app and Lovelace card can continue to use their existing contracts.
@@ -3706,11 +3783,32 @@ The Diagnostics response includes `debugger_available` and `debugger_model`. An 
 | Action | Request data in addition to the entry and session | Result |
 | --- | --- | --- |
 | `open` | No session yet | Opaque session ID bound to this websocket, administrator and machine, plus a separate comparison handle |
-| `catalog` | None | Known fields, operations, value ranges, units, options and offline decoder variants for this model |
+| `catalog` | None | Known fields, operations, value ranges, units, options, numerical request layouts and offline decoder variants for this model |
 | `preview`, `execute` | Operation, catalog field, and a numeric value for writes | Application payload preview, or the execution result. Executing a write consumes the preview confirmation |
 | `trace`, `export` | None for the bounded trace, selected sequence IDs for export | Classified observations, sequence IDs, drop count and available layers, or a versioned JSON export |
 | `decode`, `import` | Profile, layer and hex, or a versioned JSON trace | Offline interpretation, with no BLE calls |
 | `snapshot` | One to 32 distinct catalog field IDs | Capture interval, model, firmware and timestamped samples |
 | `close` | None | Releases the session and its confirmations |
+
+The catalog's `commands` map describes the application request, with the
+two ASCII command bytes followed by a big-endian signed 16-bit `register`
+and, for HW only, a signed 32-bit `value`. Each entry includes `payload_size`
+in bytes and the ordered `request` field names. The selected field's
+`operations`, choices and bounds determine which requests are available.
+
+Editing HEX or loading a TX row only changes local form fields. For example,
+`48 57 00 16 00 00 00 02` selects HW, register 22 and value 2. On Barista TS
+this selects high brew temperature. Only typed fields go to `preview` and
+`execute`. The panel compares the returned command and `encoded_hex` payload
+with the draft. Editing discards the preview. The previous value is the
+last successful session read, when available. The write token is single-use
+and expires after 60 seconds. A read or write always requires a ready machine.
+
+The decoder resolves firmware-dependent values for the active brand and
+variant. Imported traces and other variants leave ambiguous values numeric.
+Unknown HEX can be inspected with the offline decoder.
+The optional trace represents received Melitta recipes as `parsed` rows
+with operation `HC`, slot ID in `value`, and `recipe_type`. Trace downloads
+omit raw recipe payloads. No recipe write or replay operation is available.
 
 A snapshot labels a successful raw read as `ble`. A cached HA state carries its existing timestamp and a null raw value. A failed read without a cached value is `missing`. The panel compares samples by field and an opaque machine comparison handle. A reconnect to the same entry and model can retain earlier snapshots. The handle is omitted from exported JSON. BLE capture observes selected application messages. It does not expose a general-purpose radio capture or a replay transport. A confirmed setting write can be acknowledged without a matching read-back. After an uncertain outcome an operator can request a new read.
