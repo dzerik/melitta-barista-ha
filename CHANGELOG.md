@@ -2,6 +2,10 @@
 
 All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
+## [0.99.0b3] — 2026-12-17 (beta)
+
+- Show brewing, grinding, extraction, brewing unit rinsing and busy states on NIVO 8101, 8103, 8107, 8111, 8112, 8113, 8115, 8117 and 8141. Status-only models receive no command capabilities. Decode the abort message according to the machine's board (#90).
+
 ## [0.99.0b2] — 2026-12-16 (beta)
 
 - Recognize the observed idle status on NIVO 8112 as Ready. Other status codes remain available as raw diagnostic values (#90).

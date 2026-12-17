@@ -217,6 +217,12 @@ SWITCH_OFF  EASY_CLEAN  INTENSIVE_CLEAN  EVAPORATING  BUSY
 render unknown non-null tokens as a neutral "busy-like" state (never crash, never
 hide the card).
 
+The `melitta_barista/status` response can include an optional
+`status.process_label_key` for a more specific localized label. For example,
+NIVO 8xxx brewing unit rinses retain the `EASY_CLEAN` process token and
+provide the brewing unit rinse label. Clients can fall back to the process
+token when the key is absent.
+
 **`status.sub_process`** (from `SubProcess`):
 
 ```

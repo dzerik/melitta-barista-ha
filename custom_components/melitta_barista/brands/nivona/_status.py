@@ -2,10 +2,13 @@
 
 import struct
 
-from ...coffee_platform.domain import MachineProcess, MachineStatus, Manipulation, SubProcess
+from ...coffee_platform.domain import InfoMessage, MachineProcess, MachineStatus, Manipulation, SubProcess
 
 
-NIVO_8112_STATUS = "nivo-8112"
+_NIVO_8XXX_PROCESSES = {
+    3: MachineProcess.READY, 4: MachineProcess.PRODUCT,
+    5: MachineProcess.EASY_CLEAN, 99: MachineProcess.BUSY,
+}
 
 FAMILY_STATUS_PROFILES = {
     "600": "legacy-600", "700": "ef573", "79x": "ef253",
@@ -16,9 +19,18 @@ FAMILY_STATUS_PROFILES = {
 _COMMON_MESSAGES = {
     1: "bu_removed", 2: "trays_missing", 3: "empty_trays", 4: "fill_water",
 }
+_NIVO_8XXX_MESSAGES = {
+    **_COMMON_MESSAGES, 5: "fill_powder", 6: "fill_beans", 255: "recipe_not_valid",
+}
+_EF1040_MESSAGES = {**_NIVO_8XXX_MESSAGES, 254: "process_aborted"}
 _EF253_MESSAGES = {
     **_COMMON_MESSAGES, 5: "fill_powder", 6: "fill_beans",
     20: "wait", 40: "process_aborted",
+}
+_NIVO_8XXX_BOARD_MESSAGES = {
+    "ef1040": _EF1040_MESSAGES,
+    "ef1040-nitro": _EF1040_MESSAGES,
+    "ef1187": {**_NIVO_8XXX_MESSAGES, 40: "process_aborted"},
 }
 _LEGACY_600_MESSAGES = {2: "trays_missing", 4: "fill_water"}
 _NICR795_CARE = {
@@ -44,10 +56,7 @@ _MESSAGES = {
         11: "recipe_not_valid", 20: "confirm_rinse", 40: "process_aborted",
     },
     "ef568": {**_COMMON_MESSAGES, 5: "close_powder_lid", 6: "fill_beans"},
-    "ef1040": {
-        **_COMMON_MESSAGES, 5: "fill_powder", 6: "fill_beans",
-        254: "process_aborted", 255: "recipe_not_valid",
-    },
+    **_NIVO_8XXX_BOARD_MESSAGES,
 }
 _ACTIONS = {
     "bu_removed": Manipulation.BU_REMOVED,
@@ -67,10 +76,9 @@ _SUBPROCESSES = {
                8:SubProcess.STEAM, 9:SubProcess.WATER},
     "ef573": _LEGACY_SUBPROCESS, "ef698": _LEGACY_SUBPROCESS,
     "ef568": _LEGACY_SUBPROCESS,
-    "ef1040": {
-        1: SubProcess.GRINDING, 2: SubProcess.COFFEE,
-        4: SubProcess.STEAM, 8: SubProcess.WATER,
-    },
+}
+_NIVO_8XXX_PRODUCT_PHASES = {
+    1: SubProcess.GRINDING, 2: SubProcess.COFFEE, 4: SubProcess.STEAM, 8: SubProcess.WATER,
 }
 
 
@@ -88,25 +96,26 @@ def parse_status(
             status_profile_key=profile, brew_blocked=True, prompt_confirmable=False,
         )
     raw_process, raw_sub, message, raw_progress = struct.unpack(">hhhh", data[:8])
-    if profile == NIVO_8112_STATUS:
-        # Only the idle HX signature is confirmed on this model.
-        idle = (raw_process, raw_sub, message, raw_progress) == (3, 0, 0, 0)
-        return MachineStatus(
-            process=MachineProcess.READY if idle else None,
-            raw_process=raw_process, raw_sub_process=raw_sub, raw_message=message,
-            raw_progress=raw_progress, progress=raw_progress,
-            message_key="none" if message == 0 else "unknown", status_profile_key=profile,
-            brew_blocked=True, prompt_confirmable=False,
-        )
-    ready, product = (3, 4) if family_key in ("8000", "9101") else (8, 11)
     process = None
-    if family_key in FAMILY_STATUS_PROFILES:
+    sub_process = None
+    maintenance_label = None
+    process_label_key = None
+    nivo8 = profile in _NIVO_8XXX_BOARD_MESSAGES
+    if nivo8:
+        process = _NIVO_8XXX_PROCESSES.get(raw_process)
+        if process == MachineProcess.PRODUCT:
+            sub_process = _NIVO_8XXX_PRODUCT_PHASES.get(raw_sub)
+        elif process == MachineProcess.EASY_CLEAN:
+            maintenance_label = "Brewing Unit Rinse"
+            process_label_key = "actions.easy_clean.description"
+    elif family_key in FAMILY_STATUS_PROFILES:
+        ready, product = (3, 4) if family_key in ("8000", "9101") else (8, 11)
         process = {ready: MachineProcess.READY, product: MachineProcess.PRODUCT}.get(raw_process)
+        sub_process = _SUBPROCESSES.get(profile, {}).get(raw_sub)
     if family_key == "9101" and raw_process == -1:
         process = MachineProcess.READY
     progress = raw_progress
     maintenance_raw_progress_max = None
-    maintenance_label = None
     maintenance_phases = 1
     is_nicr795 = family_key == "79x" and profile == "ef253-795"
     care = _NICR795_CARE.get(raw_process) if is_nicr795 else None
@@ -115,7 +124,6 @@ def parse_status(
         maintenance_raw_progress_max = 1000
         progress = min(max(raw_progress, 0), maintenance_raw_progress_max) // 10
 
-    sub_process = _SUBPROCESSES.get(profile, {}).get(raw_sub)
     if profile == "ef698" and process == MachineProcess.PRODUCT and raw_sub == 8:
         # Americano bypass water is part of the same whole-drink progress.
         sub_process = SubProcess.WATER
@@ -124,17 +132,23 @@ def parse_status(
     return MachineStatus(
         process=process,
         sub_process=sub_process,
+        reports_brew_cancellation=nivo8,
+        info_messages=InfoMessage.PREPARATION_CANCELLED if nivo8 and key == "process_aborted" else InfoMessage(0),
         manipulation=_ACTIONS.get(key, Manipulation.NONE),
         progress=progress,
         raw_process=raw_process, raw_sub_process=raw_sub, raw_message=message,
         message_key=key, status_profile_key=profile,
-        brew_blocked=message != 0,
+        brew_blocked=family_key is None or message != 0,
         prompt_confirmable=(
             key == "confirm_rinse" and process in (MachineProcess.READY, MachineProcess.PRODUCT)
         ),
         raw_progress=raw_progress,
         maintenance_raw_progress_max=maintenance_raw_progress_max,
-        is_frother_rinse=process == MachineProcess.EASY_CLEAN,
+        is_frother_rinse=is_nicr795 and process == MachineProcess.EASY_CLEAN,
+        report_process_activity=(
+            nivo8 and process in (MachineProcess.PRODUCT, MachineProcess.BUSY)
+        ),
+        process_label_key=process_label_key,
         maintenance_label=maintenance_label, maintenance_phases=maintenance_phases,
         maintenance_transition_after=(
             MachineProcess.DESCALING if is_nicr795 and raw_process == 99 and message == 0 else None

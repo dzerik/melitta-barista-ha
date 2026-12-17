@@ -21,6 +21,14 @@ from __future__ import annotations
 from ._family_700 import STATS_778
 from ._options import _PROFILE_STANDARD_OPTIONS
 
+# Exact model identities that provide incoming status only.
+_READ_ONLY_STATUS_PROFILES = {
+    "8112": "ef1040",
+    "8111": "ef1040-nitro", "8113": "ef1040-nitro",
+    "8115": "ef1040-nitro", "8117": "ef1040-nitro",
+    "8141": "ef1187",
+}
+
 # Per-model overrides applied on top of the family default.
 # Key: 3- or 4-char serial prefix; value: ``{field: override_value}``.
 _MODEL_OVERRIDES: dict[str, dict] = {

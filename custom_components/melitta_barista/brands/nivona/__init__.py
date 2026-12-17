@@ -31,6 +31,7 @@ from ._prefixes import (
     _MODEL_OVERRIDES,
     _MODEL_SETTINGS_EXCLUDE,
     _PREFIX_TO_FAMILY,
+    _READ_ONLY_STATUS_PROFILES,
 )
 # MY_COFFEE_* / TEMP_RECIPE_TYPE_REGISTER are re-exported from this
 # package — sensor.py, _ble_commands.py, _ble_recipes.py, and the
@@ -112,17 +113,25 @@ def mycoffee_layout(family_key: str) -> RecipeFieldLayout | None:
 # NivonaProfile
 # ---------------------------------------------------------------------------
 
-def _dis_model_prefix(dis: dict[str, str]) -> str | None:
+def _dis_model_number(dis: dict[str, str]) -> str | None:
     model = re.fullmatch(
         r"(?:NICR|NIVO)[ -]+([0-9]{3,4})", dis.get("model", "").strip(), re.I,
     )
-    return model[1] if model and model[1] in _PREFIX_TO_FAMILY else None
+    return model[1] if model else None
+
+
+def _dis_model_prefix(dis: dict[str, str]) -> str | None:
+    number = _dis_model_number(dis)
+    return number if number in _PREFIX_TO_FAMILY else None
 
 
 def _model_prefix(ble_name: str, dis: dict[str, str] | None) -> str | None:
     """Match a complete DIS model name or a known numeric serial prefix."""
-    if dis and (prefix := _dis_model_prefix(dis)):
-        return prefix
+    if dis and (number := _dis_model_number(dis)):
+        if number in _PREFIX_TO_FAMILY:
+            return number
+        if number in _READ_ONLY_STATUS_PROFILES:
+            return None
     if _SERIAL_IDENTITY.fullmatch(ble_name):
         serial = ble_name.removeprefix("NIVONA-")
         for length in (4, 3):
@@ -231,12 +240,15 @@ class NivonaProfile:
         candidates: tuple[str | None, ...], dis: dict[str, str] | None = None,
     ) -> str | None:
         """Identify a status-only model without assigning a command family."""
-        if dis and _dis_model_prefix(dis):
-            return None  # An exact, supported DIS model takes precedence.
+        if dis and (number := _dis_model_number(dis)):
+            if number in _PREFIX_TO_FAMILY:
+                return None
+            if number in _READ_ONLY_STATUS_PROFILES:
+                return _READ_ONLY_STATUS_PROFILES[number]
         for candidate in candidates:
             if candidate and _SERIAL_IDENTITY.fullmatch(candidate):
                 serial = candidate.removeprefix("NIVONA-")
-                return _status.NIVO_8112_STATUS if serial.startswith("8112") else None
+                return _READ_ONLY_STATUS_PROFILES.get(serial[:4])
         return None
 
     def detect_family(
@@ -247,6 +259,8 @@ class NivonaProfile:
         Prefers the exact DIS model name, then a four- or three-digit
         serial prefix. Looser DIS hints are a family-only fallback.
         """
+        if self.read_only_status_profile((ble_name, (dis or {}).get("serial")), dis):
+            return None
         if prefix := _model_prefix(ble_name, dis):
             return _PREFIX_TO_FAMILY[prefix]
         # DIS-based fallback

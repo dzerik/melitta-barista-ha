@@ -186,6 +186,8 @@ def _build_status_payload(client) -> dict[str, Any]:
             "is_brewing": bool(status.is_brewing),
             "awaiting_confirmation": status.manipulation in PROMPT_MANIPULATIONS,
         }
+        if status.process_label_key:
+            payload["status"]["process_label_key"] = status.process_label_key
     else:
         payload["status"] = None
 
