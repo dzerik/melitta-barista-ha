@@ -104,6 +104,10 @@ class MachineStatus:
     maintenance_phases: int = 1
     maintenance_label: str | None = None
     maintenance_transition_after: MachineProcess | None = None
+    # Keep an active job visible between named phases when the board reports it.
+    report_process_activity: bool = False
+    process_label_key: str | None = None
+    reports_brew_cancellation: bool = False
 
     @property
     def is_ready(self) -> bool:

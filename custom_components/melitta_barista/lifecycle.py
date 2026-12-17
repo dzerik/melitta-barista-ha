@@ -58,8 +58,8 @@ Nivona status coverage
 Nivona supplies READY and PRODUCT and selectively decodes other verified
 processes. On the NICR 795, the frother rinse must reach its final polling
 window. The two-phase care programs must finish their second progress run
-before returning to READY. The HX decoder
-leaves ``info_messages`` empty, so terminal brew events report
+before returning to READY. NIVO 8xxx status profiles translate their board’s
+abort message to PREPARATION_CANCELLED. Other Nivona profiles report
 ``cancel_detection: False``. An unmapped process can leave a brew latch open
 until a later READY, which makes the max-brew-age guard (R8) necessary.
 
@@ -423,8 +423,7 @@ class LifecycleDetector:
         `intent` is the currently staged `BrewIntent` (or `None`);
         `auto_confirm_enabled` is the client option, which only decorates a
         `prompt_raised` payload; `cancel_detection` states whether the brand can
-        report a machine-side cancel at all (False on Nivona, whose
-        `info_messages` is hard-zeroed) and is reported on terminal brew events
+        report a machine-side cancel and is reported on terminal brew events
         so a consumer can tell "not cancelled" from "cannot tell".
 
         Evaluation order within a frame is fixed: the max-age guard, the cancel
@@ -440,12 +439,14 @@ class LifecycleDetector:
         events: list[LifecycleEvent] = []
 
         self._expire_stale_brew(now)
-        self._latch_cancel(status)
+        cancelled = bool(status.info_messages & InfoMessage.PREPARATION_CANCELLED)
+        if self._brewing and cancelled:
+            self._cancel_latched = True
         self._latch_ha_cancel(ha_cancelled)
         self._feed_maintenance(status, now=now, events=events)
         if status.process is not None:
             self._feed_process(status.process, intent=intent, now=now,
-                               cancel_detection=cancel_detection, events=events)
+                               cancel_detection=cancel_detection, cancelled=cancelled, events=events)
         self._observe_sub_process(status.sub_process)
         self._feed_manipulation(status, now=now,
                                 auto_confirm_enabled=auto_confirm_enabled, events=events)
@@ -477,18 +478,6 @@ class LifecycleDetector:
 
     # -- R5 ------------------------------------------------------------------
 
-    def _latch_cancel(self, status: MachineStatus) -> None:
-        """Latch a machine-side cancel bit seen at any point during the brew (R5).
-
-        Checking every frame — the terminal one included — makes both wire
-        orderings work (the bit on the same frame as the terminal process code,
-        or one frame earlier) without needing to know which the firmware does.
-        """
-        if not self._brewing:
-            return
-        if status.info_messages & InfoMessage.PREPARATION_CANCELLED:
-            self._cancel_latched = True
-
     def _latch_ha_cancel(self, ha_cancelled: bool) -> None:
         """Latch an HA-initiated cancel the caller reports for this frame (R5).
 
@@ -509,6 +498,7 @@ class LifecycleDetector:
         intent: BrewIntent | None,
         now: float,
         cancel_detection: bool,
+        cancelled: bool,
         events: list[LifecycleEvent],
     ) -> None:
         """Evaluate the process-derived edges for a frame with a known process.
@@ -535,7 +525,7 @@ class LifecycleDetector:
             self._brewing = True
             self._brew_started_at = now
             self._sub_processes = set()
-            self._cancel_latched = False
+            self._cancel_latched = cancelled
             self._ha_cancel_latched = False
             self._intent = self._take_intent(intent, now)
             events.append(LifecycleEvent(

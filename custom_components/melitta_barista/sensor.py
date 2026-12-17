@@ -326,7 +326,9 @@ class MelittaActivitySensor(_MelittaSensorBase):
             return status.maintenance_label
         if status.sub_process is not None:
             return SUBPROCESS_LABELS.get(status.sub_process, status.sub_process.name)
-        if status.maintenance_raw_progress_max is not None and status.process is not None:
+        if status.process is not None and (
+            status.report_process_activity or status.maintenance_raw_progress_max is not None
+        ):
             return PROCESS_LABELS.get(status.process, status.process.name)
         return "Idle"
 

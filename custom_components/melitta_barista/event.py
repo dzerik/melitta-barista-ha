@@ -68,16 +68,7 @@ _LOGGER = logging.getLogger("melitta_barista")
 
 
 _BRANDS_WITHOUT_CANCEL_DETECTION: Final[frozenset[str]] = frozenset({"nivona"})
-"""Brands whose firmware cannot report a machine-side cancel at all.
-
-Nivona hard-zeroes `info_messages`, so `InfoMessage.PREPARATION_CANCELLED`
-never reaches the detector there and a cancelled drink is indistinguishable
-from a finished one. Terminal brew events carry that fact as
-`cancel_detection`, so a consumer can tell "not cancelled" from "cannot tell"
-instead of quietly believing every Nivona brew succeeded. Listed as a
-deny-set rather than an allow-set so a brand added later is assumed capable
-until its firmware proves otherwise.
-"""
+"""Brands that require model-specific decoding to identify a machine-side cancel."""
 
 
 def lifecycle_detector_key(entry_id: str) -> str:
@@ -224,7 +215,7 @@ class MelittaMachineEvent(MelittaDeviceMixin, EventEntity):
                 auto_confirm_enabled=bool(
                     getattr(self._client, "auto_confirm_prompts", False),
                 ),
-                cancel_detection=self._cancel_detection(),
+                cancel_detection=status.reports_brew_cancellation or self._cancel_detection(),
                 ha_cancelled=self._take_ha_cancel(),
             )
         except Exception:  # noqa: BLE001 - a detector bug must not kill the BLE callback

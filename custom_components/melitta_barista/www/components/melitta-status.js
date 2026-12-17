@@ -163,7 +163,8 @@ class MelittaStatus extends LitElement {
       ${this._renderRow(
         this._t("status.process"),
         status.process
-          ? html`${this._statusToken("process", status.process)}
+          ? html`${(status.process_label_key && serverString(status.process_label_key)) ||
+                this._statusToken("process", status.process)}
               ${this._renderDescription("process", status.process)}
               ${subProcess
                 ? html`<span class="token-sub">

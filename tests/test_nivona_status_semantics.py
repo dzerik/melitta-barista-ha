@@ -12,6 +12,9 @@ from custom_components.melitta_barista.button import MelittaConfirmPromptButton
 from custom_components.melitta_barista.binary_sensor import MelittaAwaitingConfirmationBinarySensor
 from custom_components.melitta_barista.const import MachineProcess, Manipulation, SubProcess
 from custom_components.melitta_barista.lifecycle import (
+    EVENT_BREW_CANCELLED,
+    EVENT_BREW_FINISHED,
+    EVENT_BREW_STARTED,
     EVENT_MAINTENANCE_FINISHED,
     LifecycleDetector,
 )
@@ -22,6 +25,7 @@ from custom_components.melitta_barista.sensor import (
     MelittaStateSensor,
 )
 from custom_components.melitta_barista.ui_contract import build_status_tokens
+from custom_components.melitta_barista.panel_api import _build_status_payload
 from tests import MOCK_ADDRESS
 
 
@@ -566,21 +570,84 @@ async def test_nivo8112_observed_ready_reaches_ha_without_command_capabilities(m
     sensor = MelittaStateSensor(client, MagicMock(), "Nivona")
     client._protocol._dispatch_frame("HX", bytes.fromhex("0003000000000000"))
     assert sensor.native_value == "Ready"
-    assert client.status.status_profile_key == "nivo-8112"
+    assert client.status.status_profile_key == "ef1040"
     assert not client._is_brew_ready()
     assert not client.status.prompt_confirmable
-    for raw in [(4, 0, 0, 0), (3, 0, 4, 0), (3, 2, 0, 0), (3, 0, 0, 50)]:
-        status = _hx(client, raw[0], message=raw[2], sub=raw[1], progress=raw[3])
-        assert sensor.native_value is None
-        assert (status.raw_process, status.raw_sub_process, status.raw_message, status.raw_progress) == raw
-        assert status.sub_process is None and not client._is_brew_ready()
-        assert not status.prompt_confirmable
+
+
+@pytest.mark.parametrize(("model", "profile", "status_only"), [
+    ("8101", "ef1040", False), ("8103", "ef1040", False), ("8107", "ef1040", False),
+    ("8112", "ef1040", True), ("8111", "ef1040-nitro", True), ("8113", "ef1040-nitro", True),
+    ("8115", "ef1040-nitro", True), ("8117", "ef1040-nitro", True), ("8141", "ef1187", True),
+])
+async def test_nivo8_replays_8112_cycle_in_state_activity_and_events(model, profile, status_only):
+    client = MelittaBleClient(MOCK_ADDRESS, brand=get_profile("nivona"))
+    client._serial = f"{model}1040000000000"
+    caps, observer = client._resolve_identity()
+    assert (caps is None) == status_only
+    assert (observer if status_only else caps.status_profile_key) == profile
+    client._capabilities = caps
+    client._protocol.set_family(caps.family_key if caps else None, status_profile_key=profile)
+    client._protocol.set_status_callback(client._on_status)
+    state = MelittaStateSensor(client, MagicMock(), "Nivona")
+    activity = MelittaActivitySensor(client, MagicMock(), "Nivona")
+    detector = LifecycleDetector()
+    # Consecutive runs in the 200-frame HX recording from issue #90.
+    runs = [
+        (134, 3, 0, 0, "Ready", "Idle"),
+        (1, 99, 0, 0, "Busy", "Busy"), (1, 99, 0, 2, "Busy", "Busy"),
+        (27, 99, 0, 0, "Busy", "Busy"),
+        (8, 5, 0, 0, "Brewing Unit Rinse", "Brewing Unit Rinse"),
+        (19, 3, 0, 0, "Ready", "Idle"),
+        (3, 4, 1, 0, "Brewing", "Grinding"), (4, 4, 2, 0, "Brewing", "Extracting"),
+        (2, 4, 0, 0, "Brewing", "Brewing"), (1, 3, 0, 0, "Ready", "Idle"),
+    ]
+    edges = []
+    sample = 0
+    for length, process, sub, msg, state_label, activity_label in runs:
+        for _ in range(length):
+            sample += 1
+            status = _hx(client, process, message=msg, sub=sub)
+            assert state.native_value == state_label
+            assert activity.native_value == activity_label
+            assert status.manipulation == (Manipulation.TRAYS_MISSING if msg else Manipulation.NONE)
+            assert status.is_ready_for_brew() == (not status_only and process == 3)
+            assert not status.is_frother_rinse and not status.prompt_confirmable
+            if process == 5:
+                assert _build_status_payload(client)["status"]["process_label_key"] == "actions.easy_clean.description"
+            edges.extend((sample, e.type) for e in detector.feed(status, now=sample * 5)
+                         if e.type in (EVENT_BREW_STARTED, EVENT_BREW_FINISHED))
+    assert edges == [(191, EVENT_BREW_STARTED), (200, EVENT_BREW_FINISHED)]
+
+    aborted = 40 if model == "8141" else 254
+    other_abort_code = 254 if model == "8141" else 40
+    for msg, key in [(aborted, "process_aborted"), (other_abort_code, "unknown")]:
+        start = _hx(client, 4, message=msg)
+        assert start.message_key == key
+        assert [e.type for e in detector.feed(start)] == [EVENT_BREW_STARTED]
+        terminal = detector.feed(_hx(client, 3))
+        assert [e.type for e in terminal] == [EVENT_BREW_CANCELLED if msg == aborted else EVENT_BREW_FINISHED]
+    assert _hx(client, 123, sub=2).process is None
+    assert client.status.sub_process is None
+    assert _hx(client, 99, sub=2).sub_process is None
 
 
 @pytest.mark.parametrize(("candidate", "profile"), [
-    ("NIVONA-81121040000000000---", "nivo-8112"),
-    ("81131040000000000", None), ("1040G017B17", None), ("other-81121040000000000", None),
+    ("NIVONA-81121040000000000---", "ef1040"), ("81131040000000000", "ef1040-nitro"),
+    ("81141040000000000", None), ("1040G017B17", None), ("other-81121040000000000", None),
 ])
-def test_nivo8112_status_identity_requires_a_matching_serial(candidate, profile):
+def test_nivo8_status_identity_requires_a_matching_serial(candidate, profile):
     brand = get_profile("nivona")
     assert brand.read_only_status_profile((candidate,)) == profile
+
+
+def test_exact_dis_model_wins_for_status_only_and_supported_models():
+    client = MelittaBleClient(MOCK_ADDRESS, brand=get_profile("nivona"))
+    client._serial = "81071040000000000"
+    client._dis_info = {"model": "NIVO 8141", "serial": client._serial}
+    assert client._resolve_identity() == (None, "ef1187")
+    assert client.brand.capabilities_for_model(client._serial, client._dis_info) is None
+    client._serial = "81411040000000000"
+    client._dis_info = {"model": "NIVO 8107", "serial": client._serial}
+    caps, observer = client._resolve_identity()
+    assert observer is None and caps.family_key == "8000"
