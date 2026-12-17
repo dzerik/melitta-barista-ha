@@ -2,7 +2,7 @@
 
 **Testing a Nivona for the first time?** Start with [Capture a status](#capture-a-status). One short sequence with the machine's exact display text is often enough to investigate a missing message. Leave the live BLE debugger disabled for this test.
 
-This guide covers integration **0.99.0b4 and later**. Install the integration through HACS, restart Home Assistant and refresh the browser. If you are testing a beta, choose the requested pre-release when downloading the integration. Sign in as a Home Assistant administrator, open **Melitta** in the sidebar and check the selected machine.
+This guide covers integration **0.99.0b5 and later**. Install the integration through HACS, restart Home Assistant and refresh the browser. If you are testing a beta, choose the requested pre-release when downloading the integration. Sign in as a Home Assistant administrator, open **Melitta** in the sidebar and check the selected machine.
 
 | What happened? | Where to look | What to keep |
 | --- | --- | --- |

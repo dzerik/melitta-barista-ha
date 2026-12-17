@@ -94,7 +94,7 @@ Unverified Nivona maintenance and power-off commands are blocked. Do not try alt
 
 **How to help**:
 
-1. Install the integration through HACS. For the new **Debug tools** tab, choose [0.99.0b4](https://github.com/dzerik/melitta-barista-ha/releases/tag/v0.99.0b4) or later. Restart Home Assistant after installing.
+1. Install the integration through HACS. For the new **Debug tools** tab, choose [0.99.0b5](https://github.com/dzerik/melitta-barista-ha/releases/tag/v0.99.0b5) or later. Restart Home Assistant after installing.
 2. Pair your Nivona through the normal setup flow. Open **Melitta → Debug tools** as a Home Assistant administrator and select the correct machine.
 3. Follow the [debugging guide](docs/DEBUGGING.md). Reply to the matching issue or [open an issue](https://github.com/dzerik/melitta-barista-ha/issues/new) with the model, firmware, exact display text and a short, reviewed capture.
 

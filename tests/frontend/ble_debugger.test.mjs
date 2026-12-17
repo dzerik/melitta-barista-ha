@@ -144,7 +144,9 @@ test("status completion respects the active schema section and preserves other Y
     ["messages:\n  '2': 'tr|'", "trays_missing", "messages:\n  '2': 'trays_missing'"],
     ["phases: {1: GRINDING, 2: co|}", "COFFEE", "phases: {1: GRINDING, 2: COFFEE}"],
   ]) {
-    const text = marked.replace("|", ""), pos = marked.indexOf("|");
+    const parts = marked.split("|");
+    assert.equal(parts.length, 2, "Expected one cursor marker");
+    const text = parts.join(""), pos = parts[0].length;
     const menu = statusCompletion(text, pos, pos, hxSchema);
     assert.ok(menu.values.includes(token), marked);
     assert.equal(text.slice(0,menu.from) + menu.prepend + token + menu.append + text.slice(menu.to), result);

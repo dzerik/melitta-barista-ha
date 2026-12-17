@@ -4,9 +4,9 @@ All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
 ## [Unreleased]
 
-## [0.99.0b4] — 2026-12-17 (beta)
+## [0.99.0b5] — 2026-12-17 (beta)
 
-- Add a [debugging guide](https://github.com/dzerik/melitta-barista-ha/blob/v0.99.0b4/docs/DEBUGGING.md) for Nivona and Melitta testers covering passive captures, status comparisons and sharing a small, reviewed report.
+- Add a [debugging guide](https://github.com/dzerik/melitta-barista-ha/blob/v0.99.0b5/docs/DEBUGGING.md) for Nivona and Melitta testers covering passive captures, status comparisons and sharing a small, reviewed report.
 - Hide observed commands or individual replies while keeping their counts in the BLE monitor and recent frame journal. Group verified Melitta recipe fragments and display the stored drink and portions.
 - Share a validated YAML catalog across the BLE protocol, machine settings, statistics and debugger. Resolve Melitta Auto Off codes with the active firmware and honor Nivona register exclusions in the trace.
 - Edit HR and HW requests as form fields or application-layer hex in the BLE debugger. Inspect the byte ranges, load a captured request and verify the server preview before a confirmed write.
