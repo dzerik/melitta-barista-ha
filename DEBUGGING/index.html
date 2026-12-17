@@ -1,0 +1,1129 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Home Assistant integration for Melitta Barista T/TS Smart and Nivona NICR/NIVO coffee machines over BLE">
+      
+      
+      
+        <link rel="canonical" href="https://dzerik.github.io/melitta-barista-ha/DEBUGGING/">
+      
+      
+        <link rel="prev" href="..">
+      
+      
+        <link rel="next" href="../BLE_ARCHITECTURE/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+    
+    
+      
+        <title>Debugging guide - Melitta Barista & Nivona — HA Integration</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="brown" data-md-color-accent="deep-orange">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#debugging-nivona-and-melitta-machines" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Melitta Barista &amp; Nivona — HA Integration" class="md-header__button md-logo" aria-label="Melitta Barista & Nivona — HA Integration" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Melitta Barista & Nivona — HA Integration
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Debugging guide
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="brown" data-md-color-accent="deep-orange"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="brown" data-md-color-accent="deep-orange"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/dzerik/melitta-barista-ha" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    dzerik/melitta-barista-ha
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Melitta Barista &amp; Nivona — HA Integration" class="md-nav__button md-logo" aria-label="Melitta Barista & Nivona — HA Integration" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Melitta Barista & Nivona — HA Integration
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/dzerik/melitta-barista-ha" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    dzerik/melitta-barista-ha
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Debugging guide
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Debugging guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#capture-a-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Capture a status
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Capture a status">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#read-the-journal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Read the journal
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hide-repetitive-frames" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hide repetitive frames
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-a-connection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check a connection
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#test-a-status-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test a status profile
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#open-the-ble-debugger" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open the BLE debugger
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Open the BLE debugger">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#traffic-monitor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Traffic monitor
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compare-snapshots" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compare snapshots
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decode-a-request-offline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decode a request offline
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Decode a request offline">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#request-builder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Request builder
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#share-a-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Share a report
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../BLE_ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    BLE architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PROTOCOL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wire protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/001-brand-profile-abstraction/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-001: Brand profile abstraction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#capture-a-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Capture a status
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Capture a status">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#read-the-journal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Read the journal
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hide-repetitive-frames" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hide repetitive frames
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-a-connection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check a connection
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#test-a-status-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test a status profile
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#open-the-ble-debugger" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open the BLE debugger
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Open the BLE debugger">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#traffic-monitor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Traffic monitor
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compare-snapshots" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compare snapshots
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decode-a-request-offline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decode a request offline
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Decode a request offline">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#request-builder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Request builder
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#share-a-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Share a report
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/dzerik/melitta-barista-ha/edit/main/docs/DEBUGGING.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="debugging-nivona-and-melitta-machines">Debugging Nivona and Melitta machines<a class="headerlink" href="#debugging-nivona-and-melitta-machines" title="Permanent link">&para;</a></h1>
+<p><strong>Testing a Nivona for the first time?</strong> Start with <a href="#capture-a-status">Capture a status</a>. One short sequence with the machine's exact display text is often enough to investigate a missing message. Leave the live BLE debugger disabled for this test.</p>
+<p>This guide covers integration <strong>0.99.0b5 and later</strong>. Install the integration through HACS, restart Home Assistant and refresh the browser. If you are testing a beta, choose the requested pre-release when downloading the integration. Sign in as a Home Assistant administrator, open <strong>Melitta</strong> in the sidebar and check the selected machine.</p>
+<table>
+<thead>
+<tr>
+<th>What happened?</th>
+<th>Where to look</th>
+<th>What to keep</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The machine asks for something that HA misses</td>
+<td><a href="#capture-a-status">Recent BLE frames</a></td>
+<td>HX codes just before, during and after the message</td>
+</tr>
+<tr>
+<td>The connection drops or takes a long time</td>
+<td><a href="#check-a-connection">System diagnostics</a></td>
+<td>Times of the last advertisement, handshake and valid HX</td>
+</tr>
+<tr>
+<td>A status looks wrong on a particular model</td>
+<td><a href="#test-a-status-profile">Status profile · YAML</a></td>
+<td>Comparison report and the expected reading</td>
+</tr>
+<tr>
+<td>A counter, timer or care warning looks wrong</td>
+<td><a href="#compare-snapshots">Compare snapshots</a></td>
+<td>A and B with raw values, sources and timestamps</td>
+</tr>
+<tr>
+<td>A saved Melitta recipe looks wrong</td>
+<td><a href="#read-the-journal">Recent BLE frames</a></td>
+<td>HC slot, components, portions and a cropped picture of the recipe</td>
+</tr>
+</tbody>
+</table>
+<h2 id="capture-a-status">Capture a status<a class="headerlink" href="#capture-a-status" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Open <strong>Melitta → Debug tools → Recent BLE frames</strong>. The journal is on the right on a wide screen. On a phone, use <strong>Recent BLE frames ↓</strong> to jump to it.</li>
+<li>While the machine is idle, expand the numbers under an <strong>HX</strong> row. Note the time and the usual codes for your machine.</li>
+<li>Watch the next normal use. When the message appears, write down its exact wording, the time and the action immediately before it. Note what HA displays at the same time. Follow the instructions on the machine as usual.</li>
+<li>Record the first status after the message clears. Use <strong>Pause view</strong> to read the rows, then <strong>Resume view</strong>. Repeated rows may show a count such as <strong>×28</strong>. If the codes never changed, say so.</li>
+<li>Copy the three sets of numbers into the <a href="#share-a-report">report template</a> or export a <a href="#test-a-status-profile">comparison report</a> while the event is still in the buffer. Save the evidence before reloading the integration or restarting HA.</li>
+</ol>
+<p><strong>Example from a Melitta Barista TS Smart</strong> — expand <code>2/0/0/0/0</code> to see Ready, no active phase, no information flags, no requested action and 0% progress.</p>
+<table>
+<thead>
+<tr>
+<th>Position</th>
+<th>Melitta</th>
+<th>Nivona</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Process</td>
+<td>Process</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Active phase</td>
+<td>Active phase</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Information flags</td>
+<td>Machine message</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Requested action</td>
+<td>Cycle progress</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Cycle progress</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>The numbers are raw codes. A code can mean different things on different boards. Even the progress scale can vary. Some NICR 795 care cycles use 0–1000 for 0–100%. Include the original numbers when the displayed percentage looks wrong.</p>
+<h3 id="read-the-journal">Read the journal<a class="headerlink" href="#read-the-journal" title="Permanent link">&para;</a></h3>
+<p>The journal keeps up to <strong>100 incoming BLE notifications</strong>. Each row shows the time, byte count and up to 32 bytes in HEX. Expand <strong>Quick reference</strong> for the selected machine.</p>
+<ul>
+<li><strong>HX</strong> reports current machine status. A local profile can change the displayed meaning.</li>
+<li><strong>HR</strong> returns a register value. Known registers can show a title, raw value, interpretation and unit.</li>
+<li><strong>HC</strong> on Melitta describes a saved recipe. It can show the slot, drink and portions even when nobody has started a brew.</li>
+<li><strong>ACK</strong> and <strong>NACK</strong> mean a command was accepted or rejected. The acknowledgement alone cannot identify the register or verify a changed value.</li>
+</ul>
+<p><strong>Why are some rows just HEX?</strong> A reply may span several notifications. The meaning becomes available when the last fragment completes a valid reply. For example, a Melitta recipe can arrive as 20 + 20 + 20 + 11 bytes. The journal groups matching, verified fragments into one expandable HC row. Partial captures, unclear boundaries, protected data or unknown replies can leave raw rows. Keep consecutive rows together if you need to report one.</p>
+<h3 id="hide-repetitive-frames">Hide repetitive frames<a class="headerlink" href="#hide-repetitive-frames" title="Permanent link">&para;</a></h3>
+<p>Open <strong>Hide frames</strong> in either journal. Select a command to hide the whole type, or use <strong>Choose a frame…</strong> to hide just one observed value. Hiding only the usual Ready value leaves unusual HX messages visible. In <strong>Traffic monitor</strong>, RX and TX have separate entries.</p>
+<p>Counts cover the current buffer before the text filter and duplicate grouping. Hidden frames continue to count until they leave the buffer. Select a hidden item again or use <strong>Show all</strong> to undo the filter. Pausing freezes the view and its counts while capture continues. <strong>Filters do not remove previously checked rows from an export.</strong> Review the selection before sharing.</p>
+<h2 id="check-a-connection">Check a connection<a class="headerlink" href="#check-a-connection" title="Permanent link">&para;</a></h2>
+<p>Open <strong>Melitta → System → Diagnostics</strong>. Record <strong>Transport</strong>, <strong>Bluetooth connection</strong>, <strong>Last advertisement</strong>, <strong>Last handshake</strong> and <strong>Last valid HX status</strong> around the drop. Include the machine's power state, your time zone and how long recovery took. If a timestamp is unavailable, say so. An advertisement alone only establishes that HA heard the device.</p>
+<p>If only saved values remain, check <strong>System → Status</strong> and the entity's <code>last_read</code> attribute in HA. Compare that time with the disconnect. A retained counter can still be useful when the machine is off. Live activity requires a current connection.</p>
+<h2 id="test-a-status-profile">Test a status profile<a class="headerlink" href="#test-a-status-profile" title="Permanent link">&para;</a></h2>
+<p>Open <strong>Debug tools → Status profile · YAML</strong>. This works independently of the live debugger. On a Nivona it uses the selected entry's model profile. On a Melitta, <strong>Demo mode</strong> uses a recording of 200 HX samples from a NIVO 8112. Demo edits are temporary. Mark any demo result as such.</p>
+<ol>
+<li>For a report with the current profile, leave the YAML as it is and choose <strong>Compare readings</strong>. This compares the built-in profile with the draft on up to 200 recent HX samples. Each row shows elapsed time, the raw codes and both interpretations. Identical columns are fine when reporting an unknown status.</li>
+<li>To test a mapping, change one observed code under <code>processes</code>, <code>phases</code> or <code>messages</code>. Open <strong>Quick reference</strong> for the available names. For example, <code>1: GRINDING</code> in <code>phases</code> assigns a meaning to phase 1. Use only a mapping you observed on your model. Message code zero is reserved.</li>
+<li>Press <strong>Ctrl+Space</strong> on a value or after the colon, or tap <strong>Insert value</strong>. Use the arrow keys and Enter or Tab to insert a suggestion. Escape closes the list. Validation runs automatically. Select an error to jump to its line and column.</li>
+<li>Choose <strong>Compare readings</strong> again. Check idle and unrelated phases as well as the target message. <strong>Export report</strong> saves the normalized profile, changes, relative HX timeline and simulated event counts. You can export without applying anything.</li>
+</ol>
+<p>To compare an earlier recording, use <strong>Import… YAML / HX JSON</strong> with a Home Assistant diagnostic JSON from this integration, a comparison report or a YAML draft. The panel extracts HX samples from the diagnostic locally. <strong>Use recent frames</strong> switches back to the live history. The <strong>↓ YAML</strong> and <strong>↓ JSON Schema</strong> buttons download the draft and validation rules separately.</p>
+<p><strong>Apply locally</strong> saves a validated display profile for this Nivona entry. Automations that react to displayed sensor values can run when those values change. Review those automations first. The profile cannot enable commands, change automatic confirmations or alter native brewing events. <strong>Restore built-in profile</strong> removes the saved override. Review an inactive profile after an update or a model change before applying it again.</p>
+<h2 id="open-the-ble-debugger">Open the BLE debugger<a class="headerlink" href="#open-the-ble-debugger" title="Permanent link">&para;</a></h2>
+<blockquote>
+<p><strong>Warning — live commands reach your machine.</strong> A confirmed setting change can affect its next operation. Stay with the machine, check which entry is selected and use only the reads needed for your test. No report in this guide requires a write.</p>
+</blockquote>
+<ol>
+<li>In HA, go to <strong>Settings → Devices &amp; services</strong>, open the integration and configure the intended machine. Under <strong>Advanced Settings</strong>, enable <strong>Enable the BLE debugger for this machine</strong> and save.</li>
+<li>Open <strong>Melitta → Debug tools → BLE debugger → Open debugger</strong>. Confirm the model and connection. The available fields depend on the machine. Status-only models such as the NIVO 8112 can still use the passive journal and status editor.</li>
+<li>When finished, choose <strong>End session</strong> and disable the option again. Leaving the debugger also closes the session. Save your exports first.</li>
+</ol>
+<h3 id="traffic-monitor">Traffic monitor<a class="headerlink" href="#traffic-monitor" title="Permanent link">&para;</a></h3>
+<p>The monitor holds up to <strong>200 classified observations</strong>. TX is traffic sent by the integration and RX is traffic received from the machine. This is a rolling application trace. The passive journal and monitor have different limits and count different things.</p>
+<p>Select the relevant rows, choose <strong>Export…</strong>, review the result and download <code>ble-trace.json</code>. If older rows have been discarded, repeat the selection using the available rows. Melitta HC trace rows contain parsed recipe information and omit raw recipe payloads. Use the passive journal to inspect individual notification fragments.</p>
+<h2 id="compare-snapshots">Compare snapshots<a class="headerlink" href="#compare-snapshots" title="Permanent link">&para;</a></h2>
+<p><a href="#open-the-ble-debugger">Open the BLE debugger</a>, then select <strong>Compare snapshots</strong>. Each capture attempts live reads. Use this only when the machine is ready and the relevant fields are available.</p>
+<ol>
+<li>Select the same small set of fields for both captures (up to 32). Choose <strong>Capture A · before</strong> and let it finish.</li>
+<li>Make one observation during ordinary use. For example, note which MyCoffee slot you used and whether it was one or two cups. For a care warning, record the exact message and which routine the machine requested. If the machine is busy, capture HX instead of delaying care.</li>
+<li>Once the machine is ready again, choose <strong>Capture B · after</strong>. Compare the raw values, sources and times. The fields are read in sequence, so a snapshot covers an interval.</li>
+<li>Choose <strong>Export…</strong> for the <strong>Copyable issue report</strong> and <code>ble-snapshots.json</code>. Save the report before closing the session.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Source in the report</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ble</code></td>
+<td>Successful live read at the indicated time</td>
+</tr>
+<tr>
+<td><code>ha</code></td>
+<td>Previously published HA value with its own timestamp. The raw BLE value is unavailable</td>
+</tr>
+<tr>
+<td><code>missing</code></td>
+<td>No usable sample. Check the read status, such as busy, disconnected or timeout</td>
+</tr>
+</tbody>
+</table>
+<p><strong>NICR 778 example</strong> — if available, keep the four suggested fields 621, 630, 641 and 642. Record whether the machine asked for a frother rinse or cleaning. The meaning of 642 is still under investigation. Leave the water filter and its settings alone.</p>
+<h2 id="decode-a-request-offline">Decode a request offline<a class="headerlink" href="#decode-a-request-offline" title="Permanent link">&para;</a></h2>
+<p>In <strong>Offline decoder</strong>, select the correct brand and variant. Choose <strong>application</strong> for a command and its payload or <strong>transport</strong> for a framed packet. Paste HEX and choose <strong>Decode bytes</strong>. You can also import a previously exported trace JSON (up to 256 KiB). Decoding and importing send no BLE commands.</p>
+<p>For example, try these two application messages with a Melitta Barista TS profile.</p>
+<table>
+<thead>
+<tr>
+<th>HEX</th>
+<th>Interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>48 52 00 16</code></td>
+<td>HR request for register 22, brew temperature</td>
+</tr>
+<tr>
+<td><code>48 52 00 16 00 00 00 02</code></td>
+<td>HR reply with raw value 2, high on this model</td>
+</tr>
+</tbody>
+</table>
+<p>The first two bytes identify the command. The next two encode the register. A reply with a numeric value adds four bytes. Without a direction, the decoder labels the short example <code>ambiguous</code> because a partial reply can start with the same bytes. Firmware-dependent values may remain numeric when there is insufficient context.</p>
+<h3 id="request-builder">Request builder<a class="headerlink" href="#request-builder" title="Permanent link">&para;</a></h3>
+<p>Choose a catalog field and <strong>Read statistic</strong> or <strong>Read setting</strong>. You can edit the request fields, paste an HR or HW request or load a supported TX row from the monitor. <strong>Preview request</strong> checks the draft against the server catalog. Editing or previewing a draft sends no BLE request. <strong>Read from machine</strong> performs a live read.</p>
+<p><strong>Change setting</strong> is for a deliberate, supported HW write. The <strong>Before</strong> value comes from the last successful read in this session, if available. Check the model, register and proposed value. Editing invalidates the preview. <strong>Confirm write</strong> requires a single-use confirmation that expires after 60 seconds. Arbitrary HEX, replay and maintenance starts are unavailable here.</p>
+<p>If a write is acknowledged without verification or the outcome is unknown, check the machine and perform a fresh read when ready. <strong>Do not retry blindly.</strong></p>
+<h2 id="share-a-report">Share a report<a class="headerlink" href="#share-a-report" title="Permanent link">&para;</a></h2>
+<p>Reply to the <a href="https://github.com/dzerik/melitta-barista-ha/issues">matching issue</a> or open a new one. Paste only the relevant lines or attach one reviewed export. A photo cropped to the machine display can help with translations.</p>
+<div class="highlight"><pre><span></span><code>Machine model and firmware =
+Integration version and Home Assistant version =
+Bluetooth adapter or proxy =
+Local time and time zone =
+Action on the machine =
+Exact display text =
+What HA showed instead =
+HX before / during / after =
+Optional register, raw A and B, sources and times =
+Local profile or demo in use =
+</code></pre></div>
+<p><strong>Check the contents before posting publicly.</strong> Remove serial numbers, BLE addresses, tokens, private profile or recipe names, locations and unrelated device information. Keep full HA diagnostics, unfiltered logs and private YAML comments local. If in doubt, share the three HX rows and the screen text first.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/dzerik/melitta-barista-ha" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.sections", "navigation.top", "navigation.tracking", "search.suggest", "search.highlight", "content.code.copy", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
