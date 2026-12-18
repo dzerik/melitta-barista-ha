@@ -3860,7 +3860,7 @@ All commands take an explicit `entry_id`. There is no scope parameter. Every com
 | `melitta_barista/favorites/reorder` | `favorite_ids`, `revision` | `payload` |
 | `melitta_barista/favorites/refresh_snapshot` | `favorite_id` | `{favorite, revision}` |
 
-`payload` is `{"favorites": [...], "revision": <opaque string>, "max": 8}`. The subscription event carries the same fields plus `schema_version` (currently 1). The list order is the display order. A favorite is `{id, source, snapshot, created}`. `snapshot` is `{name, recipe_type, c1, c2}`, or `null` when the recipe was not cached at the time. Use `refresh_snapshot` to fill it later.
+Every result carries `schema_version` (currently 1) next to the fields below, including the empty result of `subscribe`. `payload` is `{"favorites": [...], "revision": <opaque string>, "max": 8}`. The subscription event carries the same fields plus `schema_version` (currently 1). The list order is the display order. A favorite is `{id, source, snapshot, created}`. `snapshot` is `{name, recipe_type, c1, c2}`, or `null` when the recipe was not cached at the time. Use `refresh_snapshot` to fill it later.
 
 The subscription belongs to the machine's favorites list, not to the loaded entry, so it keeps delivering events after the entry reloads. Unsubscribing releases it.
 
@@ -3874,6 +3874,7 @@ The subscription belongs to the machine's favorites list, not to the loaded entr
 | `favorites_full` | The list already holds 8 favorites |
 | `duplicate` | A favorite with the same source exists |
 | `not_found` | No favorite with this `favorite_id` |
+| `not_cached` | `refresh_snapshot` found no cached recipe (machine off or not read yet). The stored snapshot stays unchanged and no event is sent |
 | `invalid_order` | `reorder` does not match the current list or revision |
 
 For `list` and `subscribe`, the brand is known only from a running client, so an entry without one answers `no_device` instead of `unsupported`.

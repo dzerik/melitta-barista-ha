@@ -157,7 +157,7 @@ async def test_stale_reorder_is_invalid_order(hass, hass_storage):
     assert _error_code(conn) == "invalid_order"
     assert store.list() == before
     assert len(_events(sub)) == 1
-    assert b["id"] in [f["id"] for f in before]
+    assert store.list()[0]["id"] == b["id"]  # order untouched
 
 
 async def test_add_empty_cache_then_refresh_snapshot(hass, hass_storage):
@@ -246,3 +246,38 @@ async def test_registration_idempotent(hass):
     fa.async_register_favorites_websocket(hass)
     fa.async_register_favorites_websocket(hass)
     assert hass.data[DOMAIN]["favorites_ws_registered"] is True
+
+
+async def test_refresh_snapshot_empty_cache_keeps_snapshot(hass, hass_storage):
+    client = _client(base_recipes={200: _recipe()})
+    entry = _entry(hass, client)
+    conn = _conn()
+    await _run("add")(
+        hass, conn, {"id": 1, "entry_id": entry.entry_id, "source": _src(0)}
+    )
+    fav = conn.send_result.call_args.args[1]["favorite"]
+    assert fav["snapshot"] is not None
+    store = await fa.async_get_favorites_store(hass, entry.entry_id)
+    sub = _conn()
+    await _run("subscribe")(hass, sub, {"id": 2, "entry_id": entry.entry_id})
+    revision = store.revision
+    client.base_recipes.clear()
+    conn2 = _conn()
+    await _run("refresh_snapshot")(
+        hass, conn2,
+        {"id": 3, "entry_id": entry.entry_id, "favorite_id": fav["id"]},
+    )
+    assert _error_code(conn2) == "not_cached"
+    assert store.list()[0]["snapshot"] == fav["snapshot"]
+    assert store.revision == revision
+    assert len(_events(sub)) == 1
+
+
+async def test_results_carry_schema_version(hass, hass_storage):
+    entry = _entry(hass)
+    conn = _conn()
+    await _run("subscribe")(hass, conn, {"id": 1, "entry_id": entry.entry_id})
+    assert conn.send_result.call_args.args[1] == {"schema_version": 1}
+    conn = _conn()
+    await _run("list")(hass, conn, {"id": 2, "entry_id": entry.entry_id})
+    assert conn.send_result.call_args.args[1]["schema_version"] == 1

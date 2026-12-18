@@ -28,6 +28,7 @@ from .favorites import (
     FavoriteNotFoundError,
     FavoritesFullError,
     FavoritesStore,
+    NotCachedError,
     ReorderMismatchError,
     UnsupportedSourceError,
     async_get_favorites_store,
@@ -35,6 +36,7 @@ from .favorites import (
     supports_favorites,
     validate_source,
 )
+from .panel_api import _send_versioned
 from .sommelier_api import _resolve_brew_client
 
 _LOGGER = logging.getLogger("melitta_barista")
@@ -48,6 +50,7 @@ _ERROR_CODES: tuple[tuple[type[HomeAssistantError], str], ...] = (
     (DuplicateFavoriteError, "duplicate"),
     (FavoriteNotFoundError, "not_found"),
     (ReorderMismatchError, "invalid_order"),
+    (NotCachedError, "not_cached"),
     (UnsupportedSourceError, "unsupported"),
 )
 
@@ -105,28 +108,28 @@ async def _subscribe(connection: Any, msg: dict, client: Any, store: FavoritesSt
 
     # Hangs on the store, not the client: survives an entry reload.
     connection.subscriptions[msg_id] = store.async_subscribe(_push)
-    connection.send_result(msg_id)
+    _send_versioned(connection, msg_id, {})
     _push()
 
 
 async def _list(connection: Any, msg: dict, client: Any, store: FavoritesStore):
-    connection.send_result(msg["id"], _payload(store))
+    _send_versioned(connection, msg["id"], _payload(store))
 
 
 async def _add(connection: Any, msg: dict, client: Any, store: FavoritesStore):
     source = validate_source(client, msg["source"])
     fav = await store.async_add(source, build_snapshot(client, source))
-    connection.send_result(msg["id"], {"favorite": fav, "revision": store.revision})
+    _send_versioned(connection, msg["id"], {"favorite": fav, "revision": store.revision})
 
 
 async def _remove(connection: Any, msg: dict, client: Any, store: FavoritesStore):
     await store.async_remove(msg["favorite_id"])
-    connection.send_result(msg["id"], {"revision": store.revision})
+    _send_versioned(connection, msg["id"], {"revision": store.revision})
 
 
 async def _reorder(connection: Any, msg: dict, client: Any, store: FavoritesStore):
     await store.async_reorder(msg["favorite_ids"], msg["revision"])
-    connection.send_result(msg["id"], _payload(store))
+    _send_versioned(connection, msg["id"], _payload(store))
 
 
 async def _refresh_snapshot(
@@ -136,8 +139,13 @@ async def _refresh_snapshot(
     current = next((f for f in store.list(SCOPE_ALL) if f["id"] == fav_id), None)
     if current is None:
         raise FavoriteNotFoundError(fav_id)
-    fav = await store.async_set_snapshot(fav_id, build_snapshot(client, current["source"]))
-    connection.send_result(msg["id"], {"favorite": fav, "revision": store.revision})
+    snapshot = build_snapshot(client, current["source"])
+    if snapshot is None:
+        # Never replace a stored snapshot with "nothing" (machine off or
+        # recipes not read yet).
+        raise NotCachedError("recipe is not in the cache")
+    fav = await store.async_set_snapshot(fav_id, snapshot)
+    _send_versioned(connection, msg["id"], {"favorite": fav, "revision": store.revision})
 
 
 _COMMANDS = (

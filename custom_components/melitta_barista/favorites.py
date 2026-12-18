@@ -52,6 +52,10 @@ class ReorderMismatchError(HomeAssistantError):
     """Reorder request does not match the current list or revision."""
 
 
+class NotCachedError(HomeAssistantError):
+    """The recipe behind a favorite is not in the cache; nothing to snapshot."""
+
+
 class UnsupportedSourceError(HomeAssistantError):
     """The source is malformed or not supported on this machine."""
 
