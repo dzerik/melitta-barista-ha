@@ -3840,3 +3840,40 @@ with operation `HC`, slot ID in `value`, and `recipe_type`. Trace downloads
 omit raw recipe payloads. No recipe write or replay operation is available.
 
 A snapshot labels a successful raw read as `ble`. A cached HA state carries its existing timestamp and a null raw value. A failed read without a cached value is `missing`. The panel compares samples by field and an opaque machine comparison handle. A reconnect to the same entry and model can retain earlier snapshots. The handle is omitted from exported JSON. BLE capture observes selected application messages. It does not expose a general-purpose radio capture or a replay transport. A confirmed setting write can be acknowledged without a matching read-back. After an uncertain outcome an operator can request a new read.
+
+## Favorites
+
+Each machine keeps one ordered list of up to 8 favorites, shared by every user of the dashboard. A favorite remembers where it came from and a snapshot of the recipe values taken when it was added.
+
+**Capability.** Only brands with the `HC` extension (Melitta) support favorites. Other brands answer every favorites command, including `list` and `subscribe`, with the error `unsupported`.
+
+**Source.** `{"kind": "directkey", "profile": 0-8, "category": <token>}` with a token from `espresso`, `cafe_creme`, `cappuccino`, `latte_macchiato`, `milk_froth`, `milk`, `water`, or `{"kind": "recipe", "recipe_type": <int>}` where `recipe_type` is the recipe ID minus 200. The same source cannot be added twice. Selecting a favorite never changes the profile chosen in Home Assistant.
+
+All commands take an explicit `entry_id`. There is no scope parameter. Every command is open to every authenticated user. This matches the open services `brew_directkey` and `save_directkey`, and differs from the administrator-only sommelier favorites.
+
+| Command | Additional request data | Result |
+| --- | --- | --- |
+| `melitta_barista/favorites/subscribe` | None | Empty result, then an event with the current list and one more after every change |
+| `melitta_barista/favorites/list` | None | `payload` |
+| `melitta_barista/favorites/add` | `source` | `{favorite, revision}` |
+| `melitta_barista/favorites/remove` | `favorite_id` | `{revision}` |
+| `melitta_barista/favorites/reorder` | `favorite_ids`, `revision` | `payload` |
+| `melitta_barista/favorites/refresh_snapshot` | `favorite_id` | `{favorite, revision}` |
+
+`payload` is `{"favorites": [...], "revision": <opaque string>, "max": 8}`. The subscription event carries the same fields plus `schema_version` (currently 1). The list order is the display order. A favorite is `{id, source, snapshot, created}`. `snapshot` is `{name, recipe_type, c1, c2}`, or `null` when the recipe was not cached at the time. Use `refresh_snapshot` to fill it later.
+
+The subscription belongs to the machine's favorites list, not to the loaded entry, so it keeps delivering events after the entry reloads. Unsubscribing releases it.
+
+`reorder` must list exactly the current favorite IDs and echo the latest `revision`. A stale revision or a different set of IDs fails with `invalid_order` and changes nothing.
+
+| Error code | Meaning |
+| --- | --- |
+| `entry_not_found` | Unknown `entry_id` |
+| `no_device` | The entry has no running machine client |
+| `unsupported` | Brand without `HC`, or a malformed or unavailable source |
+| `favorites_full` | The list already holds 8 favorites |
+| `duplicate` | A favorite with the same source exists |
+| `not_found` | No favorite with this `favorite_id` |
+| `invalid_order` | `reorder` does not match the current list or revision |
+
+For `list` and `subscribe`, the brand is known only from a running client, so an entry without one answers `no_device` instead of `unsupported`.

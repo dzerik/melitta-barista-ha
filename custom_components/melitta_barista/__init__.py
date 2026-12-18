@@ -43,6 +43,7 @@ from homeassistant.util import dt as dt_util
 from .ble_client import MelittaBleClient, UnpairOutcome, scanner_source
 from .bond_state import BondState, BondStateMachine
 from .favorites import async_get_favorites_store, async_remove_favorites_store
+from .favorites_api import async_register_favorites_websocket
 from .milk_mode import MILK_MODES, component_shots
 from .scanner_reach import observation_timestamp
 from .status_editor import StatusEditor, profile_store
@@ -1778,6 +1779,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Register AI Coffee Sommelier WebSocket handlers (DB init is lazy on first call)
     _t0 = _time_perf_counter()
     _async_register_sommelier(hass)
+    async_register_favorites_websocket(hass)
     _LOGGER.debug("[TIMING] %s register_sommelier: %.0fms", address, (_time_perf_counter() - _t0) * 1000)
 
     # Register admin panel (sidebar entry + static assets) and its bootstrap
