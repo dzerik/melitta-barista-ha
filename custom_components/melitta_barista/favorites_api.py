@@ -28,6 +28,7 @@ from .favorites import (
     FavoriteNotFoundError,
     FavoritesFullError,
     FavoritesStore,
+    InvalidLabelError,
     NotCachedError,
     ReorderMismatchError,
     UnsupportedSourceError,
@@ -50,6 +51,7 @@ _ERROR_CODES: tuple[tuple[type[HomeAssistantError], str], ...] = (
     (DuplicateFavoriteError, "duplicate"),
     (FavoriteNotFoundError, "not_found"),
     (ReorderMismatchError, "invalid_order"),
+    (InvalidLabelError, "invalid_label"),
     (NotCachedError, "not_cached"),
     (UnsupportedSourceError, "unsupported"),
 )
@@ -132,6 +134,12 @@ async def _reorder(connection: Any, msg: dict, client: Any, store: FavoritesStor
     _send_versioned(connection, msg["id"], _payload(store))
 
 
+async def _label(connection: Any, msg: dict, client: Any, store: FavoritesStore):
+    # No revision check: the last save wins (per favorite, harmless).
+    fav = await store.async_set_label(msg["favorite_id"], msg["name"], msg["caption"])
+    _send_versioned(connection, msg["id"], {"favorite": fav, "revision": store.revision})
+
+
 async def _refresh_snapshot(
     connection: Any, msg: dict, client: Any, store: FavoritesStore
 ):
@@ -208,6 +216,15 @@ _COMMANDS = (
         _reorder,
     ),
     ("refresh_snapshot", {vol.Required("favorite_id"): cv.string}, _refresh_snapshot),
+    (
+        "label",
+        {
+            vol.Required("favorite_id"): cv.string,
+            vol.Required("name"): vol.Any(None, str),
+            vol.Required("caption"): vol.Any(None, str),
+        },
+        _label,
+    ),
     (
         "brew",
         {

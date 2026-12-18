@@ -30,6 +30,7 @@ from .ui_contract import component_to_tokens, configured_recipe_identity
 _LOGGER = logging.getLogger("melitta_barista")
 
 MAX_FAVORITES = 8
+MAX_LABEL_LENGTH = 40
 SCOPE_ALL = "all"
 DIRECTKEY_TOKENS: tuple[str, ...] = tuple(c.name.lower() for c in DirectKeyCategory)
 _MAX_PROFILE = 8
@@ -50,6 +51,10 @@ class FavoriteNotFoundError(HomeAssistantError):
 
 class ReorderMismatchError(HomeAssistantError):
     """Reorder request does not match the current list or revision."""
+
+
+class InvalidLabelError(HomeAssistantError):
+    """A custom name or caption is too long."""
 
 
 class NotCachedError(HomeAssistantError):
@@ -225,6 +230,41 @@ class FavoritesStore:
             for fav in self._items(scope):
                 if fav["id"] == fav_id:
                     fav["snapshot"] = snapshot
+                    await self._async_commit()
+                    return dict(fav)
+            raise FavoriteNotFoundError(fav_id)
+
+    async def async_set_label(
+        self,
+        fav_id: str,
+        name: str | None,
+        caption: str | None,
+        scope: str = SCOPE_ALL,
+    ) -> dict:
+        """Set or clear the custom name and caption of a favorite.
+
+        Both keys are stored only when set. ``name``: empty or ``None``
+        removes the key. ``caption``: ``None`` removes the key, an empty
+        text is kept as ``""`` (caption hidden).
+        """
+        clean_name = name.strip() if name is not None else None
+        clean_caption = caption.strip() if caption is not None else None
+        for label in (clean_name, clean_caption):
+            if label is not None and len(label) > MAX_LABEL_LENGTH:
+                raise InvalidLabelError(
+                    f"at most {MAX_LABEL_LENGTH} characters"
+                )
+        async with self.lock:
+            for fav in self._items(scope):
+                if fav["id"] == fav_id:
+                    if clean_name:
+                        fav["name"] = clean_name
+                    else:
+                        fav.pop("name", None)
+                    if clean_caption is None:
+                        fav.pop("caption", None)
+                    else:
+                        fav["caption"] = clean_caption
                     await self._async_commit()
                     return dict(fav)
             raise FavoriteNotFoundError(fav_id)

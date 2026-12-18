@@ -322,3 +322,89 @@ async def test_commands_registered_before_platforms(hass):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
     assert seen == [True]
+
+
+async def _one_favorite(hass, entry):
+    conn = _conn()
+    await _run("add")(
+        hass, conn, {"id": 1, "entry_id": entry.entry_id, "source": _src(1)}
+    )
+    store = await fa.async_get_favorites_store(hass, entry.entry_id)
+    return store, store.list()[0]["id"]
+
+
+async def test_label_sets_and_notifies_subscribers(hass, hass_storage):
+    entry = _entry(hass)
+    store, fav_id = await _one_favorite(hass, entry)
+    sub = _conn()
+    await _run("subscribe")(hass, sub, {"id": 7, "entry_id": entry.entry_id})
+    conn = _conn(is_admin=False)
+    await _run("label")(
+        hass,
+        conn,
+        {
+            "id": 2,
+            "entry_id": entry.entry_id,
+            "favorite_id": fav_id,
+            "name": " Mein Kaffee ",
+            "caption": "Henrike",
+        },
+    )
+    conn.send_error.assert_not_called()
+    result = conn.send_result.call_args.args[1]
+    assert result["favorite"]["name"] == "Mein Kaffee"
+    assert result["favorite"]["caption"] == "Henrike"
+    events = _events(sub)
+    assert events[-1]["event"]["favorites"][0]["name"] == "Mein Kaffee"
+    assert events[-1]["event"]["favorites"][0]["caption"] == "Henrike"
+
+
+async def test_label_null_removes_and_empty_caption_hides(hass, hass_storage):
+    entry = _entry(hass)
+    store, fav_id = await _one_favorite(hass, entry)
+    base = {"entry_id": entry.entry_id, "favorite_id": fav_id}
+    await _run("label")(
+        hass, _conn(), {"id": 2, **base, "name": "A", "caption": "B"}
+    )
+    await _run("label")(
+        hass, _conn(), {"id": 3, **base, "name": None, "caption": ""}
+    )
+    fav = store.list()[0]
+    assert "name" not in fav
+    assert fav["caption"] == ""
+    await _run("label")(
+        hass, _conn(), {"id": 4, **base, "name": "  ", "caption": None}
+    )
+    fav = store.list()[0]
+    assert "name" not in fav
+    assert "caption" not in fav
+
+
+async def test_label_too_long_and_unknown(hass, hass_storage):
+    entry = _entry(hass)
+    store, fav_id = await _one_favorite(hass, entry)
+    base = {"entry_id": entry.entry_id, "favorite_id": fav_id}
+    ok = _conn()
+    await _run("label")(
+        hass, ok, {"id": 2, **base, "name": "n" * 40, "caption": None}
+    )
+    ok.send_error.assert_not_called()
+    bad = _conn()
+    await _run("label")(
+        hass, bad, {"id": 3, **base, "name": "n" * 41, "caption": None}
+    )
+    assert _error_code(bad) == "invalid_label"
+    assert store.list()[0]["name"] == "n" * 40
+    unknown = _conn()
+    await _run("label")(
+        hass,
+        unknown,
+        {
+            "id": 4,
+            "entry_id": entry.entry_id,
+            "favorite_id": "nope",
+            "name": "x",
+            "caption": None,
+        },
+    )
+    assert _error_code(unknown) == "not_found"

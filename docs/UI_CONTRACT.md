@@ -3859,9 +3859,12 @@ All commands take an explicit `entry_id`. There is no scope parameter. Every com
 | `melitta_barista/favorites/remove` | `favorite_id` | `{revision}` |
 | `melitta_barista/favorites/reorder` | `favorite_ids`, `revision` | `payload` |
 | `melitta_barista/favorites/refresh_snapshot` | `favorite_id` | `{favorite, revision}` |
+| `melitta_barista/favorites/label` | `favorite_id`, `name` (text or `null`), `caption` (text or `null`) | `{favorite, revision}` |
 | `melitta_barista/favorites/brew` | `favorite_id`, optional `two_cups` (default `false`) | `{brewed: true}` |
 
-Every result carries `schema_version` (currently 1) next to the fields below, including the empty result of `subscribe`. `payload` is `{"favorites": [...], "revision": <opaque string>, "max": 8}`. The subscription event carries the same fields plus `schema_version` (currently 1). The list order is the display order. A favorite is `{id, source, snapshot, created}`. `snapshot` is `{name, recipe_type, c1, c2}`, or `null` when the recipe was not cached at the time. Use `refresh_snapshot` to fill it later.
+Every result carries `schema_version` (currently 1) next to the fields below, including the empty result of `subscribe`. `payload` is `{"favorites": [...], "revision": <opaque string>, "max": 8}`. The subscription event carries the same fields plus `schema_version` (currently 1). The list order is the display order. A favorite is `{id, source, snapshot, created}` plus the optional keys `name` and `caption` described below. `snapshot` is `{name, recipe_type, c1, c2}`, or `null` when the recipe was not cached at the time. Use `refresh_snapshot` to fill it later.
+
+`label` sets a custom drink name (`name`) and a custom second line (`caption`) for one favorite. Both keys exist on a favorite only while they are set, so older entries stay valid and the store format does not change. Text is trimmed at both ends. `name`: `null` or empty text removes the key (the card falls back to the name from the machine). `caption`: `null` removes the key (automatic second line), and an empty text is kept as `""`, which means the second line is hidden. Each field holds at most 40 characters after trimming, otherwise the command fails with `invalid_label` and nothing changes. There is no `revision` check: whoever saves last wins, per favorite. `refresh_snapshot`, `reorder` and subscribing or unsubscribing leave `name` and `caption` untouched. Like all favorites commands, `label` needs no administrator rights, and subscribers receive the new list as an event.
 
 `brew` starts the favorite from its stored source, after checking the source again against the machine. A DirectKey favorite brews the recipe of its own profile, and the profile chosen in Home Assistant stays unchanged. A failure (the machine refuses, a Bluetooth error or a timeout) answers `brew_failed` and is never retried automatically.
 
@@ -3879,6 +3882,7 @@ The subscription belongs to the machine's favorites list, not to the loaded entr
 | `not_found` | No favorite with this `favorite_id` |
 | `not_cached` | `refresh_snapshot` found no cached recipe (machine off or not read yet). The stored snapshot stays unchanged and no event is sent |
 | `invalid_order` | `reorder` does not match the current list or revision |
+| `invalid_label` | `label` got a `name` or `caption` longer than 40 characters |
 | `brew_failed` | `brew` did not start a brew: the machine refused (busy, not ready, disconnected) or the command failed |
 
 For `list` and `subscribe`, the brand is known only from a running client, so an entry without one answers `no_device` instead of `unsupported`.

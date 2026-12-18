@@ -7,6 +7,7 @@ All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 ### Added
 
 - Websocket command `melitta_barista/favorites/brew` brews a favorite from its stored source. `brew_directkey` takes an optional `profile` so a favorite can brew another profile's DirectKey recipe without switching the active profile.
+- Websocket command `melitta_barista/favorites/label` sets a custom name and second line (caption) per favorite. Both are optional keys that exist only while set; an empty caption hides the second line. Texts are trimmed and limited to 40 characters (`invalid_label`).
 
 ## [0.100.0b1] — 2026-12-28
 
