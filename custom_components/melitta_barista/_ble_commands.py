@@ -584,7 +584,7 @@ class BleCommandsMixin(_MixinBase):
         two_cups: bool = False,
         profile: int | None = None,
     ) -> bool:
-        """Brew from a DirectKey slot of the active profile.
+        """Brew from a DirectKey slot of the active profile, or of ``profile``.
 
         Reads the DirectKey recipe for the active profile and category,
         writes to temp slot, then starts brewing.
