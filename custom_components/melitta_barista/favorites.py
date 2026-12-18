@@ -1,0 +1,245 @@
+"""Per-machine favorites store (shared by all users of the entry).
+
+A favorite remembers where it came from (a DirectKey slot of a profile, or a
+base recipe) plus a snapshot of the recipe values taken when it was added.
+Only brands with the ``HC`` extension (Melitta) support favorites.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Callable
+from typing import Any
+from uuid import uuid4
+
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    DOMAIN,
+    RECIPE_NAMES,
+    DirectKeyCategory,
+    RecipeId,
+    get_available_recipes,
+)
+from .ui_contract import component_to_tokens, configured_recipe_identity
+
+_LOGGER = logging.getLogger("melitta_barista")
+
+MAX_FAVORITES = 8
+SCOPE_ALL = "all"
+DIRECTKEY_TOKENS: tuple[str, ...] = tuple(c.name.lower() for c in DirectKeyCategory)
+_MAX_PROFILE = 8
+_HASS_KEY = "favorites"
+
+
+class FavoritesFullError(HomeAssistantError):
+    """The scope already holds MAX_FAVORITES entries."""
+
+
+class DuplicateFavoriteError(HomeAssistantError):
+    """A favorite with the same source already exists."""
+
+
+class FavoriteNotFoundError(HomeAssistantError):
+    """No favorite with the given id."""
+
+
+class ReorderMismatchError(HomeAssistantError):
+    """Reorder request does not match the current list or revision."""
+
+
+class UnsupportedSourceError(HomeAssistantError):
+    """The source is malformed or not supported on this machine."""
+
+
+def supports_favorites(client: Any) -> bool:
+    return "HC" in client.brand.supported_extensions
+
+
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def validate_source(client: Any, source: dict) -> dict:
+    """Normalize and check a favorite source; raise UnsupportedSourceError."""
+    if not supports_favorites(client):
+        raise UnsupportedSourceError("favorites are not supported on this machine")
+    if not isinstance(source, dict):
+        raise UnsupportedSourceError("source must be an object")
+    kind = source.get("kind")
+    if kind == "directkey":
+        profile = source.get("profile")
+        category = source.get("category")
+        if not _is_int(profile) or not 0 <= profile <= _MAX_PROFILE:
+            raise UnsupportedSourceError(f"invalid profile: {profile!r}")
+        if category not in DIRECTKEY_TOKENS:
+            raise UnsupportedSourceError(f"invalid category: {category!r}")
+        return {"kind": "directkey", "profile": profile, "category": category}
+    if kind == "recipe":
+        recipe_type = source.get("recipe_type")
+        if not _is_int(recipe_type):
+            raise UnsupportedSourceError(f"invalid recipe_type: {recipe_type!r}")
+        try:
+            recipe_id = RecipeId(200 + recipe_type)
+        except ValueError:
+            raise UnsupportedSourceError(
+                f"unknown recipe_type: {recipe_type}"
+            ) from None
+        if recipe_id not in get_available_recipes(
+            getattr(client, "machine_type", None)
+        ):
+            raise UnsupportedSourceError(
+                f"recipe_type {recipe_type} not available on this machine"
+            )
+        return {"kind": "recipe", "recipe_type": recipe_type}
+    raise UnsupportedSourceError(f"invalid kind: {kind!r}")
+
+
+def build_snapshot(client: Any, source: dict) -> dict | None:
+    """Snapshot the cached recipe behind a (validated) source, or None."""
+    if source["kind"] == "directkey":
+        category = DirectKeyCategory(DIRECTKEY_TOKENS.index(source["category"]))
+        recipe = (client.directkey_recipes.get(source["profile"]) or {}).get(
+            category
+        )
+    else:
+        recipe = client.base_recipes.get(200 + source["recipe_type"])
+    if recipe is None:
+        return None
+    recipe_type = recipe.recipe_type
+    identity = configured_recipe_identity(recipe_type)
+    if identity is not None:
+        name = identity["name"]
+    else:
+        try:
+            name = RECIPE_NAMES.get(
+                RecipeId(200 + recipe_type), f"Recipe {recipe_type}"
+            )
+        except ValueError:
+            name = f"Recipe {recipe_type}"
+    return {
+        "name": name,
+        "recipe_type": recipe_type,
+        "c1": component_to_tokens(recipe.component1),
+        "c2": component_to_tokens(recipe.component2),
+    }
+
+
+class FavoritesStore:
+    """Persistent, ordered favorites list per scope."""
+
+    def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
+        self._store: Store = Store(
+            hass, 1, f"{DOMAIN}.favorites.{entry_id}", atomic_writes=True
+        )
+        self._scopes: dict[str, list[dict]] = {SCOPE_ALL: []}
+        self._listeners: list[Callable[[], None]] = []
+        self.lock = asyncio.Lock()
+        self.revision: str = uuid4().hex
+
+    async def async_load(self) -> None:
+        data = await self._store.async_load()
+        scopes = (data or {}).get("scopes") or {}
+        self._scopes = {SCOPE_ALL: list(scopes.get(SCOPE_ALL, []))}
+
+    def list(self, scope: str = SCOPE_ALL) -> list[dict]:
+        return [dict(f) for f in self._scopes.get(scope, [])]
+
+    def async_subscribe(self, listener: Callable[[], None]) -> Callable[[], None]:
+        self._listeners.append(listener)
+
+        def _unsubscribe() -> None:
+            if listener in self._listeners:
+                self._listeners.remove(listener)
+
+        return _unsubscribe
+
+    async def _async_commit(self) -> None:
+        # Caller holds ``lock``; save inside it so writes stay ordered.
+        self.revision = uuid4().hex
+        await self._store.async_save({"scopes": self._scopes})
+        for listener in list(self._listeners):
+            try:
+                listener()
+            except Exception:  # noqa: BLE001 - a bad listener must not break writes
+                _LOGGER.exception("Favorites listener failed")
+
+    def _items(self, scope: str) -> list[dict]:
+        return self._scopes.setdefault(scope, [])
+
+    async def async_add(
+        self, source: dict, snapshot: dict | None, scope: str = SCOPE_ALL
+    ) -> dict:
+        async with self.lock:
+            items = self._items(scope)
+            if len(items) >= MAX_FAVORITES:
+                raise FavoritesFullError(f"at most {MAX_FAVORITES} favorites")
+            if any(f["source"] == source for f in items):
+                raise DuplicateFavoriteError("favorite already exists")
+            fav = {
+                "id": uuid4().hex,
+                "source": dict(source),
+                "snapshot": snapshot,
+                "created": dt_util.now().isoformat(),
+            }
+            items.append(fav)
+            await self._async_commit()
+            return dict(fav)
+
+    async def async_remove(self, fav_id: str, scope: str = SCOPE_ALL) -> None:
+        async with self.lock:
+            items = self._items(scope)
+            for index, fav in enumerate(items):
+                if fav["id"] == fav_id:
+                    del items[index]
+                    await self._async_commit()
+                    return
+            raise FavoriteNotFoundError(fav_id)
+
+    async def async_reorder(
+        self, ids: list[str], revision: str, scope: str = SCOPE_ALL
+    ) -> list[dict]:
+        async with self.lock:
+            items = self._items(scope)
+            if revision != self.revision:
+                raise ReorderMismatchError("stale revision")
+            current = {f["id"]: f for f in items}
+            if len(ids) != len(items) or set(ids) != set(current):
+                raise ReorderMismatchError("ids do not match the current list")
+            items[:] = [current[i] for i in ids]
+            await self._async_commit()
+            return self.list(scope)
+
+    async def async_set_snapshot(
+        self, fav_id: str, snapshot: dict | None, scope: str = SCOPE_ALL
+    ) -> dict:
+        async with self.lock:
+            for fav in self._items(scope):
+                if fav["id"] == fav_id:
+                    fav["snapshot"] = snapshot
+                    await self._async_commit()
+                    return dict(fav)
+            raise FavoriteNotFoundError(fav_id)
+
+
+async def async_get_favorites_store(
+    hass: HomeAssistant, entry_id: str
+) -> FavoritesStore:
+    """Return the one store per entry, loading it on first use."""
+    stores = hass.data.setdefault(DOMAIN, {}).setdefault(_HASS_KEY, {})
+    store = stores.get(entry_id)
+    if store is None:
+        store = FavoritesStore(hass, entry_id)
+        await store.async_load()
+        stores[entry_id] = store
+    return store
+
+
+async def async_remove_favorites_store(hass: HomeAssistant, entry_id: str) -> None:
+    stores = hass.data.get(DOMAIN, {}).get(_HASS_KEY, {})
+    store = stores.pop(entry_id, None) or FavoritesStore(hass, entry_id)
+    await store._store.async_remove()

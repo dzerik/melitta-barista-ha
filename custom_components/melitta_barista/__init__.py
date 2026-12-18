@@ -42,6 +42,7 @@ from homeassistant.util import dt as dt_util
 
 from .ble_client import MelittaBleClient, UnpairOutcome, scanner_source
 from .bond_state import BondState, BondStateMachine
+from .favorites import async_get_favorites_store, async_remove_favorites_store
 from .milk_mode import MILK_MODES, component_shots
 from .scanner_reach import observation_timestamp
 from .status_editor import StatusEditor, profile_store
@@ -1413,6 +1414,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if brand.brand_slug == "nivona":
         client.status_editor = StatusEditor(hass, entry, client)
         await client.status_editor.load()
+    await async_get_favorites_store(hass, entry.entry_id)
     entry.runtime_data = client
 
     source_issue_id = f"ble_source_unavailable_{address}"
@@ -2472,6 +2474,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
     await statistics_store(hass, entry.entry_id).async_remove()
     await profile_store(hass, entry.entry_id).async_remove()
+    await async_remove_favorites_store(hass, entry.entry_id)
 
 
 async def _async_update_listener(

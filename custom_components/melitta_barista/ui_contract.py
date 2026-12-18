@@ -509,6 +509,7 @@ def build_capabilities_block(client: Any) -> dict[str, Any]:
         "supports_brew_overrides": caps.supports_brew_overrides,
         "supports_freestyle": "HJ" in brand.supported_extensions,
         **({"flying_picture": display} if (display := picture_descriptor(client)) else {}),
+        "supports_favorites": "HC" in brand.supported_extensions,
         "my_coffee_slots": caps.my_coffee_slots,
         "strength_levels": caps.strength_levels,
         "has_aroma_balance": caps.has_aroma_balance,

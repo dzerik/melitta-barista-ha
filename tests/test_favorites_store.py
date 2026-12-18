@@ -1,0 +1,199 @@
+"""Tests for the per-machine favorites store."""
+
+from __future__ import annotations
+
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+
+from custom_components.melitta_barista.const import (
+    DOMAIN,
+    DirectKeyCategory,
+    MachineType,
+)
+from custom_components.melitta_barista.favorites import (
+    DIRECTKEY_TOKENS,
+    MAX_FAVORITES,
+    DuplicateFavoriteError,
+    FavoriteNotFoundError,
+    FavoritesFullError,
+    FavoritesStore,
+    ReorderMismatchError,
+    UnsupportedSourceError,
+    async_get_favorites_store,
+    async_remove_favorites_store,
+    build_snapshot,
+    validate_source,
+)
+from custom_components.melitta_barista.const import ComponentProcess
+from custom_components.melitta_barista.protocol import MachineRecipe, RecipeComponent
+
+
+def _client(ext=("HC", "HJ"), machine_type=MachineType.BARISTA_TS, **kw):
+    return SimpleNamespace(
+        brand=SimpleNamespace(supported_extensions=frozenset(ext)),
+        machine_type=machine_type,
+        directkey_recipes=kw.get("directkey_recipes", {}),
+        base_recipes=kw.get("base_recipes", {}),
+    )
+
+
+def _src(n: int) -> dict:
+    return {"kind": "recipe", "recipe_type": n}
+
+
+async def _store(hass, entry_id="e1") -> FavoritesStore:
+    store = FavoritesStore(hass, entry_id)
+    await store.async_load()
+    return store
+
+
+async def test_add_list_persist(hass, hass_storage):
+    store = await _store(hass)
+    a = await store.async_add(_src(1), None)
+    b = await store.async_add(_src(2), {"name": "x"})
+    assert [f["id"] for f in store.list()] == [a["id"], b["id"]]
+    assert a["created"]
+    again = await _store(hass)
+    assert [f["id"] for f in again.list()] == [a["id"], b["id"]]
+    assert again.list()[1]["snapshot"] == {"name": "x"}
+
+
+async def test_ninth_rejected(hass, hass_storage):
+    store = await _store(hass)
+    for i in range(MAX_FAVORITES):
+        await store.async_add(_src(i), None)
+    with pytest.raises(FavoritesFullError):
+        await store.async_add(_src(99), None)
+    assert len(store.list()) == MAX_FAVORITES
+
+
+async def test_duplicate_rejected(hass, hass_storage):
+    store = await _store(hass)
+    await store.async_add(_src(1), None)
+    with pytest.raises(DuplicateFavoriteError):
+        await store.async_add(_src(1), None)
+
+
+async def test_remove_unknown(hass, hass_storage):
+    store = await _store(hass)
+    fav = await store.async_add(_src(1), None)
+    with pytest.raises(FavoriteNotFoundError):
+        await store.async_remove("nope")
+    await store.async_remove(fav["id"])
+    assert store.list() == []
+
+
+async def test_reorder_requires_current_revision(hass, hass_storage):
+    store = await _store(hass)
+    a = await store.async_add(_src(1), None)
+    b = await store.async_add(_src(2), None)
+    stale = store.revision
+    result = await store.async_reorder([b["id"], a["id"]], stale)
+    assert [f["id"] for f in result] == [b["id"], a["id"]]
+    assert store.revision != stale
+    with pytest.raises(ReorderMismatchError):
+        await store.async_reorder([a["id"], b["id"]], stale)
+    assert [f["id"] for f in store.list()] == [b["id"], a["id"]]
+    rev = store.revision
+    for bad in ([a["id"]], [a["id"], "x"], [a["id"], a["id"]], [a["id"], b["id"], "y"]):
+        with pytest.raises(ReorderMismatchError):
+            await store.async_reorder(bad, rev)
+    assert [f["id"] for f in store.list()] == [b["id"], a["id"]]
+
+
+async def test_concurrent_adds_respect_limit(hass, hass_storage):
+    store = await _store(hass)
+    for i in range(MAX_FAVORITES - 1):
+        await store.async_add(_src(i), None)
+    results = await asyncio.gather(
+        store.async_add(_src(50), None),
+        store.async_add(_src(51), None),
+        return_exceptions=True,
+    )
+    assert sum(isinstance(r, dict) for r in results) == 1
+    assert sum(isinstance(r, FavoritesFullError) for r in results) == 1
+    assert len(store.list()) == MAX_FAVORITES
+
+
+async def test_listener_called(hass, hass_storage):
+    store = await _store(hass)
+    calls = []
+    unsub = store.async_subscribe(lambda: calls.append(1))
+    a = await store.async_add(_src(1), None)
+    b = await store.async_add(_src(2), None)
+    assert len(calls) == 2
+    await store.async_reorder([b["id"], a["id"]], store.revision)
+    assert len(calls) == 3
+    await store.async_set_snapshot(a["id"], {"name": "n"})
+    assert len(calls) == 4
+    await store.async_remove(a["id"])
+    assert len(calls) == 5
+    unsub()
+    await store.async_remove(b["id"])
+    assert len(calls) == 5
+
+
+async def test_store_survives_reload(hass, hass_storage):
+    first = await async_get_favorites_store(hass, "e2")
+    assert await async_get_favorites_store(hass, "e2") is first
+    await first.async_add(_src(1), None)
+    key = f"{DOMAIN}.favorites.e2"
+    assert key in hass_storage
+    await async_remove_favorites_store(hass, "e2")
+    assert key not in hass_storage
+    assert "e2" not in hass.data[DOMAIN]["favorites"]
+
+
+def test_directkey_tokens():
+    assert DIRECTKEY_TOKENS == (
+        "espresso", "cafe_creme", "cappuccino", "latte_macchiato",
+        "milk_froth", "milk", "water",
+    )
+
+
+def test_build_snapshot_directkey():
+    client = _client(
+        directkey_recipes={1: {DirectKeyCategory.CAPPUCCINO: MachineRecipe(
+            recipe_type=16,
+            component1=RecipeComponent(process=ComponentProcess.COFFEE),
+        )}}
+    )
+    snap = build_snapshot(
+        client, {"kind": "directkey", "profile": 1, "category": "cappuccino"}
+    )
+    assert snap["name"] == "Café au Lait"
+    assert snap["recipe_type"] == 16
+    assert snap["c1"]["process"] == "coffee"
+    assert set(snap["c2"]) == set(snap["c1"])
+
+
+async def test_build_snapshot_missing_cache(hass, hass_storage):
+    client = _client()
+    source = {"kind": "directkey", "profile": 1, "category": "espresso"}
+    assert build_snapshot(client, source) is None
+    assert build_snapshot(client, _src(1)) is None
+    store = await _store(hass)
+    fav = await store.async_add(source, None)
+    assert store.list() == [fav]
+
+
+def test_validate_source_rejects():
+    ts = _client()
+    ok = {"kind": "directkey", "profile": 0, "category": "milk"}
+    assert validate_source(ts, ok) == ok
+    for bad in (
+        {"kind": "directkey", "profile": 1, "category": "mocha"},
+        {"kind": "directkey", "profile": 9, "category": "milk"},
+        {"kind": "recipe", "recipe_type": 24},
+        {"kind": "other"},
+    ):
+        with pytest.raises(UnsupportedSourceError):
+            validate_source(ts, bad)
+    with pytest.raises(UnsupportedSourceError):
+        validate_source(_client(ext=("HU",)), ok)
+    t = _client(machine_type=MachineType.BARISTA_T)
+    with pytest.raises(UnsupportedSourceError):
+        validate_source(t, _src(10))
+    assert validate_source(t, _src(16)) == _src(16)
