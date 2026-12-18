@@ -281,3 +281,44 @@ async def test_results_carry_schema_version(hass, hass_storage):
     conn = _conn()
     await _run("list")(hass, conn, {"id": 2, "entry_id": entry.entry_id})
     assert conn.send_result.call_args.args[1]["schema_version"] == 1
+
+
+async def test_commands_registered_before_platforms(hass):
+    """The card resubscribes as soon as the websocket is back after a
+    restart; the commands must exist before the (slow) platform setup."""
+    from unittest.mock import patch
+
+    from homeassistant.config_entries import ConfigEntries
+
+    from . import MOCK_CONFIG_DATA
+    from .test_init import _mock_client
+
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=MOCK_CONFIG_DATA, unique_id="aabbccddeeff"
+    )
+    entry.add_to_hass(hass)
+    seen: list[bool] = []
+    original = ConfigEntries.async_forward_entry_setups
+
+    async def _forward(self, config_entry, platforms):
+        seen.append(bool(hass.data[DOMAIN].get("favorites_ws_registered")))
+        await original(self, config_entry, platforms)
+
+    with (
+        patch(
+            "custom_components.melitta_barista.MelittaBleClient",
+            return_value=_mock_client(),
+        ),
+        patch(
+            "custom_components.melitta_barista.bluetooth.async_ble_device_from_address",
+            return_value=None,
+        ),
+        patch(
+            "custom_components.melitta_barista.bluetooth.async_register_callback",
+            return_value=lambda: None,
+        ),
+        patch.object(ConfigEntries, "async_forward_entry_setups", _forward),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert seen == [True]

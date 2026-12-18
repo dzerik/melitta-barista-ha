@@ -1416,6 +1416,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         client.status_editor = StatusEditor(hass, entry, client)
         await client.status_editor.load()
     await async_get_favorites_store(hass, entry.entry_id)
+    async_register_favorites_websocket(hass)
     entry.runtime_data = client
 
     source_issue_id = f"ble_source_unavailable_{address}"
@@ -1779,7 +1780,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Register AI Coffee Sommelier WebSocket handlers (DB init is lazy on first call)
     _t0 = _time_perf_counter()
     _async_register_sommelier(hass)
-    async_register_favorites_websocket(hass)
     _LOGGER.debug("[TIMING] %s register_sommelier: %.0fms", address, (_time_perf_counter() - _t0) * 1000)
 
     # Register admin panel (sidebar entry + static assets) and its bootstrap
