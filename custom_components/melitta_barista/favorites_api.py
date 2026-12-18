@@ -20,7 +20,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 
-from .const import DOMAIN
+from .const import DOMAIN, DirectKeyCategory, RecipeId
 from .favorites import (
     MAX_FAVORITES,
     SCOPE_ALL,
@@ -148,6 +148,52 @@ async def _refresh_snapshot(
     _send_versioned(connection, msg["id"], {"favorite": fav, "revision": store.revision})
 
 
+async def _brew(connection: Any, msg: dict, client: Any, store: FavoritesStore):
+    """Brew a favorite from its stored source.
+
+    The active profile of the client is never switched: a DirectKey favorite
+    only picks the recipe ID of its own profile. No automatic retry: a brew
+    command that failed may have reached the machine.
+    """
+    fav_id = msg["favorite_id"]
+    current = next((f for f in store.list(SCOPE_ALL) if f["id"] == fav_id), None)
+    if current is None:
+        raise FavoriteNotFoundError(fav_id)
+    # The machine type or brand may have changed since the favorite was added.
+    source = validate_source(client, current["source"])
+    two_cups = msg.get("two_cups", False)
+    try:
+        if source["kind"] == "directkey":
+            brewed = await client.brew_directkey(
+                DirectKeyCategory[source["category"].upper()],
+                two_cups=two_cups,
+                profile=source["profile"],
+            )
+        else:
+            brewed = await client.brew_recipe(
+                RecipeId(200 + source["recipe_type"]), two_cups=two_cups
+            )
+    except ValueError as exc:
+        _LOGGER.warning("Favorite %s failed brew-time validation: %s", fav_id, exc)
+        connection.send_error(msg["id"], "brew_failed", str(exc))
+        return
+    except Exception:  # noqa: BLE001 - Bluetooth errors, timeouts
+        _LOGGER.exception("Failed to brew favorite %s", fav_id)
+        connection.send_error(
+            msg["id"], "brew_failed", "Brewing favorite failed; see HA logs"
+        )
+        return
+    if not brewed:
+        connection.send_error(
+            msg["id"],
+            "brew_failed",
+            "The machine refused to start brewing (busy, not ready, or "
+            "disconnected). Check the machine and try again.",
+        )
+        return
+    _send_versioned(connection, msg["id"], {"brewed": True})
+
+
 _COMMANDS = (
     ("subscribe", {}, _subscribe),
     ("list", {}, _list),
@@ -162,6 +208,14 @@ _COMMANDS = (
         _reorder,
     ),
     ("refresh_snapshot", {vol.Required("favorite_id"): cv.string}, _refresh_snapshot),
+    (
+        "brew",
+        {
+            vol.Required("favorite_id"): cv.string,
+            vol.Optional("two_cups", default=False): bool,
+        },
+        _brew,
+    ),
 )
 
 # Handlers kept by name for direct calls (tests, later tasks).

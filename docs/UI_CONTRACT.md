@@ -3859,8 +3859,11 @@ All commands take an explicit `entry_id`. There is no scope parameter. Every com
 | `melitta_barista/favorites/remove` | `favorite_id` | `{revision}` |
 | `melitta_barista/favorites/reorder` | `favorite_ids`, `revision` | `payload` |
 | `melitta_barista/favorites/refresh_snapshot` | `favorite_id` | `{favorite, revision}` |
+| `melitta_barista/favorites/brew` | `favorite_id`, optional `two_cups` (default `false`) | `{brewed: true}` |
 
 Every result carries `schema_version` (currently 1) next to the fields below, including the empty result of `subscribe`. `payload` is `{"favorites": [...], "revision": <opaque string>, "max": 8}`. The subscription event carries the same fields plus `schema_version` (currently 1). The list order is the display order. A favorite is `{id, source, snapshot, created}`. `snapshot` is `{name, recipe_type, c1, c2}`, or `null` when the recipe was not cached at the time. Use `refresh_snapshot` to fill it later.
+
+`brew` starts the favorite from its stored source, after checking the source again against the machine. A DirectKey favorite brews the recipe of its own profile, and the profile chosen in Home Assistant stays unchanged. A failure (the machine refuses, a Bluetooth error or a timeout) answers `brew_failed` and is never retried automatically.
 
 The subscription belongs to the machine's favorites list, not to the loaded entry, so it keeps delivering events after the entry reloads. Unsubscribing releases it.
 
@@ -3876,5 +3879,6 @@ The subscription belongs to the machine's favorites list, not to the loaded entr
 | `not_found` | No favorite with this `favorite_id` |
 | `not_cached` | `refresh_snapshot` found no cached recipe (machine off or not read yet). The stored snapshot stays unchanged and no event is sent |
 | `invalid_order` | `reorder` does not match the current list or revision |
+| `brew_failed` | `brew` did not start a brew: the machine refused (busy, not ready, disconnected) or the command failed |
 
 For `list` and `subscribe`, the brand is known only from a running client, so an entry without one answers `no_device` instead of `unsupported`.

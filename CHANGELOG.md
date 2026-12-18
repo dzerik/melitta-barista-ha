@@ -4,6 +4,10 @@ All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
 ## [Unreleased]
 
+### Added
+
+- Websocket command `melitta_barista/favorites/brew` brews a favorite from its stored source. `brew_directkey` takes an optional `profile` so a favorite can brew another profile's DirectKey recipe without switching the active profile.
+
 ## [0.100.0b1] — 2026-12-28
 
 - Add experimental Flying Picture uploads for selected Nivona displays. Administrators can crop and send a picture from the panel or select a local media file in a Home Assistant automation. Track progress, cancel between blocks and distinguish delivery from display activation (#99).
