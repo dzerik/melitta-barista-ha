@@ -2,6 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from bleak.exc import BleakError
+
+from custom_components.melitta_barista import _ble_commands
+from custom_components.melitta_barista.ble_client import MelittaBleClient
 from custom_components.melitta_barista.brands.melitta import MelittaProfile
 from custom_components.melitta_barista.const import (
     PROMPT_MANIPULATIONS,
@@ -14,7 +23,7 @@ from custom_components.melitta_barista.lifecycle import (
     EVENT_PROMPT_RAISED,
     LifecycleDetector,
 )
-from custom_components.melitta_barista.protocol import MachineStatus
+from custom_components.melitta_barista.protocol import EugsterProtocol, MachineStatus
 from custom_components.melitta_barista.sensor import MANIPULATION_LABELS
 
 
@@ -69,19 +78,6 @@ def test_repeated_prompt_raises_and_clears_once():
 
 
 # ── Auto-confirm after a start from Home Assistant ──────────────────
-
-import asyncio  # noqa: E402
-import logging  # noqa: E402
-from unittest.mock import AsyncMock, MagicMock  # noqa: E402
-
-import pytest  # noqa: E402
-from bleak.exc import BleakError  # noqa: E402
-
-from custom_components.melitta_barista import _ble_commands  # noqa: E402
-from custom_components.melitta_barista.ble_client import MelittaBleClient  # noqa: E402
-from custom_components.melitta_barista.protocol import (  # noqa: E402
-    EugsterProtocol,
-)
 
 _READY = MachineStatus(process=MachineProcess.READY)
 _PROMPT = MachineStatus(
@@ -184,7 +180,10 @@ class TestEasyCleanAutoConfirm:
         assert easy_client.confirm_prompt.await_count == 0
 
     async def test_connection_change_ends_loop(self, easy_client):
+        polls = []
+
         async def poll_status():
+            polls.append(1)
             easy_client._client = MagicMock()
             return _PROMPT
 
@@ -192,6 +191,39 @@ class TestEasyCleanAutoConfirm:
         assert await easy_client.start_easy_clean() is True
         await easy_client._easy_clean_task
         assert easy_client.confirm_prompt.await_count == 0
+        assert len(polls) == 1
+
+    async def test_disconnect_ends_loop(self, easy_client):
+        polls = []
+
+        async def poll_status():
+            polls.append(1)
+            easy_client._connected = False
+            return _PROMPT
+
+        sent = []
+
+        async def confirm_prompt(**kwargs):
+            # Like the real one: nothing is written while disconnected.
+            if easy_client.connected:
+                sent.append(kwargs)
+            return easy_client.connected
+
+        easy_client.poll_status = poll_status
+        easy_client.confirm_prompt = confirm_prompt
+        assert await easy_client.start_easy_clean() is True
+        await easy_client._easy_clean_task
+        assert sent == []
+        assert len(polls) == 1
+
+    async def test_start_on_changed_connection_starts_no_task(self, easy_client):
+        async def start(process):
+            easy_client._client = MagicMock()
+            return True
+
+        easy_client._start_verified_maintenance = start
+        assert await easy_client.start_easy_clean() is True
+        assert easy_client._easy_clean_task is None
 
     async def test_ble_error_ends_quietly(self, easy_client, caplog):
         _poll(easy_client, [BleakError("boom")])
