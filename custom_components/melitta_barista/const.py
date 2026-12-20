@@ -137,7 +137,11 @@ PROMPT_MANIPULATIONS: frozenset[Manipulation] = frozenset({
     Manipulation.FILL_POWDER,
     Manipulation.MOVE_CUP_TO_FROTHER,
     Manipulation.FLUSH_REQUIRED,
+    Manipulation.EASY_CLEAN_CONFIRM,
 })
+
+# Sub-process code under which Melitta raises the Easy Clean confirmation.
+MELITTA_EASY_CLEAN_PROMPT_SUB_PROCESS = 30
 
 # Soft prompts that are safe to auto-confirm via HY when the global
 # option is enabled. Hardware-blocking prompts (fill water, empty

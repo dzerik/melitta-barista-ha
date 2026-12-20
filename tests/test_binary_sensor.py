@@ -84,6 +84,22 @@ async def test_awaiting_confirmation_on_with_soft_prompt(
     assert sensor.is_on is True
 
 
+async def test_awaiting_confirmation_on_with_easy_clean_prompt(
+    hass: HomeAssistant, mock_entry: MockConfigEntry,
+) -> None:
+    """On when Easy Clean asks for confirmation."""
+    from custom_components.melitta_barista.binary_sensor import (
+        MelittaAwaitingConfirmationBinarySensor,
+    )
+    status = MachineStatus(
+        process=MachineProcess.EASY_CLEAN,
+        manipulation=Manipulation.EASY_CLEAN_CONFIRM,
+    )
+    client = _mock_client(status=status)
+    sensor = MelittaAwaitingConfirmationBinarySensor(client, mock_entry, "Test")
+    assert sensor.is_on is True
+
+
 async def test_awaiting_confirmation_off_when_status_none(
     hass: HomeAssistant, mock_entry: MockConfigEntry,
 ) -> None:

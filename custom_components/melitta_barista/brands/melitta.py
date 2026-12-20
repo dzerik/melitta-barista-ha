@@ -19,8 +19,8 @@ from typing import ClassVar
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 from .base import MachineCapabilities, RecipeFieldLayout
-from ..const import MELITTA_TIMER_PRESETS
-from ..coffee_platform.domain import MachineStatus
+from ..const import MELITTA_EASY_CLEAN_PROMPT_SUB_PROCESS, MELITTA_TIMER_PRESETS
+from ..coffee_platform.domain import MachineProcess, MachineStatus, Manipulation
 
 _LOGGER = logging.getLogger("melitta_barista")
 
@@ -202,7 +202,19 @@ class MelittaProfile:
         self, family_key: str | None, data: bytes, *, status_profile_key: str | None = None,
     ) -> MachineStatus:
         """Decode Melitta's canonical process and manipulation codes."""
-        return MachineStatus.from_payload(data)
+        status = MachineStatus.from_payload(data)
+        # Easy Clean asks for confirmation as sub-process 30 with the
+        # manipulation byte still 0. from_payload() maps 30 to None, so
+        # read the raw bytes. A real wire manipulation always wins.
+        if (
+            len(data) >= 8
+            and status.process == MachineProcess.EASY_CLEAN
+            and int.from_bytes(data[2:4], "big", signed=True)
+            == MELITTA_EASY_CLEAN_PROMPT_SUB_PROCESS
+            and data[5] == 0
+        ):
+            status.manipulation = Manipulation.EASY_CLEAN_CONFIRM
+        return status
 
     def can_confirm_prompt(
         self, status: MachineStatus | None, caps: MachineCapabilities | None,

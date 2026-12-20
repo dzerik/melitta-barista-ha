@@ -595,7 +595,9 @@ def test_amendment_family_counts_pinned():
 # listed here, which makes the exemption a reviewed, reviewable act
 # rather than a silent regression of the whole bundle. Empty since the
 # 0.94 wave closed the 212-vs-185 gap.
-SPARSE_EXEMPT_KEYS: frozenset[str] = frozenset()
+# New confirmation prompt: the other 27 languages follow with the next
+# translation round.
+SPARSE_EXEMPT_KEYS: frozenset[str] = frozenset({"status.manipulation.EASY_CLEAN_CONFIRM"})
 
 # Any `{...}` span, whether or not it is one of KNOWN_PLACEHOLDERS — a
 # renamed placeholder must fail the per-locale comparison, not slip past
