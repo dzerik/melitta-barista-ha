@@ -469,7 +469,7 @@ Once configured, the integration creates a device with all available entities fi
 | Cancel | both | Cancel the currently running operation (HZ). |
 | Confirm Prompt | both | Acknowledge an eligible machine prompt via HY. Nivona permits recognized family-specific rinse confirmations; physical interventions require action on the machine. Available only when `awaiting_confirmation` binary sensor is on. |
 | Reset Recipe | Melitta | Reset the currently selected recipe to factory defaults (HD). Available when machine is Ready and a recipe is selected. Recipe cache auto-refreshes. |
-| Easy Clean | T, TS | Start the easy clean cycle (configuration). |
+| Easy Clean | T, TS | Start the easy clean cycle (configuration); its prompts are confirmed automatically after a start from Home Assistant. |
 | Intensive Clean | T, TS | Start the intensive clean cycle (configuration). |
 | Descaling | T, TS | Start the descaling process (configuration). |
 | Filter Insert / Replace / Remove | T, TS | Water filter operations (configuration). |
@@ -596,7 +596,7 @@ for a device trigger, as `trigger.event.data`.
 | `duration_s` | brew_finished, brew_cancelled, prompt_cleared, maintenance_finished | Whole seconds. |
 | `cancel_source` | brew_cancelled | `ha`, `machine` or `power_off`. |
 | `cancel_detection` | brew_finished, brew_cancelled | `false` when the brand's firmware cannot report a machine-side cancel at all — i.e. "not cancelled" cannot be distinguished from "cannot tell". |
-| `prompt` | prompt_raised, prompt_cleared | `FILL_WATER`, `EMPTY_TRAYS`, `MOVE_CUP_TO_FROTHER`, `FLUSH_REQUIRED`, `BU_REMOVED`, `TRAYS_MISSING`, `CLOSE_POWDER_LID`, `FILL_POWDER`. |
+| `prompt` | prompt_raised, prompt_cleared | `FILL_WATER`, `EMPTY_TRAYS`, `MOVE_CUP_TO_FROTHER`, `FLUSH_REQUIRED`, `BU_REMOVED`, `TRAYS_MISSING`, `CLOSE_POWDER_LID`, `FILL_POWDER`, `EASY_CLEAN_CONFIRM`. For `EASY_CLEAN_CONFIRM` the field `auto_confirm` stays `false`, although the integration confirms the prompt itself for up to a minute after Easy Clean was started from Home Assistant; announcement automations that should stay quiet then need to filter this prompt themselves. |
 | `soft` | prompt_raised | The prompt is auto-confirmable (move cup, flush). |
 | `auto_confirm` | prompt_raised | The integration is about to confirm it for you — guard your announcements on `not auto_confirm`. |
 | `during_brew` | prompt_raised | The prompt appeared while a brew was running. |

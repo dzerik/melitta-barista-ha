@@ -811,6 +811,8 @@ class BleCommandsMixin(_MixinBase):
         is still showing". A subsequent status poll is authoritative.
         Eligibility is rechecked under the protocol lock on each attempt;
         automatic calls also honor changes to the auto-confirm option.
+        ``retries`` limits HY attempts; Easy Clean auto-confirm passes 1 so a
+        lost ACK cannot send a second OK into the cleaning phase.
         """
         if not self._can_confirm_prompt():
             return False
