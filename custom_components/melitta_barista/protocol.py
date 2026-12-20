@@ -1001,7 +1001,7 @@ class EugsterProtocol:
 
     async def confirm_prompt(
         self, write_func: Callable[[bytes], Awaitable[None]],
-        *, send_guard: Callable[[], bool] | None = None,
+        *, send_guard: Callable[[], bool] | None = None, retries: int = 2,
     ) -> bool:
         """Send HY command to confirm an active machine prompt.
 
@@ -1012,7 +1012,7 @@ class EugsterProtocol:
         """
         return await self.send_and_wait_ack(
             CMD_CONFIRM_PROMPT, b"\x00\x00\x00\x00", write_func,
-            send_guard=send_guard, changes_process=True,
+            retries=retries, send_guard=send_guard, changes_process=True,
         )
 
 

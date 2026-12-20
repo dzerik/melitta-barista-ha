@@ -143,6 +143,13 @@ PROMPT_MANIPULATIONS: frozenset[Manipulation] = frozenset({
 # Sub-process code under which Melitta raises the Easy Clean confirmation.
 MELITTA_EASY_CLEAN_PROMPT_SUB_PROCESS = 30
 
+# After Easy Clean was started from Home Assistant, the client confirms the
+# machine's Easy Clean prompts itself: poll every EASY_CLEAN_POLL_S for up to
+# EASY_CLEAN_CONFIRM_WINDOW_S, sending at most EASY_CLEAN_CONFIRM_MAX OKs.
+EASY_CLEAN_CONFIRM_WINDOW_S = 60.0
+EASY_CLEAN_POLL_S = 1.0
+EASY_CLEAN_CONFIRM_MAX = 3
+
 # Soft prompts that are safe to auto-confirm via HY when the global
 # option is enabled. Hardware-blocking prompts (fill water, empty
 # trays, etc.) are intentionally excluded — auto-confirming them when

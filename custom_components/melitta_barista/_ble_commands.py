@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
@@ -20,8 +21,12 @@ else:
     _MixinBase = object
 
 from .const import (
+    EASY_CLEAN_CONFIRM_MAX,
+    EASY_CLEAN_CONFIRM_WINDOW_S,
+    EASY_CLEAN_POLL_S,
     DirectKeyCategory,
     MachineProcess,
+    Manipulation,
     RecipeId,
 )
 
@@ -795,7 +800,7 @@ class BleCommandsMixin(_MixinBase):
         status = self._status if self._status_connection is self._client else None
         return self.connected and self._brand.can_confirm_prompt(status, self._capabilities)
 
-    async def confirm_prompt(self, *, auto: bool = False) -> bool:
+    async def confirm_prompt(self, *, auto: bool = False, retries: int = 2) -> bool:
         """Send HY to confirm the current machine prompt (move cup, flush, ...).
 
         The real machine treats HY as fire-and-forget — it always ACKs
@@ -825,7 +830,9 @@ class BleCommandsMixin(_MixinBase):
         async def write_current_prompt(data: bytes) -> None:
             await self._write_ble(data, send_guard=eligible)
 
-        return await self._protocol.confirm_prompt(write_current_prompt, send_guard=eligible)
+        return await self._protocol.confirm_prompt(
+            write_current_prompt, send_guard=eligible, retries=retries,
+        )
 
     # ── Nivona experimental recipe-write primitives (v0.43.0+) ──────
     #
@@ -938,7 +945,54 @@ class BleCommandsMixin(_MixinBase):
 
     async def start_easy_clean(self) -> bool:
         """Request start easy clean only for a verified family."""
-        return await self._start_verified_maintenance(MachineProcess.EASY_CLEAN)
+        connection = self._client
+        status = self._status if self._status_connection is connection else None
+        already_running = status is not None and status.process == MachineProcess.EASY_CLEAN
+        ok = await self._start_verified_maintenance(MachineProcess.EASY_CLEAN)
+        if ok and not already_running and self._client is connection and (
+                self._easy_clean_task is None or self._easy_clean_task.done()):
+            self._easy_clean_task = asyncio.create_task(
+                self._confirm_easy_clean_prompts(connection))
+            self._easy_clean_task.add_done_callback(self._on_auto_confirm_done)
+        return ok
+
+    async def _confirm_easy_clean_prompts(self, connection: object) -> None:
+        """Confirm the Easy Clean prompts after a start from Home Assistant.
+
+        Polls for up to EASY_CLEAN_CONFIRM_WINDOW_S and sends at most
+        EASY_CLEAN_CONFIRM_MAX OKs. Only the Easy Clean prompt is confirmed,
+        never another one (e.g. fill water). retries=1 so a lost ACK cannot
+        put a second OK into the cleaning phase.
+        """
+        deadline = time.monotonic() + EASY_CLEAN_CONFIRM_WINDOW_S
+        attempts, seen = 0, False
+        try:
+            while (attempts < EASY_CLEAN_CONFIRM_MAX and time.monotonic() < deadline
+                   and self.connected and self._client is connection):
+                await asyncio.sleep(EASY_CLEAN_POLL_S)
+                status = await self.poll_status()
+                if status is None or self._client is not connection:
+                    continue
+                if status.process != MachineProcess.EASY_CLEAN:
+                    if seen:
+                        break  # run is over
+                    continue  # not started yet
+                seen = True
+                if status.manipulation == Manipulation.NONE:
+                    break  # cleaning is running (also after OK on the machine)
+                if status.manipulation != Manipulation.EASY_CLEAN_CONFIRM:
+                    continue  # another prompt, e.g. water: never confirm
+                attempts += 1
+                _LOGGER.info(
+                    "Confirming Easy Clean prompt (%d/%d)", attempts, EASY_CLEAN_CONFIRM_MAX,
+                )
+                if not await self.confirm_prompt(retries=1):
+                    _LOGGER.warning(
+                        "Easy Clean prompt %d/%d: OK not sent or not acknowledged",
+                        attempts, EASY_CLEAN_CONFIRM_MAX,
+                    )
+        except (BleakError, OSError, asyncio.TimeoutError):
+            _LOGGER.warning("Easy Clean auto-confirm stopped", exc_info=True)
 
     async def start_intensive_clean(self) -> bool:
         """Request start intensive clean only for a verified family."""

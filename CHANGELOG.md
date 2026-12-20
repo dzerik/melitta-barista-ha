@@ -4,6 +4,8 @@ All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
 ## [Unreleased]
 
+- Confirm the Easy Clean prompts on Melitta machines automatically for up to a minute after Easy Clean was started from Home Assistant, so the program no longer aborts; a run started on the machine itself only shows the prompt.
+
 ## [0.99.0b5] — 2026-12-17 (beta)
 
 - Add a [debugging guide](https://github.com/dzerik/melitta-barista-ha/blob/v0.99.0b5/docs/DEBUGGING.md) for Nivona and Melitta testers covering passive captures, status comparisons and sharing a small, reviewed report.

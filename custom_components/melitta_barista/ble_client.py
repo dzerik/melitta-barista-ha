@@ -421,6 +421,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         self._last_auto_confirmed: Manipulation = Manipulation.NONE
         self._prompt_generation = 0
         self._auto_confirm_generation = 0
+        self._easy_clean_task: asyncio.Task | None = None
         self._status_callbacks: list[Callable[[MachineStatus], None]] = []
         self._connection_callbacks: list[Callable[[bool], None]] = []
         self._poll_task: asyncio.Task | None = None
