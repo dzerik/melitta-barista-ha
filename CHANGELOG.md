@@ -6,6 +6,7 @@ All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
 ### Added
 
+- Favorites: each Melitta machine keeps one ordered list of up to 8 favorite drinks (DirectKey recipe of any profile or a machine recipe), shared by every dashboard user and stored with a snapshot of the recipe values. New websocket commands `melitta_barista/favorites/subscribe`, `list`, `add`, `remove`, `reorder` and `refresh_snapshot` manage the list; subscribers receive the current list and every change. The UI contract reports the new capability `supports_favorites` (brands with the `HC` extension: Melitta `true`, Nivona `false`); without it every favorites command answers `unsupported`. See the Favorites section of `docs/UI_CONTRACT.md`.
 - Websocket command `melitta_barista/favorites/brew` brews a favorite from its stored source. `brew_directkey` takes an optional `profile` so a favorite can brew another profile's DirectKey recipe without switching the active profile.
 - Websocket command `melitta_barista/favorites/label` sets a custom name and second line (caption) per favorite. Both are optional keys that exist only while set; an empty caption hides the second line. Texts are trimmed and limited to 40 characters (`invalid_label`).
 

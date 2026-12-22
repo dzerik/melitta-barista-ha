@@ -296,6 +296,7 @@ interface UiContractResponse {
     supports_factory_reset: boolean;
     supports_brew_overrides: boolean;
     supports_freestyle: boolean;       // derived: "HJ" in profile.supported_extensions
+    supports_favorites: boolean;       // derived: "HC" in profile.supported_extensions
     my_coffee_slots: number;           // 0 = no MyCoffee
     strength_levels: number;           // 3 or 5
     has_aroma_balance: boolean;
@@ -471,6 +472,9 @@ Rules:
   commands — server re-validates anyway.
 * `supports_freestyle`: `"HJ" in profile.supported_extensions` — Melitta `true`,
   Nivona `false` today. Gates the freestyle section without entity-probing.
+* `supports_favorites`: `"HC" in profile.supported_extensions` — Melitta `true`,
+  Nivona `false` today. Gates the favorites commands (see "Favorites" below);
+  without it every favorites command answers `unsupported`.
 * `tolerated_brew_manipulations`: the static field is `tuple[int, ...]`
   (`domain.py`). Serialization rule: each int is mapped via
   `Manipulation(value).name`; ints without an enum member are **omitted** from
@@ -595,6 +599,7 @@ Client rendering contract:
     "supports_factory_reset": false,
     "supports_brew_overrides": false,
     "supports_freestyle": true,
+    "supports_favorites": true,
     "my_coffee_slots": 8,
     "strength_levels": 5,
     "has_aroma_balance": true,
@@ -720,6 +725,7 @@ worked example).
     "supports_factory_reset": true,
     "supports_brew_overrides": true,
     "supports_freestyle": false,
+    "supports_favorites": false,
     "my_coffee_slots": 4,
     "strength_levels": 3,
     "has_aroma_balance": true,
