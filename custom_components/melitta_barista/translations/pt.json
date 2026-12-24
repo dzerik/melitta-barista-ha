@@ -74,7 +74,8 @@
           "reconnect_max_delay": "Atraso máximo de reconexão (segundos)",
           "max_consecutive_errors": "Erros de sondagem antes de desconectar",
           "frame_timeout": "Tempo limite de frame BLE (segundos)",
-          "auto_confirm_prompts": "Confirmar automaticamente avisos simples"
+          "auto_confirm_prompts": "Confirmar automaticamente avisos simples",
+          "auto_confirm_easy_clean": "Confirmar automaticamente o Easy Clean"
         },
         "data_description": {
           "poll_interval": "Frequência de sondagem da máquina para atualizações de estado (predefinido: 5s)",
@@ -82,7 +83,8 @@
           "reconnect_max_delay": "Atraso máximo entre tentativas de reconexão (predefinido: 300s)",
           "max_consecutive_errors": "Número de erros de sondagem consecutivos antes de forçar a desconexão (predefinido: 3)",
           "frame_timeout": "Tempo limite para operações de envio/receção de frames BLE (predefinido: 5s)",
-          "auto_confirm_prompts": "Confirma automaticamente os avisos simples (aproximar a chávena, enxaguar). Os avisos de hardware (encher água, esvaziar tabuleiros) continuam a exigir confirmação manual."
+          "auto_confirm_prompts": "Confirma automaticamente os avisos simples (aproximar a chávena, enxaguar). Os avisos de hardware (encher água, esvaziar tabuleiros) continuam a exigir confirmação manual.",
+          "auto_confirm_easy_clean": "Apenas após o início a partir do Home Assistant. Prepare o tubo do leite e coloque um recipiente sob a saída. Fique por perto, pois pode sair água quente e vapor."
         }
       },
       "advanced": {

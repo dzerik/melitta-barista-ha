@@ -415,12 +415,14 @@ class LifecycleDetector:
         intent: BrewIntent | None = None,
         now: float | None = None,
         auto_confirm_enabled: bool = False,
+        easy_clean_pending: bool = False,
         cancel_detection: bool = True,
         ha_cancelled: bool = False,
     ) -> list[LifecycleEvent]:
         """Feed one status frame and return the events it produced (possibly none).
 
         `intent` is the currently staged `BrewIntent` (or `None`);
+        `easy_clean_pending` covers a single HA-started cleaning cycle.
         `auto_confirm_enabled` is the client option, which only decorates a
         `prompt_raised` payload; `cancel_detection` states whether the brand can
         report a machine-side cancel and is reported on terminal brew events
@@ -449,7 +451,8 @@ class LifecycleDetector:
                                cancel_detection=cancel_detection, cancelled=cancelled, events=events)
         self._observe_sub_process(status.sub_process)
         self._feed_manipulation(status, now=now,
-                                auto_confirm_enabled=auto_confirm_enabled, events=events)
+                                auto_confirm_enabled=auto_confirm_enabled,
+                                easy_clean_pending=easy_clean_pending, events=events)
         return events
 
     # -- R8 ------------------------------------------------------------------
@@ -679,6 +682,7 @@ class LifecycleDetector:
         *,
         now: float,
         auto_confirm_enabled: bool,
+        easy_clean_pending: bool,
         events: list[LifecycleEvent],
     ) -> None:
         """Evaluate the prompt edges (R6), independently of the process code.
@@ -724,7 +728,10 @@ class LifecycleDetector:
                 {
                     "prompt": manipulation.name,
                     "soft": soft,
-                    "auto_confirm": soft and bool(auto_confirm_enabled),
+                    "auto_confirm": (
+                        easy_clean_pending if manipulation == Manipulation.EASY_CLEAN_CONFIRM
+                        else soft and bool(auto_confirm_enabled)
+                    ),
                     "during_brew": self._brewing,
                 },
             ))

@@ -74,7 +74,8 @@
           "reconnect_max_delay": "Taasühenduse maks. viivitus (sekundid)",
           "max_consecutive_errors": "Küsitlusvigu enne katkestust",
           "frame_timeout": "BLE kaadri ajalõpp (sekundid)",
-          "auto_confirm_prompts": "Kinnita pehmed teated automaatselt"
+          "auto_confirm_prompts": "Kinnita pehmed teated automaatselt",
+          "auto_confirm_easy_clean": "Kinnita Easy Clean automaatselt"
         },
         "data_description": {
           "poll_interval": "Kui tihti küsitletakse masina olekut (vaikimisi: 5s)",
@@ -82,7 +83,8 @@
           "reconnect_max_delay": "Maksimaalne viivitus taasühenduskatsete vahel (vaikimisi: 300s)",
           "max_consecutive_errors": "Järjestikuste küsitlusvigade arv enne sundkatkestust (vaikimisi: 3)",
           "frame_timeout": "BLE kaadri saatmise/vastuvõtmise ajalõpp (vaikimisi: 5s)",
-          "auto_confirm_prompts": "Kinnitab automaatselt pehmed teated (liiguta tass, loputus). Riistvaralised teated (täida vesi, tühjenda alused) tuleb ikka käsitsi kinnitada."
+          "auto_confirm_prompts": "Kinnitab automaatselt pehmed teated (liiguta tass, loputus). Riistvaralised teated (täida vesi, tühjenda alused) tuleb ikka käsitsi kinnitada.",
+          "auto_confirm_easy_clean": "Ainult Home Assistanti kaudu käivitamisel. Valmistage piimavoolik ette ja asetage väljalaskeava alla anum. Püsige läheduses, sest väljuda võib kuuma vett ja auru."
         }
       },
       "advanced": {

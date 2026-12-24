@@ -74,7 +74,8 @@
           "reconnect_max_delay": "Ritardo massimo di riconnessione (secondi)",
           "max_consecutive_errors": "Errori di polling prima della disconnessione",
           "frame_timeout": "Timeout frame BLE (secondi)",
-          "auto_confirm_prompts": "Conferma automatica delle richieste semplici"
+          "auto_confirm_prompts": "Conferma automatica delle richieste semplici",
+          "auto_confirm_easy_clean": "Conferma automaticamente Easy Clean"
         },
         "data_description": {
           "poll_interval": "Frequenza di polling della macchina per aggiornamenti di stato (predefinito: 5s)",
@@ -82,7 +83,8 @@
           "reconnect_max_delay": "Ritardo massimo tra i tentativi di riconnessione (predefinito: 300s)",
           "max_consecutive_errors": "Numero di errori di polling consecutivi prima della disconnessione forzata (predefinito: 3)",
           "frame_timeout": "Timeout per le operazioni di invio/ricezione frame BLE (predefinito: 5s)",
-          "auto_confirm_prompts": "Conferma automaticamente le richieste semplici (sposta la tazza, risciacquo). Le richieste che riguardano l'hardware (riempire l'acqua, svuotare le vaschette) richiedono comunque la conferma manuale."
+          "auto_confirm_prompts": "Conferma automaticamente le richieste semplici (sposta la tazza, risciacquo). Le richieste che riguardano l'hardware (riempire l'acqua, svuotare le vaschette) richiedono comunque la conferma manuale.",
+          "auto_confirm_easy_clean": "Solo dopo l’avvio da Home Assistant. Prepara il tubo del latte e posiziona un recipiente sotto l’erogatore. Resta nelle vicinanze perché possono fuoriuscire acqua calda e vapore."
         }
       },
       "advanced": {

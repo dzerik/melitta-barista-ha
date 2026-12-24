@@ -74,7 +74,8 @@
           "reconnect_max_delay": "Maks. kašnjenje ponovnog povezivanja (sekunde)",
           "max_consecutive_errors": "Grešaka ispitivanja prije prekida veze",
           "frame_timeout": "Vremensko ograničenje BLE okvira (sekunde)",
-          "auto_confirm_prompts": "Automatski potvrđuj blage upite"
+          "auto_confirm_prompts": "Automatski potvrđuj blage upite",
+          "auto_confirm_easy_clean": "Automatski potvrdi Easy Clean"
         },
         "data_description": {
           "poll_interval": "Koliko često ispitivati aparat za ažuriranje statusa (zadano: 5 s)",
@@ -82,7 +83,8 @@
           "reconnect_max_delay": "Maksimalno kašnjenje između pokušaja ponovnog povezivanja (zadano: 300 s)",
           "max_consecutive_errors": "Broj uzastopnih grešaka ispitivanja prije prisilnog prekida veze (zadano: 3)",
           "frame_timeout": "Vremensko ograničenje za operacije slanja/primanja BLE okvira (zadano: 5 s)",
-          "auto_confirm_prompts": "Automatski potvrđuje blage upite (pomicanje šalice, ispiranje). Hardverski upiti (dopuna vode, pražnjenje posuda) i dalje traže ručnu potvrdu."
+          "auto_confirm_prompts": "Automatski potvrđuje blage upite (pomicanje šalice, ispiranje). Hardverski upiti (dopuna vode, pražnjenje posuda) i dalje traže ručnu potvrdu.",
+          "auto_confirm_easy_clean": "Samo nakon pokretanja iz Home Assistanta. Pripremite crijevo za mlijeko i stavite posudu ispod izlaza. Ostanite u blizini zbog vruće vode i pare."
         }
       },
       "advanced": {

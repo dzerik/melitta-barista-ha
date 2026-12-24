@@ -4,6 +4,13 @@ All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
 ## [Unreleased]
 
+## [0.99.0] — 2026-12-24
+
+- Recognize Melitta Easy Clean confirmations and expose them through the prompt sensor, events and announcements. Localize the prompt and the milk system rinse description in all 29 languages (#98).
+- Add a separate, default-off Melitta option to confirm up to two Easy Clean prompts after a Home Assistant start. Check the current prompt, permission, deadline and connection immediately before transmission. Stop on cancellation, a different prompt, a lost acknowledgement or a connection change.
+- Show retained readings, timestamps and maintenance reminders for supported machines (#89). Improve NIVO 8xxx status decoding (#90) and reduce startup delays on NICR 795 firmware 0253C021B15 (#59).
+- Include the BLE frame monitor, validated command editor and YAML status profiles from the 0.99 betas. See the [debugging guide](docs/DEBUGGING.md) before enabling write access.
+
 ## [0.99.0b5] — 2026-12-17 (beta)
 
 - Add a [debugging guide](https://github.com/dzerik/melitta-barista-ha/blob/v0.99.0b5/docs/DEBUGGING.md) for Nivona and Melitta testers covering passive captures, status comparisons and sharing a small, reviewed report.

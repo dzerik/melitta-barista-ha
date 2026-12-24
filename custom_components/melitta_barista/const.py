@@ -137,7 +137,18 @@ PROMPT_MANIPULATIONS: frozenset[Manipulation] = frozenset({
     Manipulation.FILL_POWDER,
     Manipulation.MOVE_CUP_TO_FROTHER,
     Manipulation.FLUSH_REQUIRED,
+    Manipulation.EASY_CLEAN_CONFIRM,
 })
+
+# Sub-process code under which Melitta raises the Easy Clean confirmation.
+MELITTA_EASY_CLEAN_PROMPT_SUB_PROCESS = 30
+
+# After Easy Clean was started from Home Assistant, the client confirms the
+# machine's Easy Clean prompts itself: poll every EASY_CLEAN_POLL_S for up to
+# EASY_CLEAN_CONFIRM_WINDOW_S, sending at most EASY_CLEAN_CONFIRM_MAX OKs.
+EASY_CLEAN_CONFIRM_WINDOW_S = 60.0
+EASY_CLEAN_POLL_S = 1.0
+EASY_CLEAN_CONFIRM_MAX = 2
 
 # Soft prompts that are safe to auto-confirm via HY when the global
 # option is enabled. Hardware-blocking prompts (fill water, empty
@@ -529,6 +540,7 @@ CONF_PAIR_TIMEOUT = "pair_timeout"
 CONF_RECIPE_RETRIES = "recipe_retries"
 CONF_INITIAL_CONNECT_DELAY = "initial_connect_delay"
 CONF_AUTO_CONFIRM_PROMPTS = "auto_confirm_prompts"
+CONF_AUTO_CONFIRM_EASY_CLEAN = "auto_confirm_easy_clean"
 CONF_BLUETOOTH_SOURCE = "bluetooth_source"
 BLUETOOTH_SOURCE_AUTO = "auto"
 DEFAULT_BLUETOOTH_SOURCE = BLUETOOTH_SOURCE_AUTO

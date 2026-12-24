@@ -74,7 +74,8 @@
           "reconnect_max_delay": "Pakartotinio prisijungimo maks. delsa (sekundės)",
           "max_consecutive_errors": "Apklausos klaidų iki atjungimo",
           "frame_timeout": "BLE kadro skirtasis laikas (sekundės)",
-          "auto_confirm_prompts": "Automatiškai patvirtinti programinius raginimus"
+          "auto_confirm_prompts": "Automatiškai patvirtinti programinius raginimus",
+          "auto_confirm_easy_clean": "Automatiškai patvirtinti „Easy Clean“"
         },
         "data_description": {
           "poll_interval": "Kaip dažnai apklausiamas aparato būsenos atnaujinimas (numatytasis: 5s)",
@@ -82,7 +83,8 @@
           "reconnect_max_delay": "Maksimali delsa tarp pakartotinio prisijungimo bandymų (numatytasis: 300s)",
           "max_consecutive_errors": "Iš eilės einančių apklausos klaidų skaičius prieš priverstinį atjungimą (numatytasis: 3)",
           "frame_timeout": "BLE kadro siuntimo/gavimo skirtasis laikas (numatytasis: 5s)",
-          "auto_confirm_prompts": "Automatiškai patvirtina programinius raginimus (perkelti puodelį, praskalauti). Aparatinius raginimus (pripilti vandens, ištuštinti padėklus) vis tiek reikia patvirtinti rankiniu būdu."
+          "auto_confirm_prompts": "Automatiškai patvirtina programinius raginimus (perkelti puodelį, praskalauti). Aparatinius raginimus (pripilti vandens, ištuštinti padėklus) vis tiek reikia patvirtinti rankiniu būdu.",
+          "auto_confirm_easy_clean": "Tik paleidus iš „Home Assistant“. Paruoškite pieno žarnelę ir po išleidimo anga pastatykite indą. Likite šalia, nes gali tekėti karštas vanduo ir veržtis garai."
         }
       },
       "advanced": {

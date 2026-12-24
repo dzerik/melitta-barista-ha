@@ -74,7 +74,8 @@
           "reconnect_max_delay": "Maximale Wiederverbindungsverzögerung (Sekunden)",
           "max_consecutive_errors": "Abfragefehler vor Trennung",
           "frame_timeout": "BLE-Frame-Zeitlimit (Sekunden)",
-          "auto_confirm_prompts": "Sanfte Aufforderungen automatisch bestätigen"
+          "auto_confirm_prompts": "Sanfte Aufforderungen automatisch bestätigen",
+          "auto_confirm_easy_clean": "Easy Clean automatisch bestätigen"
         },
         "data_description": {
           "poll_interval": "Wie oft die Maschine nach Statusaktualisierungen abgefragt wird (Standard: 5s)",
@@ -82,7 +83,8 @@
           "reconnect_max_delay": "Maximale Verzögerung zwischen Wiederverbindungsversuchen (Standard: 300s)",
           "max_consecutive_errors": "Anzahl aufeinanderfolgender Abfragefehler vor erzwungener Trennung (Standard: 3)",
           "frame_timeout": "Zeitlimit für BLE-Frame-Sende-/Empfangsvorgänge (Standard: 5s)",
-          "auto_confirm_prompts": "Sanfte Aufforderungen (Tasse umstellen, Spülung) automatisch bestätigen. Hardware-Aufforderungen (Wasser nachfüllen, Tropfschale leeren) nur manuell."
+          "auto_confirm_prompts": "Sanfte Aufforderungen (Tasse umstellen, Spülung) automatisch bestätigen. Hardware-Aufforderungen (Wasser nachfüllen, Tropfschale leeren) nur manuell.",
+          "auto_confirm_easy_clean": "Nur nach dem Start über Home Assistant. Milchschlauch vorbereiten und ein Gefäß unter den Auslauf stellen. Wegen heißem Wasser und Dampf in der Nähe bleiben."
         }
       },
       "advanced": {

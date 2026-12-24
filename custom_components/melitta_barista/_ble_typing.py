@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from typing import Callable, Protocol
 
+from ._ble_commands import EasyCleanRun
 from .brands.base import BrandProfile, MachineCapabilities
 from .const import MachineType
 from .protocol import MachineRecipe, MachineStatus, MelittaProtocol
@@ -26,6 +27,9 @@ class BleClientProtocol(Protocol):
     _prompt_generation: int
     _auto_confirm_prompts: bool
     _auto_confirm_generation: int
+    _auto_confirm_easy_clean: bool
+    _easy_clean_run: EasyCleanRun | None
+    _easy_clean_task: asyncio.Task | None
     _brew_lock: asyncio.Lock
     _write_lock: asyncio.Lock
     _poll_task: asyncio.Task | None
@@ -63,3 +67,6 @@ class BleClientProtocol(Protocol):
     def _notify_profile_callbacks(self) -> None: ...
     def _is_brew_ready(self) -> bool: ...
     def record_error(self, category: str, message: str) -> None: ...
+    async def poll_status(self) -> MachineStatus | None: ...
+    @staticmethod
+    def _on_auto_confirm_done(task: asyncio.Task) -> None: ...

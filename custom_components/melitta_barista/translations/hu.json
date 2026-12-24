@@ -74,7 +74,8 @@
           "reconnect_max_delay": "Újracsatlakozás max. késleltetés (másodperc)",
           "max_consecutive_errors": "Lekérdezési hibák lecsatlakozás előtt",
           "frame_timeout": "BLE keret időtúllépés (másodperc)",
-          "auto_confirm_prompts": "Egyszerű felszólítások automatikus megerősítése"
+          "auto_confirm_prompts": "Egyszerű felszólítások automatikus megerősítése",
+          "auto_confirm_easy_clean": "Az Easy Clean automatikus megerősítése"
         },
         "data_description": {
           "poll_interval": "Milyen gyakran kérdezze le a gép állapotát (alapértelmezett: 5s)",
@@ -82,7 +83,8 @@
           "reconnect_max_delay": "Maximális késleltetés újracsatlakozási kísérletek között (alapértelmezett: 300s)",
           "max_consecutive_errors": "Egymás utáni lekérdezési hibák száma kényszerített lecsatlakozás előtt (alapértelmezett: 3)",
           "frame_timeout": "BLE keret küldési/fogadási időtúllépés (alapértelmezett: 5s)",
-          "auto_confirm_prompts": "Automatikusan nyugtázza az egyszerű felszólításokat (csésze áthelyezése, öblítés). A hardveres felszólításokat (víz feltöltése, tálcák ürítése) továbbra is kézzel kell megerősíteni."
+          "auto_confirm_prompts": "Automatikusan nyugtázza az egyszerű felszólításokat (csésze áthelyezése, öblítés). A hardveres felszólításokat (víz feltöltése, tálcák ürítése) továbbra is kézzel kell megerősíteni.",
+          "auto_confirm_easy_clean": "Csak a Home Assistantból indított programnál. Készítse elő a tejcsövet, és helyezzen egy edényt a kifolyó alá. Maradjon a közelben, mert forró víz és gőz távozhat."
         }
       },
       "advanced": {

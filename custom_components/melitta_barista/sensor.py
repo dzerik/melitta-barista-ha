@@ -62,6 +62,7 @@ MANIPULATION_LABELS: dict[Manipulation, str] = {
     Manipulation.FILL_POWDER: "Fill Powder",
     Manipulation.MOVE_CUP_TO_FROTHER: "Move Cup to Frother",
     Manipulation.FLUSH_REQUIRED: "Flush Required",
+    Manipulation.EASY_CLEAN_CONFIRM: "Easy Clean Confirmation",
 }
 
 

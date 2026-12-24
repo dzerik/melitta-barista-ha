@@ -235,7 +235,7 @@ GRINDING  COFFEE  STEAM  WATER  PREPARE
 
 ```
 NONE  BU_REMOVED  TRAYS_MISSING  EMPTY_TRAYS  FILL_WATER  CLOSE_POWDER_LID
-FILL_POWDER  MOVE_CUP_TO_FROTHER  FLUSH_REQUIRED
+FILL_POWDER  MOVE_CUP_TO_FROTHER  FLUSH_REQUIRED  EASY_CLEAN_CONFIRM
 ```
 
 **`status.info_message`** (from `InfoMessage` IntFlag, sent as a list of set flags):
@@ -585,7 +585,8 @@ Client rendering contract:
       "sub_process": ["GRINDING", "COFFEE", "STEAM", "WATER", "PREPARE"],
       "manipulation": ["NONE", "BU_REMOVED", "TRAYS_MISSING", "EMPTY_TRAYS",
                        "FILL_WATER", "CLOSE_POWDER_LID", "FILL_POWDER",
-                       "MOVE_CUP_TO_FROTHER", "FLUSH_REQUIRED"],
+                       "MOVE_CUP_TO_FROTHER", "FLUSH_REQUIRED",
+                       "EASY_CLEAN_CONFIRM"],
       "info_message": ["FILL_BEANS_1", "FILL_BEANS_2", "EASY_CLEAN",
                        "POWDER_FILLED", "PREPARATION_CANCELLED"]
     },
@@ -709,7 +710,8 @@ worked example).
       "sub_process": ["GRINDING", "COFFEE", "STEAM", "WATER", "PREPARE"],
       "manipulation": ["NONE", "BU_REMOVED", "TRAYS_MISSING", "EMPTY_TRAYS",
                        "FILL_WATER", "CLOSE_POWDER_LID", "FILL_POWDER",
-                       "MOVE_CUP_TO_FROTHER", "FLUSH_REQUIRED"],
+                       "MOVE_CUP_TO_FROTHER", "FLUSH_REQUIRED",
+                       "EASY_CLEAN_CONFIRM"],
       "info_message": ["FILL_BEANS_1", "FILL_BEANS_2", "EASY_CLEAN",
                        "POWDER_FILLED", "PREPARATION_CANCELLED"]
     },

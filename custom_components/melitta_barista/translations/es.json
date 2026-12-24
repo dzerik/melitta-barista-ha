@@ -74,7 +74,8 @@
           "reconnect_max_delay": "Retardo máximo de reconexión (segundos)",
           "max_consecutive_errors": "Errores de sondeo antes de desconectar",
           "frame_timeout": "Tiempo de espera de trama BLE (segundos)",
-          "auto_confirm_prompts": "Confirmar automáticamente los avisos leves"
+          "auto_confirm_prompts": "Confirmar automáticamente los avisos leves",
+          "auto_confirm_easy_clean": "Confirmar Easy Clean automáticamente"
         },
         "data_description": {
           "poll_interval": "Frecuencia de sondeo de la máquina para actualizaciones de estado (por defecto: 5s)",
@@ -82,7 +83,8 @@
           "reconnect_max_delay": "Retardo máximo entre intentos de reconexión (por defecto: 300s)",
           "max_consecutive_errors": "Número de errores de sondeo consecutivos antes de forzar la desconexión (por defecto: 3)",
           "frame_timeout": "Tiempo de espera para operaciones de envío/recepción de tramas BLE (por defecto: 5s)",
-          "auto_confirm_prompts": "Confirma automáticamente los avisos leves (acercar la taza, enjuagar). Los avisos de hardware (llenar agua, vaciar bandejas) siguen requiriendo confirmación manual."
+          "auto_confirm_prompts": "Confirma automáticamente los avisos leves (acercar la taza, enjuagar). Los avisos de hardware (llenar agua, vaciar bandejas) siguen requiriendo confirmación manual.",
+          "auto_confirm_easy_clean": "Solo tras iniciar el programa desde Home Assistant. Prepare el tubo de leche y coloque un recipiente bajo la salida. Permanezca cerca, ya que pueden salir agua caliente y vapor."
         }
       },
       "advanced": {

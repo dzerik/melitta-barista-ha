@@ -40,6 +40,7 @@ from .const import (
     CONF_PAIR_TIMEOUT,
     CONF_RECIPE_RETRIES,
     CONF_INITIAL_CONNECT_DELAY,
+    CONF_AUTO_CONFIRM_EASY_CLEAN,
     CONF_AUTO_CONFIRM_PROMPTS,
     CONF_BLUETOOTH_SOURCE,
     BLUETOOTH_SOURCE_AUTO,
@@ -775,6 +776,12 @@ class MelittaOptionsFlow(OptionsFlow):
             return self.async_create_entry(title="", data=new_options)
 
         options = self._config_entry.options
+        melitta_options = {}
+        if self._config_entry.data.get(CONF_BRAND, DEFAULT_BRAND) == "melitta":
+            melitta_options[vol.Optional(
+                CONF_AUTO_CONFIRM_EASY_CLEAN,
+                default=options.get(CONF_AUTO_CONFIRM_EASY_CLEAN, False),
+            )] = bool
         return self.async_show_form(
             step_id="basic",
             data_schema=vol.Schema({
@@ -804,6 +811,7 @@ class MelittaOptionsFlow(OptionsFlow):
                         CONF_AUTO_CONFIRM_PROMPTS, DEFAULT_AUTO_CONFIRM_PROMPTS,
                     ),
                 ): bool,
+                **melitta_options,
                 vol.Optional(
                     CONF_FAMILY_OVERRIDE,
                     default=options.get(CONF_FAMILY_OVERRIDE, ""),

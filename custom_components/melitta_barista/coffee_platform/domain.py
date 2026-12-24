@@ -67,6 +67,9 @@ class Manipulation(IntEnum):
     FILL_POWDER = 6           # Melitta-observed
     MOVE_CUP_TO_FROTHER = 11
     FLUSH_REQUIRED = 20
+    # Melitta-observed, derived from process 17 / sub-process 30. Outside the
+    # byte range, so it can never come straight off the wire.
+    EASY_CLEAN_CONFIRM = 256
 
 
 # ---------------------------------------------------------------------------

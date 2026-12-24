@@ -65,6 +65,7 @@ from .const import (
     CONF_PAIR_TIMEOUT,
     CONF_RECIPE_RETRIES,
     CONF_INITIAL_CONNECT_DELAY,
+    CONF_AUTO_CONFIRM_EASY_CLEAN,
     CONF_AUTO_CONFIRM_PROMPTS,
     CONF_BLUETOOTH_SOURCE,
     BLUETOOTH_SOURCE_AUTO,
@@ -1274,6 +1275,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         reconnect_delay=opts.get(CONF_RECONNECT_DELAY, DEFAULT_RECONNECT_DELAY),
         reconnect_max_delay=opts.get(CONF_RECONNECT_MAX_DELAY, DEFAULT_RECONNECT_MAX_DELAY),
         recipe_retries=opts.get(CONF_RECIPE_RETRIES, DEFAULT_RECIPE_RETRIES),
+        auto_confirm_easy_clean=opts.get(CONF_AUTO_CONFIRM_EASY_CLEAN, False),
         auto_confirm_prompts=opts.get(
             CONF_AUTO_CONFIRM_PROMPTS, DEFAULT_AUTO_CONFIRM_PROMPTS,
         ),
@@ -2457,6 +2459,11 @@ async def _async_update_listener(
     hass: HomeAssistant, entry: ConfigEntry, *, configured: dict[str, Any]
 ) -> None:
     """Revoke debugger sessions and reload when the runtime configuration changes."""
+    if (
+        configured["options"].get(CONF_AUTO_CONFIRM_EASY_CLEAN) is True
+        and entry.options.get(CONF_AUTO_CONFIRM_EASY_CLEAN) is not True
+    ):
+        entry.runtime_data.set_auto_confirm_easy_clean(False)
     debug_ws.clear_entry(hass, entry.entry_id)
     if _runtime_configuration(entry) != configured:
         await hass.config_entries.async_reload(entry.entry_id)
