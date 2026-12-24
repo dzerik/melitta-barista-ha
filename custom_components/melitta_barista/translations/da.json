@@ -74,7 +74,8 @@
           "reconnect_max_delay": "Genforbindelse maks. backoff (sekunder)",
           "max_consecutive_errors": "Pollingfejl før afbrydelse",
           "frame_timeout": "BLE frame-timeout (sekunder)",
-          "auto_confirm_prompts": "Bekræft bløde prompts automatisk"
+          "auto_confirm_prompts": "Bekræft bløde prompts automatisk",
+          "auto_confirm_easy_clean": "Bekræft Easy Clean automatisk"
         },
         "data_description": {
           "poll_interval": "Hvor ofte maskinen polles for statusopdateringer (standard: 5s)",
@@ -82,7 +83,8 @@
           "reconnect_max_delay": "Maksimal forsinkelse mellem genforbindelsesforsøg (standard: 300s)",
           "max_consecutive_errors": "Antal pollingfejl i træk før tvungen afbrydelse (standard: 3)",
           "frame_timeout": "Timeout for BLE frame-afsendelse/-modtagelse (standard: 5s)",
-          "auto_confirm_prompts": "Kvittér automatisk for bløde prompts (flyt koppen, skyl). Hardware-prompts (fyld vand på, tøm bakkerne) kræver stadig manuel bekræftelse."
+          "auto_confirm_prompts": "Kvittér automatisk for bløde prompts (flyt koppen, skyl). Hardware-prompts (fyld vand på, tøm bakkerne) kræver stadig manuel bekræftelse.",
+          "auto_confirm_easy_clean": "Kun efter start fra Home Assistant. Klargør mælkeslangen, og stil en beholder under udløbet. Bliv i nærheden, da der kan komme varmt vand og damp ud."
         }
       },
       "advanced": {

@@ -215,6 +215,7 @@ class MelittaMachineEvent(MelittaDeviceMixin, EventEntity):
                 auto_confirm_enabled=bool(
                     getattr(self._client, "auto_confirm_prompts", False),
                 ),
+                easy_clean_pending=getattr(self._client, "easy_clean_auto_confirm_pending", False) is True,
                 cancel_detection=status.reports_brew_cancellation or self._cancel_detection(),
                 ha_cancelled=self._take_ha_cancel(),
             )

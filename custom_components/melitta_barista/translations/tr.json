@@ -74,7 +74,8 @@
           "reconnect_max_delay": "Yeniden bağlanma maks. gecikme (saniye)",
           "max_consecutive_errors": "Bağlantı kesilmeden önce sorgulama hataları",
           "frame_timeout": "BLE çerçeve zaman aşımı (saniye)",
-          "auto_confirm_prompts": "Basit istemleri otomatik onayla"
+          "auto_confirm_prompts": "Basit istemleri otomatik onayla",
+          "auto_confirm_easy_clean": "Easy Clean istemlerini otomatik onayla"
         },
         "data_description": {
           "poll_interval": "Makinenin durum güncellemeleri için ne sıklıkta sorgulanacağı (varsayılan: 5s)",
@@ -82,7 +83,8 @@
           "reconnect_max_delay": "Yeniden bağlanma denemeleri arasındaki maksimum gecikme (varsayılan: 300s)",
           "max_consecutive_errors": "Zorla bağlantı kesilmeden önceki ardışık sorgulama hatası sayısı (varsayılan: 3)",
           "frame_timeout": "BLE çerçeve gönderme/alma zaman aşımı (varsayılan: 5s)",
-          "auto_confirm_prompts": "Basit istemleri (fincanı taşıyın, durulama) otomatik olarak onaylar. Donanımla ilgili istemler (su doldurma, tepsileri boşaltma) yine elle onay gerektirir."
+          "auto_confirm_prompts": "Basit istemleri (fincanı taşıyın, durulama) otomatik olarak onaylar. Donanımla ilgili istemler (su doldurma, tepsileri boşaltma) yine elle onay gerektirir.",
+          "auto_confirm_easy_clean": "Yalnızca Home Assistant üzerinden başlatıldığında geçerlidir. Süt hortumunu hazırlayın ve çıkışın altına bir kap yerleştirin. Sıcak su ve buhar çıkabileceği için yakında kalın."
         }
       },
       "advanced": {

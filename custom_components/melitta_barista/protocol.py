@@ -908,10 +908,11 @@ class EugsterProtocol:
         return await self.send_and_wait_ack(CMD_WRITE_RECIPE, bytes(payload), write_func)
 
     async def start_process(
-        self, write_func, process_value: int, *, two_cups: bool = False,
+        self, write_func, process_value: int, *, two_cups: bool = False, retries: int = 2,
     ) -> bool:
         """Start process via HE command.
 
+        Use one attempt when an ambiguous start must not be repeated.
         Layout: process_value(2) + fixed(2) + zeros(4) + two_cups_flag(2) + zeros(8) = 18 bytes.
         two_cups flag at he_data offset 6 tells the machine to brew twice.
         """
@@ -921,7 +922,7 @@ class EugsterProtocol:
             struct.pack_into(">h", he_data, 6, 1)  # two cups flag
         payload = struct.pack(">h", process_value) + bytes(he_data)
         return await self.send_and_wait_ack(
-            CMD_START_PROCESS, payload, write_func, changes_process=True,
+            CMD_START_PROCESS, payload, write_func, retries=retries, changes_process=True,
         )
 
     async def start_process_nivona(

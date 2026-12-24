@@ -74,7 +74,8 @@
           "reconnect_max_delay": "Maks. opóźnienie ponownego połączenia (sekundy)",
           "max_consecutive_errors": "Błędy odpytywania przed rozłączeniem",
           "frame_timeout": "Limit czasu ramki BLE (sekundy)",
-          "auto_confirm_prompts": "Automatyczne potwierdzanie łagodnych monitów"
+          "auto_confirm_prompts": "Automatyczne potwierdzanie łagodnych monitów",
+          "auto_confirm_easy_clean": "Automatycznie potwierdzaj Easy Clean"
         },
         "data_description": {
           "poll_interval": "Jak często odpytywać ekspres o aktualizacje statusu (domyślnie: 5 s)",
@@ -82,7 +83,8 @@
           "reconnect_max_delay": "Maksymalne opóźnienie między próbami ponownego połączenia (domyślnie: 300 s)",
           "max_consecutive_errors": "Liczba kolejnych błędów odpytywania przed wymuszonym rozłączeniem (domyślnie: 3)",
           "frame_timeout": "Limit czasu operacji wysyłania/odbierania ramek BLE (domyślnie: 5 s)",
-          "auto_confirm_prompts": "Automatycznie potwierdzaj łagodne monity (przesuń filiżankę, płukanie). Monity sprzętowe (dolej wody, opróżnij tacki) nadal wymagają ręcznego potwierdzenia."
+          "auto_confirm_prompts": "Automatycznie potwierdzaj łagodne monity (przesuń filiżankę, płukanie). Monity sprzętowe (dolej wody, opróżnij tacki) nadal wymagają ręcznego potwierdzenia.",
+          "auto_confirm_easy_clean": "Tylko po uruchomieniu z Home Assistant. Przygotuj wężyk do mleka i umieść naczynie pod wylewką. Pozostań w pobliżu ze względu na gorącą wodę i parę."
         }
       },
       "advanced": {

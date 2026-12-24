@@ -74,7 +74,8 @@
           "reconnect_max_delay": "Atkārtotas savienošanas maks. aizkave (sekundes)",
           "max_consecutive_errors": "Aptaujas kļūdas pirms atvienošanas",
           "frame_timeout": "BLE kadra noildze (sekundes)",
-          "auto_confirm_prompts": "Automātiski apstiprināt vieglās uzvednes"
+          "auto_confirm_prompts": "Automātiski apstiprināt vieglās uzvednes",
+          "auto_confirm_easy_clean": "Automātiski apstiprināt Easy Clean"
         },
         "data_description": {
           "poll_interval": "Cik bieži aptaujāt iekārtu statusa atjauninājumiem (noklusējums: 5s)",
@@ -82,7 +83,8 @@
           "reconnect_max_delay": "Maksimālā aizkave starp atkārtotas savienošanas mēģinājumiem (noklusējums: 300s)",
           "max_consecutive_errors": "Secīgu aptaujas kļūdu skaits pirms piespiedu atvienošanas (noklusējums: 3)",
           "frame_timeout": "BLE kadra sūtīšanas/saņemšanas noildze (noklusējums: 5s)",
-          "auto_confirm_prompts": "Automātiski apstiprināt vieglās uzvednes (pārvietot tasi, izskalot). Aparatūras uzvednes (piepildīt ūdeni, iztukšot paplātes) joprojām jāapstiprina manuāli."
+          "auto_confirm_prompts": "Automātiski apstiprināt vieglās uzvednes (pārvietot tasi, izskalot). Aparatūras uzvednes (piepildīt ūdeni, iztukšot paplātes) joprojām jāapstiprina manuāli.",
+          "auto_confirm_easy_clean": "Tikai pēc palaišanas no Home Assistant. Sagatavojiet piena šļūteni un novietojiet trauku zem iztekas. Palieciet tuvumā, jo var izplūst karsts ūdens un tvaiks."
         }
       },
       "advanced": {

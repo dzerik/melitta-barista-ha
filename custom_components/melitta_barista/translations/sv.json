@@ -74,7 +74,8 @@
           "reconnect_max_delay": "Återanslutning max backoff (sekunder)",
           "max_consecutive_errors": "Pollingfel före frånkoppling",
           "frame_timeout": "BLE frame-timeout (sekunder)",
-          "auto_confirm_prompts": "Bekräfta mjuka uppmaningar automatiskt"
+          "auto_confirm_prompts": "Bekräfta mjuka uppmaningar automatiskt",
+          "auto_confirm_easy_clean": "Bekräfta Easy Clean automatiskt"
         },
         "data_description": {
           "poll_interval": "Hur ofta maskinen pollas för statusuppdateringar (standard: 5s)",
@@ -82,7 +83,8 @@
           "reconnect_max_delay": "Maximal fördröjning mellan återanslutningsförsök (standard: 300s)",
           "max_consecutive_errors": "Antal pollingfel i rad innan tvingad frånkoppling (standard: 3)",
           "frame_timeout": "Timeout för BLE frame-sändning/-mottagning (standard: 5s)",
-          "auto_confirm_prompts": "Bekräftar mjuka uppmaningar automatiskt (flytta koppen, skölj). Uppmaningar som gäller maskinvaran (fyll på vatten, töm brickorna) måste fortfarande bekräftas manuellt."
+          "auto_confirm_prompts": "Bekräftar mjuka uppmaningar automatiskt (flytta koppen, skölj). Uppmaningar som gäller maskinvaran (fyll på vatten, töm brickorna) måste fortfarande bekräftas manuellt.",
+          "auto_confirm_easy_clean": "Endast efter start från Home Assistant. Förbered mjölkslangen och ställ ett kärl under utloppet. Stanna i närheten eftersom hett vatten och ånga kan släppas ut."
         }
       },
       "advanced": {

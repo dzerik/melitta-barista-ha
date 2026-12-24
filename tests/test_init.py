@@ -1859,3 +1859,23 @@ def test_narration_strings_are_not_served_over_the_i18n_endpoint() -> None:
 
     assert "narration" not in panel_api._I18N_DOMAINS
     assert len(panel_api._I18N_DOMAINS) == 7
+
+
+async def test_easy_clean_opt_out_revokes_before_reload(
+    hass: HomeAssistant, mock_entry: MockConfigEntry,
+) -> None:
+    """Revoke the old client's permission before HA begins an asynchronous reload."""
+    from custom_components.melitta_barista import _async_update_listener, _runtime_configuration
+
+    client = _mock_client()
+    mock_entry.runtime_data = client
+    configured = _runtime_configuration(mock_entry)
+    configured["options"]["auto_confirm_easy_clean"] = True
+
+    async def reload_entry(entry_id):
+        assert entry_id == mock_entry.entry_id
+        client.set_auto_confirm_easy_clean.assert_called_once_with(False)
+
+    with patch.object(hass.config_entries, "async_reload", side_effect=reload_entry) as reload:
+        await _async_update_listener(hass, mock_entry, configured=configured)
+        reload.assert_awaited_once()

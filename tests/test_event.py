@@ -899,3 +899,25 @@ async def test_diagnostics_reports_the_staged_intent_without_free_text(
     # The detector is stashed by the live entity, so its latches are visible.
     assert block["detector"]["brewing"] is False
     assert json.loads(json.dumps(result["narration"])) == result["narration"]
+
+
+@pytest.mark.parametrize("pending", [True, False])
+async def test_easy_clean_event_reports_current_permission(
+    hass: HomeAssistant, mock_entry: MockConfigEntry, pending: bool,
+) -> None:
+    """Only a live Easy Clean grant makes this prompt automatic."""
+    client = _mock_client()
+    client.auto_confirm_prompts = not pending
+    client.easy_clean_auto_confirm_pending = pending
+    await _setup_integration(hass, mock_entry, client)
+    fired = _bus_recorder(hass)
+    callback = _status_callback(client)
+    callback(MachineStatus(process=MachineProcess.READY))
+    callback(MachineStatus(
+        process=MachineProcess.EASY_CLEAN, manipulation=Manipulation.EASY_CLEAN_CONFIRM,
+    ))
+    await hass.async_block_till_done()
+    prompt, = [e.data for e in fired if e.data["type"] == "prompt_raised"]
+    assert prompt["prompt"] == "EASY_CLEAN_CONFIRM"
+    assert prompt["soft"] is False
+    assert prompt["auto_confirm"] is pending

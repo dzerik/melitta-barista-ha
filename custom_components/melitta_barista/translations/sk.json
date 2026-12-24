@@ -74,7 +74,8 @@
           "reconnect_max_delay": "Max. oneskorenie opätovného pripojenia (sekundy)",
           "max_consecutive_errors": "Chýb dotazovania pred odpojením",
           "frame_timeout": "Časový limit BLE rámca (sekundy)",
-          "auto_confirm_prompts": "Automaticky potvrdzovať mäkké výzvy"
+          "auto_confirm_prompts": "Automaticky potvrdzovať mäkké výzvy",
+          "auto_confirm_easy_clean": "Automaticky potvrdzovať Easy Clean"
         },
         "data_description": {
           "poll_interval": "Ako často dotazovať kávovar na aktualizácie stavu (predvolené: 5 s)",
@@ -82,7 +83,8 @@
           "reconnect_max_delay": "Maximálne oneskorenie medzi pokusmi o opätovné pripojenie (predvolené: 300 s)",
           "max_consecutive_errors": "Počet po sebe idúcich chýb dotazovania pred vynúteným odpojením (predvolené: 3)",
           "frame_timeout": "Časový limit pre operácie odosielania/prijímania BLE rámcov (predvolené: 5 s)",
-          "auto_confirm_prompts": "Automaticky potvrdzovať mäkké výzvy (presunúť šálku, prepláchnutie). Hardvérové výzvy (doplniť vodu, vyprázdniť misky) je aj naďalej potrebné potvrdiť ručne."
+          "auto_confirm_prompts": "Automaticky potvrdzovať mäkké výzvy (presunúť šálku, prepláchnutie). Hardvérové výzvy (doplniť vodu, vyprázdniť misky) je aj naďalej potrebné potvrdiť ručne.",
+          "auto_confirm_easy_clean": "Iba po spustení z Home Assistanta. Pripravte hadičku na mlieko a pod výpust položte nádobu. Zostaňte nablízku, môže vytekať horúca voda a unikať para."
         }
       },
       "advanced": {

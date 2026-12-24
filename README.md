@@ -469,7 +469,7 @@ Once configured, the integration creates a device with all available entities fi
 | Cancel | both | Cancel the currently running operation (HZ). |
 | Confirm Prompt | both | Acknowledge an eligible machine prompt via HY. Nivona permits recognized family-specific rinse confirmations; physical interventions require action on the machine. Available only when `awaiting_confirmation` binary sensor is on. |
 | Reset Recipe | Melitta | Reset the currently selected recipe to factory defaults (HD). Available when machine is Ready and a recipe is selected. Recipe cache auto-refreshes. |
-| Easy Clean | T, TS | Start the easy clean cycle (configuration); its prompts are confirmed automatically after a start from Home Assistant. |
+| Easy Clean | T, TS | Rinse the milk system. Confirm on the machine or use Confirm Prompt. Automatic confirmation is optional. |
 | Intensive Clean | T, TS | Start the intensive clean cycle (configuration). |
 | Descaling | T, TS | Start the descaling process (configuration). |
 | Filter Insert / Replace / Remove | T, TS | Water filter operations (configuration). |
@@ -596,9 +596,9 @@ for a device trigger, as `trigger.event.data`.
 | `duration_s` | brew_finished, brew_cancelled, prompt_cleared, maintenance_finished | Whole seconds. |
 | `cancel_source` | brew_cancelled | `ha`, `machine` or `power_off`. |
 | `cancel_detection` | brew_finished, brew_cancelled | `false` when the brand's firmware cannot report a machine-side cancel at all — i.e. "not cancelled" cannot be distinguished from "cannot tell". |
-| `prompt` | prompt_raised, prompt_cleared | `FILL_WATER`, `EMPTY_TRAYS`, `MOVE_CUP_TO_FROTHER`, `FLUSH_REQUIRED`, `BU_REMOVED`, `TRAYS_MISSING`, `CLOSE_POWDER_LID`, `FILL_POWDER`, `EASY_CLEAN_CONFIRM`. For `EASY_CLEAN_CONFIRM` the field `auto_confirm` stays `false`, although the integration confirms the prompt itself for up to a minute after Easy Clean was started from Home Assistant; announcement automations that should stay quiet then need to filter this prompt themselves. |
-| `soft` | prompt_raised | The prompt is auto-confirmable (move cup, flush). |
-| `auto_confirm` | prompt_raised | The integration is about to confirm it for you — guard your announcements on `not auto_confirm`. |
+| `prompt` | prompt_raised, prompt_cleared | `FILL_WATER`, `EMPTY_TRAYS`, `MOVE_CUP_TO_FROTHER`, `FLUSH_REQUIRED`, `BU_REMOVED`, `TRAYS_MISSING`, `CLOSE_POWDER_LID`, `FILL_POWDER`, `EASY_CLEAN_CONFIRM`. |
+| `soft` | prompt_raised | The prompt belongs to the soft-prompt group (move cup, flush). Easy Clean has a separate option. |
+| `auto_confirm` | prompt_raised | An automatic confirmation is planned when this event fires. For Easy Clean this requires an active Home Assistant start and the separate option. A later status change can still prevent transmission. |
 | `during_brew` | prompt_raised | The prompt appeared while a brew was running. |
 | `process` | maintenance_finished | `CLEANING`, `INTENSIVE_CLEAN`, `EASY_CLEAN`, `DESCALING`, `FILTER_INSERT`, `FILTER_REPLACE`, `FILTER_REMOVE`, `EVAPORATING`. |
 | `restored` | all (entity attributes only) | `true` only on the copy Home Assistant restored at startup; never present on the bus event — see the warning under [Entity State Trigger](#entity-state-trigger-only-if-you-need-it). |
@@ -780,6 +780,17 @@ Configure the integration via **Settings → Devices & Services → Melitta Bari
 | Poll errors before disconnect | 3 | 1-20 | Consecutive errors before forcing disconnect |
 | Frame timeout | 5s | 2-30s | BLE command response timeout |
 | **Auto-confirm soft prompts** | off | bool | When on, the integration automatically sends HY for soft prompts (move cup, flush). Hardware prompts (fill water, empty trays) stay manual. |
+| **Automatically confirm Easy Clean** (Melitta) | off | bool | Allow up to two confirmations after you start Easy Clean from Home Assistant. This option is independent of soft prompts. |
+
+#### Easy Clean on Melitta
+
+An `EASY_CLEAN` reminder never starts a rinse. The machine may recommend one after a milk drink. When you start a rinse, `EASY_CLEAN_CONFIRM` indicates that the machine is waiting for confirmation.
+
+**Prepare the milk hose, place a container under the outlet and stay nearby.** Hot water and steam may be released. Follow the [manufacturer's instructions for Easy Cleaning](https://www.melitta.co.uk/faq/bean-to-cup-machines/barista-ts-smart). Leave automatic confirmation off for unattended machines and for automations that cannot verify preparation.
+
+With the option enabled in **Configure → Basic Settings**, a successful start from a ready machine in Home Assistant permits at most two OKs within 60 seconds. Each requires a fresh status check. Cancellation, manual confirmation, a different prompt, a failed acknowledgement or a disconnect ends this permission. If the machine still asks for input, check its display. Do not start a second cycle.
+
+The machine does not identify individual cycles or prompts. Two consecutive prompts can look identical. An abort and restart at the machine between status reports may go undetected. The integration cannot verify the position of the hose or container.
 
 ### Advanced Settings
 

@@ -27,7 +27,7 @@ from bleak import BleakClient, BleakScanner
 from bleak.backends.device import BLEDevice
 from bleak.exc import BleakDBusError, BleakError
 
-from ._ble_commands import BleCommandsMixin
+from ._ble_commands import BleCommandsMixin, EasyCleanRun
 from ._ble_recipes import BleRecipesMixin
 from ._ble_settings import BleSettingsMixin
 from .const import (
@@ -287,6 +287,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         pair_settle_delay: float = DEFAULT_PAIR_SETTLE_DELAY,
         repair_after_failures: int = DEFAULT_REPAIR_AFTER_FAILURES,
         auto_confirm_prompts: bool = False,
+        auto_confirm_easy_clean: bool = False,
         brand: "BrandProfile | None" = None,
         family_override: str | None = None,
     ) -> None:
@@ -421,6 +422,8 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         self._last_auto_confirmed: Manipulation = Manipulation.NONE
         self._prompt_generation = 0
         self._auto_confirm_generation = 0
+        self._auto_confirm_easy_clean = auto_confirm_easy_clean is True and brand.brand_slug == "melitta"
+        self._easy_clean_run: EasyCleanRun | None = None
         self._easy_clean_task: asyncio.Task | None = None
         self._status_callbacks: list[Callable[[MachineStatus], None]] = []
         self._connection_callbacks: list[Callable[[bool], None]] = []
@@ -573,6 +576,12 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         self._auto_confirm_prompts = value
         if not value:
             self._last_auto_confirmed = Manipulation.NONE
+
+    def set_auto_confirm_easy_clean(self, value: bool) -> None:
+        """Revoke outstanding Easy Clean permissions when the user opts out."""
+        self._auto_confirm_easy_clean = value is True and self._brand.brand_slug == "melitta"
+        if not self._auto_confirm_easy_clean:
+            self._easy_clean_run = None
 
     @property
     def ble_source_affinity(self) -> str | None:
@@ -1010,6 +1019,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
             self._last_auto_confirmed = Manipulation.NONE
         self._status = status
         self._status_connection = self._client
+        self._observe_easy_clean(status)
         # Refresh cup counters when brew finishes (PRODUCT → READY)
         if (
             prev is not None
@@ -1102,6 +1112,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
             return
         _LOGGER.info("Disconnected from %s", self._address)
         self.record_error("ble", f"Disconnected from {self._address}")
+        self._stop_easy_clean()
         self._connected = False
         self._client = None
         for cb in self._connection_callbacks:
@@ -1299,13 +1310,19 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         1. "Notify acquired" (stale BlueZ D-Bus state) — treat as success
         2. bleak 2.0 AcquireNotify regression — force StartNotify via bluez param
         """
+        protocol = self._protocol
+
+        def notify(sender: int, data: bytearray) -> None:
+            if self._client is client and self._protocol is protocol:
+                self._on_notification(sender, data)
+
         try:
             # Try with bluez StartNotify parameter (bleak >= 2.1.0)
             try:
                 from bleak.args.bluez import BlueZStartNotifyArgs
                 await client.start_notify(
                     CHAR_NOTIFY,
-                    self._on_notification,
+                    notify,
                     bluez=BlueZStartNotifyArgs(use_start_notify=True),
                 )
                 return
@@ -1313,7 +1330,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
                 # Older bleak — no bluez parameter support
                 pass
 
-            await client.start_notify(CHAR_NOTIFY, self._on_notification)
+            await client.start_notify(CHAR_NOTIFY, notify)
 
         except BleakDBusError as err:
             if "Notify acquired" in str(err):
@@ -1523,6 +1540,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
     async def _safe_disconnect(self) -> None:
         """Disconnect current client, suppressing errors."""
         client = self._client
+        self._stop_easy_clean()
         self._client = None
         if client:
             try:
@@ -2274,6 +2292,10 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
                 except Exception:  # noqa: BLE001
                     _LOGGER.exception("Error in connection callback")
         self._stop_polling()
+        self._stop_easy_clean()
+        if self._easy_clean_task is not None:
+            await asyncio.gather(self._easy_clean_task, return_exceptions=True)
+            self._easy_clean_task = None
         if self._recipe_refresh_task and not self._recipe_refresh_task.done():
             self._recipe_refresh_task.cancel()
             await asyncio.gather(self._recipe_refresh_task, return_exceptions=True)

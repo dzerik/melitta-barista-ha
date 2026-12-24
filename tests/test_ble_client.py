@@ -874,10 +874,13 @@ class TestStartNotify:
         mock_client.start_notify.assert_awaited_once()
 
     async def test_start_notify_fallback_no_bluez_args(self):
-        """Falls back to plain start_notify when BlueZStartNotifyArgs not available (lines 269-273)."""
+        """The plain start_notify fallback forwards only the current connection."""
         mock_client = MagicMock()
         mock_client.start_notify = AsyncMock()
         client = MelittaBleClient("AA:BB:CC:DD:EE:FF")
+
+        client._client = mock_client
+        client._on_notification = MagicMock()
 
         import builtins
         real_import = builtins.__import__
@@ -890,10 +893,15 @@ class TestStartNotify:
         with patch("builtins.__import__", side_effect=fake_import):
             await client._start_notify(mock_client)
 
-        # Should have been called once (the fallback call)
-        mock_client.start_notify.assert_awaited_once_with(
-            CHAR_NOTIFY, client._on_notification,
-        )
+        mock_client.start_notify.assert_awaited_once()
+        (characteristic, notify), kwargs = mock_client.start_notify.await_args
+        assert characteristic == CHAR_NOTIFY and not kwargs
+        data = bytearray(b"status")
+        notify(1, data)
+        client._on_notification.assert_called_once_with(1, data)
+        client._client = MagicMock()
+        notify(1, data)
+        client._on_notification.assert_called_once_with(1, data)
 
     async def test_start_notify_notify_acquired_treated_as_success(self):
         """BleakDBusError with 'Notify acquired' is treated as success (lines 275-284)."""

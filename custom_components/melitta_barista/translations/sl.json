@@ -74,7 +74,8 @@
           "reconnect_max_delay": "Najv. zakasnitev ponovne povezave (sekunde)",
           "max_consecutive_errors": "Napak poizvedovanja pred prekinitvijo",
           "frame_timeout": "Časovna omejitev BLE okvirja (sekunde)",
-          "auto_confirm_prompts": "Samodejno potrjuj mehke pozive"
+          "auto_confirm_prompts": "Samodejno potrjuj mehke pozive",
+          "auto_confirm_easy_clean": "Samodejno potrdi Easy Clean"
         },
         "data_description": {
           "poll_interval": "Kako pogosto poizvedovati aparat za posodobitve stanja (privzeto: 5 s)",
@@ -82,7 +83,8 @@
           "reconnect_max_delay": "Najdaljša zakasnitev med poskusi ponovne povezave (privzeto: 300 s)",
           "max_consecutive_errors": "Število zaporednih napak poizvedovanja pred prisilno prekinitvijo (privzeto: 3)",
           "frame_timeout": "Časovna omejitev za operacije pošiljanja/prejemanja BLE okvirjev (privzeto: 5 s)",
-          "auto_confirm_prompts": "Samodejno potrdi mehke pozive (premik skodelice, izpiranje). Strojne pozive (dolivanje vode, praznjenje pladnjev) je še vedno treba potrditi ročno."
+          "auto_confirm_prompts": "Samodejno potrdi mehke pozive (premik skodelice, izpiranje). Strojne pozive (dolivanje vode, praznjenje pladnjev) je še vedno treba potrditi ročno.",
+          "auto_confirm_easy_clean": "Samo po zagonu iz sistema Home Assistant. Pripravite cevko za mleko in postavite posodo pod izliv. Ostanite v bližini, saj lahko izhajata vroča voda in para."
         }
       },
       "advanced": {

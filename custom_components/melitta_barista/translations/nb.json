@@ -74,7 +74,8 @@
           "reconnect_max_delay": "Gjenoppkobling maks. backoff (sekunder)",
           "max_consecutive_errors": "Pollingfeil før frakobling",
           "frame_timeout": "BLE frame-tidsavbrudd (sekunder)",
-          "auto_confirm_prompts": "Bekreft enkle meldinger automatisk"
+          "auto_confirm_prompts": "Bekreft enkle meldinger automatisk",
+          "auto_confirm_easy_clean": "Bekreft Easy Clean automatisk"
         },
         "data_description": {
           "poll_interval": "Hvor ofte maskinen polles for statusoppdateringer (standard: 5s)",
@@ -82,7 +83,8 @@
           "reconnect_max_delay": "Maksimal forsinkelse mellom gjenoppkoblingsforsøk (standard: 300s)",
           "max_consecutive_errors": "Antall pollingfeil på rad før tvungen frakobling (standard: 3)",
           "frame_timeout": "Tidsavbrudd for BLE frame-sending/-mottak (standard: 5s)",
-          "auto_confirm_prompts": "Kvitterer automatisk for enkle meldinger (flytt koppen, skylling). Maskinvaremeldinger (fyll på vann, tøm dryppskålen) må fortsatt bekreftes manuelt."
+          "auto_confirm_prompts": "Kvitterer automatisk for enkle meldinger (flytt koppen, skylling). Maskinvaremeldinger (fyll på vann, tøm dryppskålen) må fortsatt bekreftes manuelt.",
+          "auto_confirm_easy_clean": "Kun etter start fra Home Assistant. Klargjør melkeslangen og sett en beholder under utløpet. Hold deg i nærheten, da det kan komme varmt vann og damp."
         }
       },
       "advanced": {

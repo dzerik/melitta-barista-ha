@@ -74,7 +74,8 @@
           "reconnect_max_delay": "Uudelleenyhteys enimmäisviive (sekuntia)",
           "max_consecutive_errors": "Kyselyvirheitä ennen katkaisua",
           "frame_timeout": "BLE-kehyksen aikakatkaisu (sekuntia)",
-          "auto_confirm_prompts": "Vahvista kevyet kehotteet automaattisesti"
+          "auto_confirm_prompts": "Vahvista kevyet kehotteet automaattisesti",
+          "auto_confirm_easy_clean": "Vahvista Easy Clean automaattisesti"
         },
         "data_description": {
           "poll_interval": "Kuinka usein koneen tila kysellään (oletus: 5s)",
@@ -82,7 +83,8 @@
           "reconnect_max_delay": "Enimmäisviive uudelleenyhteysyritysten välillä (oletus: 300s)",
           "max_consecutive_errors": "Peräkkäisten kyselyvirheiden määrä ennen pakotetua katkaisua (oletus: 3)",
           "frame_timeout": "BLE-kehyksen lähetys-/vastaanottokeskeytys (oletus: 5s)",
-          "auto_confirm_prompts": "Kuittaa kevyet kehotteet automaattisesti (siirrä kuppi, huuhtele). Laitteistokehotteet (täytä vesi, tyhjennä alustat) vaativat edelleen manuaalisen vahvistuksen."
+          "auto_confirm_prompts": "Kuittaa kevyet kehotteet automaattisesti (siirrä kuppi, huuhtele). Laitteistokehotteet (täytä vesi, tyhjennä alustat) vaativat edelleen manuaalisen vahvistuksen.",
+          "auto_confirm_easy_clean": "Vain Home Assistantista käynnistettäessä. Valmistele maitoletku ja aseta astia suuttimen alle. Pysy lähellä, sillä laitteesta voi tulla kuumaa vettä ja höyryä."
         }
       },
       "advanced": {
