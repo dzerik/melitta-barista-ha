@@ -1,10 +1,11 @@
 """WebSocket commands for the per-machine favorites list.
 
 Rights: none of these commands is ``require_admin``. Favorites are one
-shared list per machine that every user of the dashboard can edit, in the
-same way every user may call the open services ``brew_directkey`` and
-``save_directkey``. Contrast with the sommelier favorites, which are
-admin-only because they belong to the AI recipe database.
+shared list per machine for everyday use, so access follows the entity
+permissions of that machine: reading needs read access, editing and
+brewing need control access. The ``entry_id`` alone grants nothing. This
+differs from the sommelier favorites, which are admin-only because they
+belong to the AI recipe database.
 """
 
 from __future__ import annotations
@@ -15,10 +16,12 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 import voluptuous as vol
+from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN, DirectKeyCategory, RecipeId
 from .favorites import (
@@ -31,9 +34,12 @@ from .favorites import (
     InvalidLabelError,
     NotCachedError,
     ReorderMismatchError,
+    SourceUnavailableError,
+    StaleRevisionError,
     UnsupportedSourceError,
     async_get_favorites_store,
     build_snapshot,
+    source_available,
     supports_favorites,
     validate_source,
 )
@@ -51,30 +57,72 @@ _ERROR_CODES: tuple[tuple[type[HomeAssistantError], str], ...] = (
     (DuplicateFavoriteError, "duplicate"),
     (FavoriteNotFoundError, "not_found"),
     (ReorderMismatchError, "invalid_order"),
+    (StaleRevisionError, "stale_revision"),
     (InvalidLabelError, "invalid_label"),
     (NotCachedError, "not_cached"),
+    (SourceUnavailableError, "source_unavailable"),
     (UnsupportedSourceError, "unsupported"),
 )
 
 _Handler = Callable[[HomeAssistant, Any, dict], Awaitable[None]]
 
 
-def _payload(store: FavoritesStore) -> dict[str, Any]:
+def _may_access(hass: HomeAssistant, user: Any, entry_id: str, policy: str) -> bool:
+    """Return whether the user has ``policy`` on every entity of the machine.
+
+    Requiring all enabled entities means a favorite never allows more than
+    the user could do with the machine's own entities. No entities, no access.
+    """
+    if user.is_admin:
+        return True
+    entity_ids = [
+        ent.entity_id
+        for ent in er.async_entries_for_config_entry(er.async_get(hass), entry_id)
+        if ent.disabled_by is None
+    ]
+    return bool(entity_ids) and all(
+        user.permissions.check_entity(entity_id, policy) for entity_id in entity_ids
+    )
+
+
+def _view(client: Any, fav: dict) -> dict:
+    """Return a favorite as sent to clients, with its live availability."""
+    return {**fav, "available": source_available(client, fav["source"])}
+
+
+def _stored(store: FavoritesStore, client: Any, fav_id: str) -> dict:
+    """Return a stored favorite whose source still exists on the machine."""
+    fav = next((f for f in store.list(SCOPE_ALL) if f["id"] == fav_id), None)
+    if fav is None:
+        raise FavoriteNotFoundError(fav_id)
+    # The machine type may have changed since the favorite was added.
+    if not source_available(client, fav["source"]):
+        raise SourceUnavailableError("the source no longer exists on this machine")
+    return fav
+
+
+def _payload(store: FavoritesStore, client: Any) -> dict[str, Any]:
     return {
-        "favorites": store.list(SCOPE_ALL),
+        "favorites": [_view(client, f) for f in store.list(SCOPE_ALL)],
         "revision": store.revision,
         "max": MAX_FAVORITES,
     }
 
 
-def _guarded(func: Callable[..., Awaitable[None]]) -> _Handler:
-    """Resolve client + store, gate on brand support, map store errors.
+def _guarded(func: Callable[..., Awaitable[None]], policy: str) -> _Handler:
+    """Check access, resolve client + store, gate on support, map store errors.
 
-    The wrapped function receives ``(connection, msg, client, store)``.
+    The wrapped function receives ``(hass, connection, msg, client, store)``.
     """
 
     @functools.wraps(func)
     async def wrapper(hass: HomeAssistant, connection: Any, msg: dict) -> None:
+        if not _may_access(hass, connection.user, msg["entry_id"], policy):
+            # Same answer for unknown entries, so IDs cannot be probed.
+            connection.send_error(
+                msg["id"], websocket_api.ERR_UNAUTHORIZED, "Unauthorized"
+            )
+            return
         client, err = _resolve_brew_client(hass, msg)
         if err is not None:
             connection.send_error(msg["id"], *err)
@@ -86,7 +134,7 @@ def _guarded(func: Callable[..., Awaitable[None]]) -> _Handler:
             return
         store = await async_get_favorites_store(hass, msg["entry_id"])
         try:
-            await func(connection, msg, client, store)
+            await func(hass, connection, msg, client, store)
         except HomeAssistantError as exc:
             for exc_type, code in _ERROR_CODES:
                 if isinstance(exc, exc_type):
@@ -97,14 +145,22 @@ def _guarded(func: Callable[..., Awaitable[None]]) -> _Handler:
     return wrapper
 
 
-async def _subscribe(connection: Any, msg: dict, client: Any, store: FavoritesStore):
+async def _subscribe(
+    hass: HomeAssistant, connection: Any, msg: dict, client: Any, store: FavoritesStore
+):
     msg_id = msg["id"]
 
     @callback
     def _push() -> None:
+        # Permissions can change while the subscription is open.
+        if not _may_access(hass, connection.user, msg["entry_id"], POLICY_READ):
+            return
+        # A reload replaces the client; without one keep the last known.
+        current, _err = _resolve_brew_client(hass, msg)
         connection.send_message(
             websocket_api.event_message(
-                msg_id, {"schema_version": SCHEMA_VERSION, **_payload(store)}
+                msg_id,
+                {"schema_version": SCHEMA_VERSION, **_payload(store, current or client)},
             )
         )
 
@@ -114,49 +170,71 @@ async def _subscribe(connection: Any, msg: dict, client: Any, store: FavoritesSt
     _push()
 
 
-async def _list(connection: Any, msg: dict, client: Any, store: FavoritesStore):
-    _send_versioned(connection, msg["id"], _payload(store))
+async def _list(
+    hass: HomeAssistant, connection: Any, msg: dict, client: Any, store: FavoritesStore
+):
+    _send_versioned(connection, msg["id"], _payload(store, client))
 
 
-async def _add(connection: Any, msg: dict, client: Any, store: FavoritesStore):
+async def _add(
+    hass: HomeAssistant, connection: Any, msg: dict, client: Any, store: FavoritesStore
+):
     source = validate_source(client, msg["source"])
     fav = await store.async_add(source, build_snapshot(client, source))
-    _send_versioned(connection, msg["id"], {"favorite": fav, "revision": store.revision})
+    _send_versioned(
+        connection,
+        msg["id"],
+        {"favorite": _view(client, fav), "revision": store.revision},
+    )
 
 
-async def _remove(connection: Any, msg: dict, client: Any, store: FavoritesStore):
+async def _remove(
+    hass: HomeAssistant, connection: Any, msg: dict, client: Any, store: FavoritesStore
+):
     await store.async_remove(msg["favorite_id"])
     _send_versioned(connection, msg["id"], {"revision": store.revision})
 
 
-async def _reorder(connection: Any, msg: dict, client: Any, store: FavoritesStore):
+async def _reorder(
+    hass: HomeAssistant, connection: Any, msg: dict, client: Any, store: FavoritesStore
+):
     await store.async_reorder(msg["favorite_ids"], msg["revision"])
-    _send_versioned(connection, msg["id"], _payload(store))
+    _send_versioned(connection, msg["id"], _payload(store, client))
 
 
-async def _label(connection: Any, msg: dict, client: Any, store: FavoritesStore):
-    # No revision check: the last save wins (per favorite, harmless).
-    fav = await store.async_set_label(msg["favorite_id"], msg["name"], msg["caption"])
-    _send_versioned(connection, msg["id"], {"favorite": fav, "revision": store.revision})
+async def _label(
+    hass: HomeAssistant, connection: Any, msg: dict, client: Any, store: FavoritesStore
+):
+    fav = await store.async_set_label(
+        msg["favorite_id"], msg["name"], msg["caption"], msg["revision"]
+    )
+    _send_versioned(
+        connection,
+        msg["id"],
+        {"favorite": _view(client, fav), "revision": store.revision},
+    )
 
 
 async def _refresh_snapshot(
-    connection: Any, msg: dict, client: Any, store: FavoritesStore
+    hass: HomeAssistant, connection: Any, msg: dict, client: Any, store: FavoritesStore
 ):
     fav_id = msg["favorite_id"]
-    current = next((f for f in store.list(SCOPE_ALL) if f["id"] == fav_id), None)
-    if current is None:
-        raise FavoriteNotFoundError(fav_id)
-    snapshot = build_snapshot(client, current["source"])
+    snapshot = build_snapshot(client, _stored(store, client, fav_id)["source"])
     if snapshot is None:
         # Never replace a stored snapshot with "nothing" (machine off or
         # recipes not read yet).
         raise NotCachedError("recipe is not in the cache")
     fav = await store.async_set_snapshot(fav_id, snapshot)
-    _send_versioned(connection, msg["id"], {"favorite": fav, "revision": store.revision})
+    _send_versioned(
+        connection,
+        msg["id"],
+        {"favorite": _view(client, fav), "revision": store.revision},
+    )
 
 
-async def _brew(connection: Any, msg: dict, client: Any, store: FavoritesStore):
+async def _brew(
+    hass: HomeAssistant, connection: Any, msg: dict, client: Any, store: FavoritesStore
+):
     """Brew a favorite from its stored source.
 
     The active profile of the client is never switched: a DirectKey favorite
@@ -164,11 +242,7 @@ async def _brew(connection: Any, msg: dict, client: Any, store: FavoritesStore):
     command that failed may have reached the machine.
     """
     fav_id = msg["favorite_id"]
-    current = next((f for f in store.list(SCOPE_ALL) if f["id"] == fav_id), None)
-    if current is None:
-        raise FavoriteNotFoundError(fav_id)
-    # The machine type or brand may have changed since the favorite was added.
-    source = validate_source(client, current["source"])
+    source = _stored(store, client, fav_id)["source"]
     two_cups = msg.get("two_cups", False)
     try:
         if source["kind"] == "directkey":
@@ -222,6 +296,7 @@ _COMMANDS = (
             vol.Required("favorite_id"): cv.string,
             vol.Required("name"): vol.Any(None, str),
             vol.Required("caption"): vol.Any(None, str),
+            vol.Required("revision"): cv.string,
         },
         _label,
     ),
@@ -235,12 +310,16 @@ _COMMANDS = (
     ),
 )
 
+# Everything else changes the shared list or operates the machine.
+_READ_COMMANDS = frozenset({"subscribe", "list"})
+
 # Handlers kept by name for direct calls (tests, later tasks).
 HANDLERS: dict[str, Any] = {}
 
 
 def _build(name: str, schema: dict, func: Callable[..., Awaitable[None]]):
-    guarded = _guarded(func)
+    policy = POLICY_READ if name in _READ_COMMANDS else POLICY_CONTROL
+    guarded = _guarded(func, policy)
 
     @websocket_api.websocket_command(
         {

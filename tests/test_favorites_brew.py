@@ -8,13 +8,13 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 from bleak.exc import BleakError
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.melitta_barista import favorites_api as fa
 from custom_components.melitta_barista.ble_client import MelittaBleClient
 from custom_components.melitta_barista.const import (
     DOMAIN,
-    ComponentProcess,
     DirectKeyCategory,
     MachineType,
     MachineProcess,
@@ -98,6 +98,9 @@ async def _setup(hass, source, client=None):
     entry = MockConfigEntry(domain=DOMAIN, data={})
     entry.add_to_hass(hass)
     entry.runtime_data = client if client is not None else _client()
+    er.async_get(hass).async_get_or_create(
+        "sensor", DOMAIN, f"{entry.entry_id}_state", config_entry=entry
+    )
     store = await fa.async_get_favorites_store(hass, entry.entry_id)
     fav = await store.async_add(source, None)
     return entry, fav
@@ -177,12 +180,37 @@ async def test_unknown_favorite_is_not_found(hass, hass_storage):
     entry.runtime_data.brew_directkey.assert_not_called()
 
 
-async def test_stored_source_that_no_longer_validates_is_unsupported(
+async def test_stored_source_that_no_longer_exists_is_unavailable(
     hass, hass_storage
 ):
     # recipe_type 16 is valid for a barista TS; a stored, now invalid type is not
     entry, fav = await _setup(hass, {"kind": "recipe", "recipe_type": 9999})
     conn = _conn()
     await _brew(hass, entry, fav["id"], conn)
-    assert _code(conn) == "unsupported"
+    assert _code(conn) == "source_unavailable"
     entry.runtime_data.brew_recipe.assert_not_called()
+
+
+async def test_changed_composition_brews_the_current_source(hass, hass_storage):
+    entry, fav = await _setup(hass, DK)
+    store = await fa.async_get_favorites_store(hass, entry.entry_id)
+    await store.async_set_snapshot(fav["id"], {"name": "old composition"})
+    conn = _conn()
+    await _brew(hass, entry, fav["id"], conn)
+    entry.runtime_data.brew_directkey.assert_awaited_once_with(
+        DirectKeyCategory.CAPPUCCINO, two_cups=False, profile=1
+    )
+    # Brewing never refreshes the snapshot; that stays an explicit action.
+    assert store.list()[0]["snapshot"] == {"name": "old composition"}
+
+
+async def test_brew_targets_the_machine_of_the_entry(hass, hass_storage):
+    first, fav = await _setup(hass, DK)
+    second, _ = await _setup(hass, DK)
+    await _brew(hass, first, fav["id"], _conn())
+    first.runtime_data.brew_directkey.assert_awaited_once()
+    second.runtime_data.brew_directkey.assert_not_called()
+    conn = _conn()
+    await _brew(hass, second, fav["id"], conn)
+    assert _code(conn) == "not_found"
+    second.runtime_data.brew_directkey.assert_not_called()

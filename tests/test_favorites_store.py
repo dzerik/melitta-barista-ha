@@ -21,10 +21,12 @@ from custom_components.melitta_barista.favorites import (
     FavoritesStore,
     InvalidLabelError,
     ReorderMismatchError,
+    StaleRevisionError,
     UnsupportedSourceError,
     async_get_favorites_store,
     async_remove_favorites_store,
     build_snapshot,
+    supports_favorites,
     validate_source,
 )
 from custom_components.melitta_barista.const import ComponentProcess
@@ -203,7 +205,7 @@ def test_validate_source_rejects():
 async def test_set_label_name_and_caption(hass, hass_storage):
     store = await _store(hass)
     a = await store.async_add(_src(1), None)
-    fav = await store.async_set_label(a["id"], "  Mein Kaffee ", " Henrike ")
+    fav = await store.async_set_label(a["id"], "  Mein Kaffee ", " Henrike ", store.revision)
     assert fav["name"] == "Mein Kaffee"
     assert fav["caption"] == "Henrike"
     assert store.list()[0]["name"] == "Mein Kaffee"
@@ -212,48 +214,48 @@ async def test_set_label_name_and_caption(hass, hass_storage):
 async def test_set_label_empty_and_null(hass, hass_storage):
     store = await _store(hass)
     a = await store.async_add(_src(1), None)
-    await store.async_set_label(a["id"], "X", "Y")
-    fav = await store.async_set_label(a["id"], "   ", "")
+    await store.async_set_label(a["id"], "X", "Y", store.revision)
+    fav = await store.async_set_label(a["id"], "   ", "", store.revision)
     assert "name" not in fav
     assert fav["caption"] == ""
-    fav = await store.async_set_label(a["id"], "X", None)
+    fav = await store.async_set_label(a["id"], "X", None, store.revision)
     assert fav["name"] == "X"
     assert "caption" not in fav
-    fav = await store.async_set_label(a["id"], None, None)
+    fav = await store.async_set_label(a["id"], None, None, store.revision)
     assert "name" not in fav
     assert "caption" not in fav
-    fav = await store.async_set_label(a["id"], None, "  ")
+    fav = await store.async_set_label(a["id"], None, "  ", store.revision)
     assert fav["caption"] == ""
 
 
 async def test_set_label_length_limit(hass, hass_storage):
     store = await _store(hass)
     a = await store.async_add(_src(1), None)
-    await store.async_set_label(a["id"], "n" * 40, "c" * 40)
+    await store.async_set_label(a["id"], "n" * 40, "c" * 40, store.revision)
     rev = store.revision
     with pytest.raises(InvalidLabelError):
-        await store.async_set_label(a["id"], "n" * 41, None)
+        await store.async_set_label(a["id"], "n" * 41, None, store.revision)
     with pytest.raises(InvalidLabelError):
-        await store.async_set_label(a["id"], None, "c" * 41)
+        await store.async_set_label(a["id"], None, "c" * 41, store.revision)
     with pytest.raises(InvalidLabelError):
-        await store.async_set_label(a["id"], " " + "n" * 41 + " ", None)
+        await store.async_set_label(a["id"], " " + "n" * 41 + " ", None, store.revision)
     assert store.revision == rev
     assert store.list()[0]["name"] == "n" * 40
     assert store.list()[0]["caption"] == "c" * 40
-    await store.async_set_label(a["id"], " " + "n" * 40 + " ", None)
+    await store.async_set_label(a["id"], " " + "n" * 40 + " ", None, store.revision)
 
 
 async def test_set_label_unknown_id(hass, hass_storage):
     store = await _store(hass)
     with pytest.raises(FavoriteNotFoundError):
-        await store.async_set_label("nope", "x", None)
+        await store.async_set_label("nope", "x", None, store.revision)
 
 
 async def test_label_survives_reorder_snapshot_and_reload(hass, hass_storage):
     store = await _store(hass)
     a = await store.async_add(_src(1), None)
     b = await store.async_add(_src(2), None)
-    await store.async_set_label(a["id"], "Name", "")
+    await store.async_set_label(a["id"], "Name", "", store.revision)
     await store.async_reorder([b["id"], a["id"]], store.revision)
     await store.async_set_snapshot(a["id"], {"name": "s"})
     again = await _store(hass)
@@ -261,3 +263,32 @@ async def test_label_survives_reorder_snapshot_and_reload(hass, hass_storage):
     assert fav["name"] == "Name"
     assert fav["caption"] == ""
     assert fav["snapshot"] == {"name": "s"}
+
+
+async def test_set_label_stale_revision(hass, hass_storage):
+    store = await _store(hass)
+    a = await store.async_add(_src(1), None)
+    stale = store.revision
+    await store.async_add(_src(2), None)
+    with pytest.raises(StaleRevisionError):
+        await store.async_set_label(a["id"], "x", None, stale)
+    assert "name" not in store.list()[0]
+
+
+def test_supports_favorites_needs_a_recognized_model():
+    assert supports_favorites(_client())
+    assert supports_favorites(_client(machine_type=MachineType.BARISTA_T))
+    assert not supports_favorites(_client(machine_type=None))
+    assert not supports_favorites(_client(ext=()))
+
+
+def test_profile_limit_follows_the_model():
+    def source(profile):
+        return {"kind": "directkey", "profile": profile, "category": "milk"}
+
+    ts, t = _client(), _client(machine_type=MachineType.BARISTA_T)
+    assert validate_source(ts, source(8)) == source(8)
+    assert validate_source(t, source(4)) == source(4)
+    for client, profile in ((ts, 9), (t, 5)):
+        with pytest.raises(UnsupportedSourceError):
+            validate_source(client, source(profile))

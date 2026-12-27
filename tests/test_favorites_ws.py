@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.melitta_barista import favorites_api as fa
@@ -47,6 +49,9 @@ def _entry(hass, client=None):
     entry = MockConfigEntry(domain=DOMAIN, data={})
     entry.add_to_hass(hass)
     entry.runtime_data = client if client is not None else _client()
+    er.async_get(hass).async_get_or_create(
+        "sensor", DOMAIN, f"{entry.entry_id}_state", config_entry=entry
+    )
     return entry
 
 
@@ -196,7 +201,7 @@ async def test_nivona_unsupported(hass, hass_storage):
 
 
 async def test_unknown_entry(hass, hass_storage):
-    conn = _conn()
+    conn = _conn(is_admin=True)
     await _run("list")(hass, conn, {"id": 1, "entry_id": "nope"})
     assert _error_code(conn) == "entry_not_found"
 
@@ -205,7 +210,7 @@ async def test_entry_without_client_is_no_device(hass, hass_storage):
     entry = MockConfigEntry(domain=DOMAIN, data={})
     entry.add_to_hass(hass)
     entry.runtime_data = None
-    conn = _conn()
+    conn = _conn(is_admin=True)
     await _run("list")(hass, conn, {"id": 1, "entry_id": entry.entry_id})
     assert _error_code(conn) == "no_device"
 
@@ -348,6 +353,7 @@ async def test_label_sets_and_notifies_subscribers(hass, hass_storage):
             "favorite_id": fav_id,
             "name": " Mein Kaffee ",
             "caption": "Henrike",
+            "revision": store.revision,
         },
     )
     conn.send_error.assert_not_called()
@@ -364,16 +370,19 @@ async def test_label_null_removes_and_empty_caption_hides(hass, hass_storage):
     store, fav_id = await _one_favorite(hass, entry)
     base = {"entry_id": entry.entry_id, "favorite_id": fav_id}
     await _run("label")(
-        hass, _conn(), {"id": 2, **base, "name": "A", "caption": "B"}
+        hass, _conn(), {"id": 2, **base, "name": "A", "caption": "B",
+         "revision": store.revision}
     )
     await _run("label")(
-        hass, _conn(), {"id": 3, **base, "name": None, "caption": ""}
+        hass, _conn(), {"id": 3, **base, "name": None, "caption": "",
+         "revision": store.revision}
     )
     fav = store.list()[0]
     assert "name" not in fav
     assert fav["caption"] == ""
     await _run("label")(
-        hass, _conn(), {"id": 4, **base, "name": "  ", "caption": None}
+        hass, _conn(), {"id": 4, **base, "name": "  ", "caption": None,
+         "revision": store.revision}
     )
     fav = store.list()[0]
     assert "name" not in fav
@@ -386,12 +395,14 @@ async def test_label_too_long_and_unknown(hass, hass_storage):
     base = {"entry_id": entry.entry_id, "favorite_id": fav_id}
     ok = _conn()
     await _run("label")(
-        hass, ok, {"id": 2, **base, "name": "n" * 40, "caption": None}
+        hass, ok, {"id": 2, **base, "name": "n" * 40, "caption": None,
+         "revision": store.revision}
     )
     ok.send_error.assert_not_called()
     bad = _conn()
     await _run("label")(
-        hass, bad, {"id": 3, **base, "name": "n" * 41, "caption": None}
+        hass, bad, {"id": 3, **base, "name": "n" * 41, "caption": None,
+         "revision": store.revision}
     )
     assert _error_code(bad) == "invalid_label"
     assert store.list()[0]["name"] == "n" * 40
@@ -405,6 +416,102 @@ async def test_label_too_long_and_unknown(hass, hass_storage):
             "favorite_id": "nope",
             "name": "x",
             "caption": None,
+            "revision": store.revision,
         },
     )
     assert _error_code(unknown) == "not_found"
+
+
+async def test_stale_label_is_rejected(hass, hass_storage):
+    entry = _entry(hass)
+    store, fav_id = await _one_favorite(hass, entry)
+    stale = store.revision
+    base = {"entry_id": entry.entry_id, "favorite_id": fav_id, "caption": None}
+    await _run("label")(
+        hass, _conn(), {"id": 2, **base, "name": "First", "revision": stale}
+    )
+    late = _conn()
+    await _run("label")(
+        hass, late, {"id": 3, **base, "name": "Second", "revision": stale}
+    )
+    assert _error_code(late) == "stale_revision"
+    assert store.list()[0]["name"] == "First"
+
+
+async def test_unrecognized_machine_is_unsupported(hass, hass_storage):
+    client = _client()
+    client.machine_type = None
+    entry = _entry(hass, client)
+    conn = _conn()
+    await _run("list")(hass, conn, {"id": 1, "entry_id": entry.entry_id})
+    assert _error_code(conn) == "unsupported"
+
+
+async def test_available_follows_the_current_machine(hass, hass_storage):
+    entry = _entry(hass)
+    store = await fa.async_get_favorites_store(hass, entry.entry_id)
+    kept = {"kind": "directkey", "profile": 4, "category": "espresso"}
+    gone = {"kind": "directkey", "profile": 8, "category": "espresso"}
+    await store.async_add(kept, None)
+    fav = await store.async_add(gone, {"name": "old"})
+    sub = _conn()
+    await _run("subscribe")(hass, sub, {"id": 1, "entry_id": entry.entry_id})
+    assert [f["available"] for f in _events(sub)[-1]["event"]["favorites"]] == [
+        True, True,
+    ]
+    # The entry reloads with a model that has only four user profiles.
+    entry.runtime_data = _client()
+    entry.runtime_data.machine_type = MachineType.BARISTA_T
+    await store.async_add(_src(0), None)
+    assert [f["available"] for f in _events(sub)[-1]["event"]["favorites"]] == [
+        True, False, True,
+    ]
+    conn = _conn()
+    await _run("refresh_snapshot")(
+        hass, conn, {"id": 2, "entry_id": entry.entry_id, "favorite_id": fav["id"]}
+    )
+    assert _error_code(conn) == "source_unavailable"
+    assert store.list()[1]["snapshot"] == {"name": "old"}
+    # Computed per machine, never written to the store.
+    assert all("available" not in f for f in store.list())
+
+
+async def test_two_machines_keep_separate_lists(hass, hass_storage):
+    first, second = _entry(hass), _entry(hass)
+    sub = _conn()
+    await _run("subscribe")(hass, sub, {"id": 1, "entry_id": second.entry_id})
+    store, fav_id = await _one_favorite(hass, first)
+    other = await fa.async_get_favorites_store(hass, second.entry_id)
+    assert other.list() == []
+    assert len(_events(sub)) == 1
+    # The same source is no duplicate on the other machine.
+    await _run("add")(
+        hass, _conn(), {"id": 2, "entry_id": second.entry_id, "source": _src(1)}
+    )
+    assert len(other.list()) == 1
+    # A favorite ID does not work through the other machine's entry.
+    conn = _conn()
+    await _run("remove")(
+        hass, conn, {"id": 3, "entry_id": second.entry_id, "favorite_id": fav_id}
+    )
+    assert _error_code(conn) == "not_found"
+    assert len(store.list()) == 1
+
+
+async def test_concurrent_labels_accept_exactly_one(hass, hass_storage):
+    entry = _entry(hass)
+    store, fav_id = await _one_favorite(hass, entry)
+    conns = [_conn() for _ in range(5)]
+    revision = store.revision
+    await asyncio.gather(*(
+        _run("label")(
+            hass, conn,
+            {"id": 9, "entry_id": entry.entry_id, "favorite_id": fav_id,
+             "name": f"N{index}", "caption": None, "revision": revision},
+        )
+        for index, conn in enumerate(conns)
+    ))
+    assert sum(conn.send_result.called for conn in conns) == 1
+    assert [_error_code(c) for c in conns if c.send_error.called] == [
+        "stale_revision"
+    ] * 4

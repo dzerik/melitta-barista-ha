@@ -2,7 +2,7 @@
 
 A favorite remembers where it came from (a DirectKey slot of a profile, or a
 base recipe) plus a snapshot of the recipe values taken when it was added.
-Only brands with the ``HC`` extension (Melitta) support favorites.
+Only recognized Melitta models support favorites, see ``supports_favorites``.
 """
 
 from __future__ import annotations
@@ -22,8 +22,10 @@ from .const import (
     DOMAIN,
     RECIPE_NAMES,
     DirectKeyCategory,
+    MachineType,
     RecipeId,
     get_available_recipes,
+    get_user_profile_count,
 )
 from .ui_contract import component_to_tokens, configured_recipe_identity
 
@@ -33,7 +35,9 @@ MAX_FAVORITES = 8
 MAX_LABEL_LENGTH = 40
 SCOPE_ALL = "all"
 DIRECTKEY_TOKENS: tuple[str, ...] = tuple(c.name.lower() for c in DirectKeyCategory)
-_MAX_PROFILE = 8
+# Models whose profile count and recipe set are known, so that both source
+# kinds can be resolved. ``HC`` alone only says that recipes can be read.
+_SUPPORTED_MACHINES = frozenset({MachineType.BARISTA_T, MachineType.BARISTA_TS})
 _HASS_KEY = "favorites"
 
 
@@ -53,6 +57,10 @@ class ReorderMismatchError(HomeAssistantError):
     """Reorder request does not match the current list or revision."""
 
 
+class StaleRevisionError(HomeAssistantError):
+    """The list changed since the caller last read it."""
+
+
 class InvalidLabelError(HomeAssistantError):
     """A custom name or caption is too long."""
 
@@ -65,8 +73,20 @@ class UnsupportedSourceError(HomeAssistantError):
     """The source is malformed or not supported on this machine."""
 
 
+class SourceUnavailableError(HomeAssistantError):
+    """The stored source of a favorite does not exist on this machine."""
+
+
 def supports_favorites(client: Any) -> bool:
-    return "HC" in client.brand.supported_extensions
+    """Return whether both source kinds can be resolved on this machine.
+
+    An unrecognized machine type is not supported: the recipe and profile
+    helpers would silently assume a Barista TS for it.
+    """
+    return (
+        "HC" in client.brand.supported_extensions
+        and getattr(client, "machine_type", None) in _SUPPORTED_MACHINES
+    )
 
 
 def _is_int(value: Any) -> bool:
@@ -83,7 +103,8 @@ def validate_source(client: Any, source: dict) -> dict:
     if kind == "directkey":
         profile = source.get("profile")
         category = source.get("category")
-        if not _is_int(profile) or not 0 <= profile <= _MAX_PROFILE:
+        max_profile = get_user_profile_count(client.machine_type)
+        if not _is_int(profile) or not 0 <= profile <= max_profile:
             raise UnsupportedSourceError(f"invalid profile: {profile!r}")
         if category not in DIRECTKEY_TOKENS:
             raise UnsupportedSourceError(f"invalid category: {category!r}")
@@ -98,14 +119,24 @@ def validate_source(client: Any, source: dict) -> dict:
             raise UnsupportedSourceError(
                 f"unknown recipe_type: {recipe_type}"
             ) from None
-        if recipe_id not in get_available_recipes(
-            getattr(client, "machine_type", None)
-        ):
+        if recipe_id not in get_available_recipes(client.machine_type):
             raise UnsupportedSourceError(
                 f"recipe_type {recipe_type} not available on this machine"
             )
         return {"kind": "recipe", "recipe_type": recipe_type}
     raise UnsupportedSourceError(f"invalid kind: {kind!r}")
+
+
+def source_available(client: Any, source: dict) -> bool:
+    """Return whether a stored source still exists on this machine.
+
+    A recipe that is merely not cached (machine off) counts as available.
+    """
+    try:
+        validate_source(client, source)
+    except UnsupportedSourceError:
+        return False
+    return True
 
 
 def build_snapshot(client: Any, source: dict) -> dict | None:
@@ -239,6 +270,7 @@ class FavoritesStore:
         fav_id: str,
         name: str | None,
         caption: str | None,
+        revision: str,
         scope: str = SCOPE_ALL,
     ) -> dict:
         """Set or clear the custom name and caption of a favorite.
@@ -255,6 +287,10 @@ class FavoritesStore:
                     f"at most {MAX_LABEL_LENGTH} characters"
                 )
         async with self.lock:
+            if all(f["id"] != fav_id for f in self._items(scope)):
+                raise FavoriteNotFoundError(fav_id)
+            if revision != self.revision:
+                raise StaleRevisionError("stale revision")
             for fav in self._items(scope):
                 if fav["id"] == fav_id:
                     if clean_name:
