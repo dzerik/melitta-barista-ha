@@ -426,7 +426,8 @@ cards keep working. When available, `extra_state_attributes` gains:
   "manipulation_token": "NONE",          // NEW: null iff status is None; "NONE" for
                                          // no-manipulation AND for parsed-unknown codes
   "is_brewing": true,                    // NEW: process == PRODUCT (server-derived)
-  "awaiting_confirmation": false         // NEW: a remotely confirmable canonical prompt
+  "awaiting_confirmation": false,        // NEW: a remotely confirmable canonical prompt
+  "auto_confirming": false               // additive: Home Assistant answers this prompt itself
 }
 ```
 
@@ -439,6 +440,13 @@ Rules:
   not imply brew readiness. The backend enforces readiness separately and
   diagnostics retain the raw code and decoded meaning. No enum tokens or
   entity IDs are added or renamed by this decoding correction.
+
+* **Automatic confirmation.** `auto_confirming` is `true` while the current
+  Easy Clean prompt is covered by the "Automatically confirm Easy Clean" option:
+  until both confirmations are sent, and up to 20 seconds longer while the
+  machine still reports the answered prompt. `awaiting_confirmation` stays
+  `true` in that time. Clients should then show progress instead of asking the
+  user to confirm. An older integration omits the key; treat that as `false`.
 
 * **Entity unavailable ⇒ offline.** When the machine is disconnected or has no
   status, the state sensor is `unavailable` and HA strips its attributes — that

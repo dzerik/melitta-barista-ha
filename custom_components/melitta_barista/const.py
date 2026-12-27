@@ -149,6 +149,9 @@ MELITTA_EASY_CLEAN_PROMPT_SUB_PROCESS = 30
 EASY_CLEAN_CONFIRM_WINDOW_S = 60.0
 EASY_CLEAN_POLL_S = 1.0
 EASY_CLEAN_CONFIRM_MAX = 2
+# The machine keeps reporting the prompt for about 10 s after the last OK.
+# Only after this time does an unchanged prompt need the user.
+EASY_CLEAN_SETTLE_S = 20.0
 
 # Soft prompts that are safe to auto-confirm via HY when the global
 # option is enabled. Hardware-blocking prompts (fill water, empty

@@ -30,6 +30,7 @@ class BleClientProtocol(Protocol):
     _auto_confirm_easy_clean: bool
     _easy_clean_run: EasyCleanRun | None
     _easy_clean_task: asyncio.Task | None
+    _easy_clean_settling: tuple[object, float] | None
     _brew_lock: asyncio.Lock
     _write_lock: asyncio.Lock
     _poll_task: asyncio.Task | None

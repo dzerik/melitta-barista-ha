@@ -2,6 +2,10 @@
 
 All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
+## [Unreleased]
+
+- Report `auto_confirming` on the state sensor while Home Assistant answers an Easy Clean prompt itself, so clients need not ask the user to confirm it.
+
 ## [0.100.1] — 2026-12-28
 
 - Register the sidebar panel once when multiple coffee machines start together. Keep the static route across entry reloads and retries, and open a single shared Sommelier database connection.

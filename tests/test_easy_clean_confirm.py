@@ -265,6 +265,44 @@ class TestEasyCleanAutoConfirm:
         gate.set()
         await first
 
+    async def test_prompt_counts_as_handled_until_the_machine_moves_on(self, easy_client):
+        """The machine repeats the prompt for seconds after the second OK."""
+        _poll(easy_client, [_PROMPT, _PROMPT])
+        assert easy_client.easy_clean_auto_confirming is False
+        await self._run(easy_client)
+        assert easy_client.easy_clean_auto_confirm_pending is False
+        assert easy_client.easy_clean_auto_confirming is True
+        easy_client._on_status(_PROMPT)
+        assert easy_client.easy_clean_auto_confirming is True
+        easy_client._on_status(_CLEANING)
+        assert easy_client.easy_clean_auto_confirming is False
+        # A prompt after the rinse began is a new one and needs the user.
+        easy_client._on_status(_PROMPT)
+        assert easy_client.easy_clean_auto_confirming is False
+
+    async def test_handled_prompt_expires(self, easy_client, monkeypatch):
+        monkeypatch.setattr(_ble_commands, "EASY_CLEAN_SETTLE_S", 0)
+        _poll(easy_client, [_PROMPT, _PROMPT])
+        await self._run(easy_client)
+        assert easy_client.easy_clean_auto_confirming is False
+
+    async def test_failed_ok_leaves_the_prompt_to_the_user(self, easy_client):
+        easy_client._send_prompt = AsyncMock(return_value=False)
+        _poll(easy_client, [_PROMPT])
+        await self._run(easy_client)
+        assert easy_client.easy_clean_auto_confirming is False
+
+    async def test_reconnect_drops_the_handled_state(self, easy_client):
+        _poll(easy_client, [_PROMPT, _PROMPT])
+        await self._run(easy_client)
+        easy_client._client = MagicMock(is_connected=True)
+        easy_client._on_status(_PROMPT)
+        assert easy_client.easy_clean_auto_confirming is False
+
+    async def test_start_on_the_machine_is_not_handled(self, easy_client):
+        easy_client._on_status(_PROMPT)
+        assert easy_client.easy_clean_auto_confirming is False
+
     async def test_client_confirm_prompt_passes_retries(self, easy_client):
         del easy_client._send_prompt
         easy_client._on_status(_PROMPT)

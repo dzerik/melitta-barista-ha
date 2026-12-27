@@ -291,3 +291,16 @@ async def test_bridge_and_token_attrs_in_state_machine(
     assert state.attributes["manipulation_token"] == "NONE"
     assert state.attributes["is_brewing"] is True
     assert state.attributes["awaiting_confirmation"] is False
+
+
+def test_state_sensor_reports_auto_confirming():
+    client = _client(MachineStatus(
+        process=MachineProcess.EASY_CLEAN,
+        manipulation=Manipulation.EASY_CLEAN_CONFIRM,
+    ))
+    client.easy_clean_auto_confirming = True
+    attrs = _state_sensor(client).extra_state_attributes
+    assert attrs["auto_confirming"] is True
+    assert attrs["awaiting_confirmation"] is True
+    client.easy_clean_auto_confirming = False
+    assert _state_sensor(client).extra_state_attributes["auto_confirming"] is False

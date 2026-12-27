@@ -435,6 +435,8 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         self._auto_confirm_easy_clean = auto_confirm_easy_clean is True and brand.brand_slug == "melitta"
         self._easy_clean_run: EasyCleanRun | None = None
         self._easy_clean_task: asyncio.Task | None = None
+        # (connection, monotonic deadline) after the last acknowledged OK.
+        self._easy_clean_settling: tuple[object, float] | None = None
         self._status_callbacks: list[Callable[[MachineStatus], None]] = []
         self._connection_callbacks: list[Callable[[bool], None]] = []
         self._poll_task: asyncio.Task | None = None

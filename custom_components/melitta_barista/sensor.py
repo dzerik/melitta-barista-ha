@@ -315,6 +315,9 @@ class MelittaStateSensor(_MelittaSensorBase):
             for key in ("is_brewing", "awaiting_confirmation"):
                 tokens[key] = native[key]
         attrs.update(tokens)
+        attrs["auto_confirming"] = (
+            getattr(self._client, "easy_clean_auto_confirming", False) is True
+        )
         return attrs
 
 

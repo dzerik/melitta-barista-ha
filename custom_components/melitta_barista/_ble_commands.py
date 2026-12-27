@@ -26,6 +26,7 @@ from .const import (
     EASY_CLEAN_CONFIRM_MAX,
     EASY_CLEAN_CONFIRM_WINDOW_S,
     EASY_CLEAN_POLL_S,
+    EASY_CLEAN_SETTLE_S,
     DirectKeyCategory,
     InfoMessage,
     MachineProcess,
@@ -1057,8 +1058,29 @@ class BleCommandsMixin(_MixinBase):
             and run.matches(self._status)
         )
 
+    @property
+    def easy_clean_auto_confirming(self) -> bool:
+        """Report whether the current prompt needs no user action.
+
+        True while confirmations are pending and while the machine still
+        reports the prompt after the last acknowledged OK. This is display
+        information only and never permits sending anything.
+        """
+        if self.easy_clean_auto_confirm_pending:
+            return True
+        if self._easy_clean_settling is None:
+            return False
+        connection, deadline = self._easy_clean_settling
+        return (
+            self.connected and self._client is connection
+            and time.monotonic() < deadline
+            and EasyCleanRun.matches(self._status)
+        )
+
     def _observe_easy_clean(self, status: MachineStatus) -> None:
         """Revoke on every intervening HX, including changes between scheduled polls."""
+        if not EasyCleanRun.matches(status):
+            self._easy_clean_settling = None
         run = self._easy_clean_run
         if run is None:
             return
@@ -1104,6 +1126,10 @@ class BleCommandsMixin(_MixinBase):
                 if not await self._send_prompt(auto=False, retries=1, run=run):
                     _LOGGER.warning("Easy Clean confirmation stopped: OK not sent or not acknowledged")
                     return
+            if run.matches(self._status):
+                self._easy_clean_settling = (
+                    run.connection, time.monotonic() + EASY_CLEAN_SETTLE_S,
+                )
         except CommandAborted:
             return
         except (BleakError, OSError, asyncio.TimeoutError):
