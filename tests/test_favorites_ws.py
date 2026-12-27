@@ -353,17 +353,17 @@ async def test_label_sets_and_notifies_subscribers(hass, hass_storage):
             "entry_id": entry.entry_id,
             "favorite_id": fav_id,
             "name": " Mein Kaffee ",
-            "caption": "Henrike",
+            "caption": "Julia",
             "revision": store.revision,
         },
     )
     conn.send_error.assert_not_called()
     result = conn.send_result.call_args.args[1]
     assert result["favorite"]["name"] == "Mein Kaffee"
-    assert result["favorite"]["caption"] == "Henrike"
+    assert result["favorite"]["caption"] == "Julia"
     events = _events(sub)
     assert events[-1]["event"]["favorites"][0]["name"] == "Mein Kaffee"
-    assert events[-1]["event"]["favorites"][0]["caption"] == "Henrike"
+    assert events[-1]["event"]["favorites"][0]["caption"] == "Julia"
 
 
 async def test_label_null_removes_and_empty_caption_hides(hass, hass_storage):

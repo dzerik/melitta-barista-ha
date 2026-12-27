@@ -205,9 +205,9 @@ def test_validate_source_rejects():
 async def test_set_label_name_and_caption(hass, hass_storage):
     store = await _store(hass)
     a = await store.async_add(_src(1), None)
-    fav = await store.async_set_label(a["id"], "  Mein Kaffee ", " Henrike ", store.revision)
+    fav = await store.async_set_label(a["id"], "  Mein Kaffee ", " Julia ", store.revision)
     assert fav["name"] == "Mein Kaffee"
-    assert fav["caption"] == "Henrike"
+    assert fav["caption"] == "Julia"
     assert store.list()[0]["name"] == "Mein Kaffee"
 
 
