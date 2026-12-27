@@ -89,6 +89,18 @@ def supports_favorites(client: Any) -> bool:
     )
 
 
+def model_pending(client: Any) -> bool:
+    """Return whether the machine has yet to report its model.
+
+    After a restart the model stays unknown until the first handshake, so
+    this is a temporary state and not a missing capability.
+    """
+    return (
+        "HC" in client.brand.supported_extensions
+        and getattr(client, "machine_type", None) is None
+    )
+
+
 def _is_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
@@ -130,8 +142,11 @@ def validate_source(client: Any, source: dict) -> dict:
 def source_available(client: Any, source: dict) -> bool:
     """Return whether a stored source still exists on this machine.
 
-    A recipe that is merely not cached (machine off) counts as available.
+    A recipe that is merely not cached (machine off) counts as available,
+    and so does every source while the model is still unknown.
     """
+    if model_pending(client):
+        return True
     try:
         validate_source(client, source)
     except UnsupportedSourceError:

@@ -39,6 +39,7 @@ from .favorites import (
     UnsupportedSourceError,
     async_get_favorites_store,
     build_snapshot,
+    model_pending,
     source_available,
     supports_favorites,
     validate_source,
@@ -126,6 +127,12 @@ def _guarded(func: Callable[..., Awaitable[None]], policy: str) -> _Handler:
         client, err = _resolve_brew_client(hass, msg)
         if err is not None:
             connection.send_error(msg["id"], *err)
+            return
+        if model_pending(client):
+            # Clients retry this one; "unsupported" is final for them.
+            connection.send_error(
+                msg["id"], "client_not_ready", "The machine model is not known yet"
+            )
             return
         if not supports_favorites(client):
             connection.send_error(

@@ -7,6 +7,7 @@ import inspect
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import pytest
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -438,13 +439,46 @@ async def test_stale_label_is_rejected(hass, hass_storage):
     assert store.list()[0]["name"] == "First"
 
 
-async def test_unrecognized_machine_is_unsupported(hass, hass_storage):
+@pytest.mark.parametrize("command", ["list", "subscribe"])
+async def test_unknown_model_is_a_temporary_error(hass, hass_storage, command):
+    """Before the first handshake the model is unknown, not unsupported."""
     client = _client()
     client.machine_type = None
     entry = _entry(hass, client)
+    msg = {"id": 1, "entry_id": entry.entry_id}
     conn = _conn()
-    await _run("list")(hass, conn, {"id": 1, "entry_id": entry.entry_id})
+    await _run(command)(hass, conn, msg)
+    assert _error_code(conn) == "client_not_ready"
+    assert conn.subscriptions == {}
+    # The same request works once the machine has reported its model.
+    client.machine_type = MachineType.BARISTA_TS
+    conn = _conn()
+    await _run(command)(hass, conn, msg)
+    conn.send_error.assert_not_called()
+
+
+async def test_other_brand_stays_unsupported_without_a_model(hass, hass_storage):
+    client = _client(ext=())
+    client.machine_type = None
+    entry = _entry(hass, client)
+    conn = _conn()
+    await _run("subscribe")(hass, conn, {"id": 1, "entry_id": entry.entry_id})
     assert _error_code(conn) == "unsupported"
+
+
+async def test_unknown_model_does_not_mark_favorites_unavailable(hass, hass_storage):
+    entry = _entry(hass)
+    store = await fa.async_get_favorites_store(hass, entry.entry_id)
+    await store.async_add(_src(1), None)
+    sub = _conn()
+    await _run("subscribe")(hass, sub, {"id": 1, "entry_id": entry.entry_id})
+    # The entry reloads; the new client has not talked to the machine yet.
+    entry.runtime_data = _client()
+    entry.runtime_data.machine_type = None
+    await store.async_add(_src(2), None)
+    assert [f["available"] for f in _events(sub)[-1]["event"]["favorites"]] == [
+        True, True,
+    ]
 
 
 async def test_available_follows_the_current_machine(hass, hass_storage):
