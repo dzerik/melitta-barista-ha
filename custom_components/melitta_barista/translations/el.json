@@ -315,6 +315,9 @@
       "filter_percent": {
         "name": "Πρόοδος φίλτρου"
       },
+      "filter_status": {
+        "name": "Κατάσταση φίλτρου (HR 641)"
+      },
       "filter_warning": {
         "name": "Προειδοποίηση φίλτρου"
       },
@@ -633,6 +636,18 @@
     }
   },
   "services": {
+    "upload_flying_picture": {
+      "name": "Αποστολή στη μηχανή · Flying Picture",
+      "description": "Εικόνα σε τοπικό φάκελο πολυμέσων (JPEG, PNG, WebP · 12 MiB)",
+      "fields": {
+        "entry_id": {
+          "name": "Καφετιέρα"
+        },
+        "image": {
+          "name": "Εικόνα σε τοπικό φάκελο πολυμέσων"
+        }
+      }
+    },
     "sync_clock": {
       "name": "Συγχρονισμός ρολογιού μηχανής",
       "description": "Αποστολή της τρέχουσας τοπικής ώρας του Home Assistant στο ρολόι πραγματικού χρόνου (RTC) της μηχανής."

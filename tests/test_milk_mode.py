@@ -38,7 +38,7 @@ async def _service(client, name, data):
     hass = MagicMock()
     hass.services.has_service.return_value = False
     handlers = {}
-    hass.services.async_register.side_effect = lambda domain, key, handler, **kw: handlers.update({key: handler})
+    hass.services.async_register.side_effect = lambda domain, key, handler, *args, **kw: handlers.update({key: handler})
     hass.config_entries.async_get_entry.return_value = SimpleNamespace(domain=DOMAIN, runtime_data=client)
     registry = MagicMock()
     registry.async_get.return_value = SimpleNamespace(config_entry_id="milk-mode")

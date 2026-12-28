@@ -91,8 +91,19 @@ class StatisticHistory:
             self.slots.clear()
             self.slot_names.clear()
             self.identity.clear()
-        retained = {d: v for d, v in self.stats.items() if d in descriptors}
-        if family != self.family or len(retained) != len(self.stats):
+        # A label correction can explicitly preserve the original entity key.
+        # Keep the timestamp only for the same register and decoding rules.
+        previous = {d.entity_key or d.key: d for d in self.stats}
+        retained = {}
+        for descriptor in descriptors:
+            old = previous.get(descriptor.entity_key or descriptor.key)
+            if old == descriptor or (
+                old and descriptor.entity_key and old.stat_id == descriptor.stat_id
+                and old.value_mask == descriptor.value_mask and old.unit == descriptor.unit
+                and old.is_diagnostic == descriptor.is_diagnostic
+            ):
+                retained[descriptor] = self.stats[old]
+        if family != self.family or retained != self.stats:
             self.family = family
             self.stats = retained
             self._changed()

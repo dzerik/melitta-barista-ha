@@ -478,6 +478,31 @@ Rules:
   ints). Today only the Nivona 900 family sets a value — `(11,)` →
   `["MOVE_CUP_TO_FROTHER"]`; all other families serialize to `[]`.
 
+#### Optional lock screen capability
+
+`capabilities.flying_picture` is omitted on unsupported displays. The object
+has integer `width` and `height` in visible pixels and boolean `toggle`,
+`transpose` and `legacy` flags. Render in visible coordinates. The server
+owns encoding, orientation and BLE commands. Changes invalidate the contract
+fingerprint. Hide controls from non-administrators.
+
+Administrator-only WebSocket commands under `melitta_barista/flying_picture/`
+require `entry_id`. Read `status` with optional `inspect: true` to refresh
+the switch once. Plain status polls generate no BLE traffic. Send the returned
+`session` and `revision` with every mutation. Discard pending confirmations
+on any change of user, entry, session or revision.
+
+* `start` takes the confirmed canvas as base64 PNG in `image`, without a data URL prefix.
+* `clear` replaces the picture. `toggle` takes boolean `enabled` where supported.
+* `cancel` requests cancellation at the next block boundary during `sending`.
+
+Status contains `state` (idle, sending, finishing, complete, cancelled or failed),
+`percent`, `size` in bytes, `confirmed` and `blocks` for the data portion,
+`delivered` for the final acknowledgement, nullable `enabled` and nullable
+`error`. Only `complete` indicates success. A failed operation with
+`delivered: true` requires checking the display setting. Never retry a write
+automatically after losing the WebSocket response.
+
 ### 3.6 IconSpec — procedurally derived drink icon description
 
 The icon spec is a *description of a drink*, not a picture: glass shape, fill
@@ -1765,6 +1790,7 @@ served that has no home):
 
 | domain | keyspace | tokens | 29-language source today | 0.92 action |
 | --- | --- | --- | --- | --- |
+| `status` | `status.activity.<TOKEN>` | 5 optional Nivona labels | The panel can use `process_label_key` to distinguish starting, switching off, filter rinse, brew unit rinse and cleaning. Canonical process tokens remain unchanged. |
 | `status` | `status.process.<TOKEN>` | 12 `MachineProcess` tokens | integration `entity.sensor.state.state.*` (dormant, complete; `READY`→`ready`, `PRODUCT`→`brewing`, `SWITCH_OFF`→`off`, rest mechanical lowercase) | copy into `ui_strings/` under token keys |
 | `status` | `status.sub_process.<TOKEN>` | 5 `SubProcess` tokens | integration `entity.sensor.activity.state.*` (dormant; `GRINDING`→`grinding`, `COFFEE`→`extracting`, `STEAM`→`steaming`, `WATER`→`dispensing_water`, `PREPARE`→`preparing`) | copy under token keys |
 | `status` | `status.manipulation.<TOKEN>` | 9 `Manipulation` tokens | 7/9 in integration `entity.sensor.action_required.state.*` (`BU_REMOVED`→`brew_unit_removed`, rest mechanical); `MOVE_CUP_TO_FROTHER`, `FLUSH_REQUIRED` exist in 29 languages only in the card bundles (`action.*`) | copy 7; port the 2 card translations |

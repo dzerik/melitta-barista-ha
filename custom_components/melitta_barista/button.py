@@ -314,11 +314,11 @@ class MelittaCancelButton(_MelittaButtonBase):
     def available(self) -> bool:
         if not self._client.connected or not self._client.status:
             return False
-        return self._client.status.process not in (MachineProcess.READY, None)
+        return self._client.status.cancel_allowed and self._client.status.process not in (MachineProcess.READY, None)
 
     async def async_press(self) -> None:
         status = self._client.status
-        if status and status.process:
+        if self.available and status and status.process:
             _LOGGER.info("Cancelling process %s", status.process)
             try:
                 await self._client.cancel_process(status.process)

@@ -315,6 +315,9 @@
       "filter_percent": {
         "name": "Postęp do wymiany filtra"
       },
+      "filter_status": {
+        "name": "Stan filtra (HR 641)"
+      },
       "filter_warning": {
         "name": "Ostrzeżenie o filtrze"
       },
@@ -633,6 +636,18 @@
     }
   },
   "services": {
+    "upload_flying_picture": {
+      "name": "Wyślij do ekspresu · Flying Picture",
+      "description": "Obraz w lokalnym folderze multimediów (JPEG, PNG, WebP · 12 MiB)",
+      "fields": {
+        "entry_id": {
+          "name": "Ekspres do kawy"
+        },
+        "image": {
+          "name": "Obraz w lokalnym folderze multimediów"
+        }
+      }
+    },
     "sync_clock": {
       "name": "Synchronizuj zegar ekspresu",
       "description": "Wyślij bieżący czas lokalny Home Assistant do zegara RTC ekspresu."

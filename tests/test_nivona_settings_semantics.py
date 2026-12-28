@@ -90,3 +90,17 @@ def test_auto_on_label_preserves_existing_object_id_and_raw_option():
     assert entity.suggested_object_id == "Auto-on deactivated"
     assert entity.unique_id == f"{client.address}_setting_auto_on_deactivated"
     assert entity._label_to_code["on"] == 1
+
+
+def test_nicr960_reported_timer_values_and_quick_refusal():
+    client = _client("960")
+    settings = {s.setting_id: s for s in client.capabilities.settings}
+    assert dict(settings[109].options)[0] == "10 min"
+    assert dict(settings[109].options)[2] == "1 h"
+    entity = BrandSettingSelect(client, MagicMock(), "Nivona", settings[110])
+    entity._value_code = 1
+    assert entity.current_option == "on"
+    assert entity.name == "Automatic switch-on"
+    assert 642 not in settings
+    assert 642 not in client.capabilities.care_diagnostic_ids
+    assert all(s.stat_id != 642 for s in client.capabilities.stats)

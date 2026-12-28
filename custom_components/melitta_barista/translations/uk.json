@@ -315,6 +315,9 @@
       "filter_percent": {
         "name": "Прогрес до заміни фільтра"
       },
+      "filter_status": {
+        "name": "Стан фільтра (HR 641)"
+      },
       "filter_warning": {
         "name": "Попередження про фільтр"
       },
@@ -633,6 +636,18 @@
     }
   },
   "services": {
+    "upload_flying_picture": {
+      "name": "На кавомашину · Flying Picture",
+      "description": "Зображення в локальній медіатеці (JPEG, PNG, WebP · 12 MiB)",
+      "fields": {
+        "entry_id": {
+          "name": "Кавомашина"
+        },
+        "image": {
+          "name": "Зображення в локальній медіатеці"
+        }
+      }
+    },
     "sync_clock": {
       "name": "Синхронізувати годинник машини",
       "description": "Записати поточний локальний час Home Assistant у RTC машини."

@@ -30,7 +30,7 @@ def test_brand_specific_status_fields(brand, variant, raw, expected):
         assert fields[3]["interpretation"] == "fill_water"
 
 
-@pytest.mark.parametrize("wire", [13, 14, 15, 16])
+@pytest.mark.parametrize("wire", [13, 14, 15, 16, 17, 19])
 def test_nicr795_care_progress_distinguishes_wire_and_interpreted_units(wire):
     fields = debug_trace.decode_hex("nivona", "application", f"4858{wire:04x}0000000001f4", variant="795")["fields"]
     progress = fields[-1]
@@ -240,3 +240,12 @@ async def test_failed_or_out_of_session_submission_does_not_claim_tx(outcome):
         assert await protocol.write_numerical(write, 11, 3) is (outcome == "session_change")
     assert original.snapshot()["rows"] == []
     assert all(r["direction"] != "tx" for r in replacement.snapshot()["rows"])
+
+
+def test_960_decoder_variant_keeps_model_specific_process():
+    from custom_components.melitta_barista.brands import get_profile
+    caps = get_profile("nivona").capabilities_for_dis_model({"model": "NICR 960"})
+    assert debug_trace.decoder_catalog("nivona", caps)["variant"] == "960"
+    for variant, expected in (("960", "CLEANING"), ("900-light", None)):
+        fields = debug_trace.decode_hex("nivona", "application", "4858000e000000000000", variant=variant)["fields"]
+        assert fields[1].get("interpretation") == expected

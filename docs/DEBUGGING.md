@@ -68,6 +68,20 @@ To compare an earlier recording, use **Import… YAML / HX JSON** with a Home As
 
 **Apply locally** saves a validated display profile for this Nivona entry. Automations that react to displayed sensor values can run when those values change. Review those automations first. The profile cannot enable commands, change automatic confirmations or alter native brewing events. **Restore built-in profile** removes the saved override. Review an inactive profile after an update or a model change before applying it again.
 
+### Reading a NIVO 8112 recording
+
+For a previous session, open **Status profile · YAML**, choose **Import… YAML / HX JSON**
+and select the integration diagnostic JSON. Choose **Compare readings** and
+**Export report**. A screenshot or a Home Assistant activity log does not
+contain the raw HX samples needed for this comparison.
+
+Process 4 indicates preparation. Its phases distinguish grinding, coffee,
+steam and water. Different drinks can share that sequence. Record the actual
+drink and approximate time alongside the report. The report counts observed
+events in the recording. It cannot provide a lifetime total. A Home Assistant
+button whose state is `unknown` has no known last press time. To check for
+a cancellation, look for a `brew_cancelled` event or an explicit abort message.
+
 ## Open the BLE debugger
 
 > **Warning — live commands reach your machine.** A confirmed setting change can affect its next operation. Stay with the machine, check which entry is selected and use only the reads needed for your test. No report in this guide requires a write.

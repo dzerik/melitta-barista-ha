@@ -951,10 +951,27 @@ class TestStartNotify:
 class TestConnect:
     """Test connection flow."""
 
-    async def test_connect_with_raw_bleak(self, mock_bleak_client):
+    @pytest.mark.parametrize(("active", "frozen", "expected"), [
+        (None, None, None),
+        ("11:22:33:44:55:66", None, "11:22:33:44:55:66"),
+        (None, "22:33:44:55:66:77", "22:33:44:55:66:77"),
+        ("aa-bb-cc-dd-ee-ff", None, None),
+    ])
+    async def test_connect_with_raw_bleak(self, mock_bleak_client, active, frozen, expected):
         """Test connection using raw BleakClient fallback."""
         client = MelittaBleClient("AA:BB:CC:DD:EE:FF")
 
+        learned = MagicMock()
+        client.set_source_learned_callback(learned)
+        client._connect_cycle_source = frozen
+        client._connect_cycle_device = BLEDevice(client.address, "machine", {})
+
+        async def establish(*, pair):
+            # A late advertisement from another adapter must never win the race.
+            client._ble_device_source = "33:44:55:66:77:88"
+            return mock_bleak_client
+
+        mock_bleak_client._connected_scanner = MagicMock(source=active)
         mock_protocol = MagicMock()
         mock_protocol.perform_handshake = AsyncMock(return_value=True)
         mock_protocol.read_version = AsyncMock(return_value="1.2.3")
@@ -969,7 +986,7 @@ class TestConnect:
             ),
             patch.object(
                 client, "_establish_connection",
-                new=AsyncMock(return_value=mock_bleak_client),
+                new=establish,
             ),
             patch.object(
                 client, "_start_notify",
@@ -986,6 +1003,11 @@ class TestConnect:
         ):
             result = await client._connect_impl()
 
+        assert client.last_connected_source == client.ble_source_affinity == expected
+        if expected is None:
+            learned.assert_not_called()
+        else:
+            learned.assert_called_once_with(expected)
         assert result is True
         assert client.connected is True
         assert client.firmware_version == "1.2.3"
@@ -4046,3 +4068,17 @@ class TestBrewMyCoffeeSlot:
         assert args[1] == 23, f"expected selector 23 (= 20 + slot 3); got {args[1]}"
         assert kwargs.get("use_temp_recipe") is False
         assert kwargs.get("chilled") is False
+
+
+def test_advertisement_cannot_pin_the_coffee_machine_as_scanner():
+    address = "AA:BB:CC:DD:EE:FF"
+    bad = address.lower().replace(":", "-")
+    device = BLEDevice(address, "machine", {"source": bad})
+    client = MelittaBleClient(address)
+    with patch.object(client, "_schedule_reconnect"):
+        assert not client.set_ble_device(device)
+        assert not client.set_ble_device(device, source=address)
+        assert client.ble_device_source is None
+        assert not client.seen_ble_sources
+        assert client.set_ble_device(device, source="11:22:33:44:55:66")
+        assert client.ble_device_source == "11:22:33:44:55:66"

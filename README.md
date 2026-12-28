@@ -48,7 +48,7 @@ A custom Home Assistant integration for controlling **Melitta Barista T/TS Smart
 | **900-light** | NICR 960 / 965 / 970 | 4 | 3 | model-specific quantity conversion |
 | **1030** / **1040** | NICR 1030 / 1040 | 4 | 5 | — |
 | **8000** | NIVO 8101 / 8103 / 8107 | 4 | 5 | different brew opcode |
-| **9101** | NIVO 9101 | 16 | 5 | experimental, independent recipe and settings contract |
+| **9101** | NIVO 9101, provisional NIVO 9103 | 16 | 5 | experimental, independent recipe and settings contract |
 
 The brand and machine model are automatically detected from the BLE advertisement (Melitta prefixes `8xxx…` or Nivona, which advertises as either the legacy `NIVONA-NNNNNNNNNN-----` form, the bare `NNNNNNNNNN-----` form, or — on newer firmware like NICR 930 — a 15-digit serial without dashes such as `930254000000000`) and confirmed via the BLE protocol. Nivona uses model-specific saved recipes, MyCoffee slots and brew overrides; Melitta-style Freestyle and profile entities are not created for Nivona entries.
 
@@ -64,6 +64,16 @@ maintenance usage gauges have no percentage unit. Existing entity IDs are kept
 when labels are corrected. These fixes do not repair previously recorded values;
 maintenance commands and unrecognized maintenance states still need hardware
 validation (see [#59](https://github.com/dzerik/melitta-barista-ha/issues/59)).
+
+The NICR 795 shows **Filter rinse** during both the initial rinse and a
+resume after refilling the tank. **Filter status (HR 641)** keeps its old
+entity ID. A value of 1 was observed even after a confirmed filter change.
+Use the **Filter changes** counter to check a replacement.
+
+The NICR 960 reports startup, rinsing, brew unit cleaning, busy transitions
+and shutdown. On the NIVO 8112, observation covers preparation phases and
+prompts. The available status frames do not identify a drink or include a
+lifetime counter. See [how to compare a recording](docs/DEBUGGING.md).
 
 ## Nivona (alpha) testers wanted
 
@@ -94,7 +104,7 @@ Unverified Nivona maintenance and power-off commands are blocked. Do not try alt
 
 **How to help**:
 
-1. Install the integration through HACS. For the new **Debug tools** tab, choose [0.99.0b5](https://github.com/dzerik/melitta-barista-ha/releases/tag/v0.99.0b5) or later. Restart Home Assistant after installing.
+1. Install the integration through HACS. [0.99.0](https://github.com/dzerik/melitta-barista-ha/releases/tag/v0.99.0) includes **Debug tools**. For [Flying Picture](#flying-picture) and the Bluetooth reconnect test, select the [0.100.0b1 beta](https://github.com/dzerik/melitta-barista-ha/releases/tag/v0.100.0b1) or later. Restart Home Assistant and refresh the browser after installing.
 2. Pair your Nivona through the normal setup flow. Open **Melitta → Debug tools** as a Home Assistant administrator and select the correct machine.
 3. Follow the [debugging guide](docs/DEBUGGING.md). Reply to the matching issue or [open an issue](https://github.com/dzerik/melitta-barista-ha/issues/new) with the model, firmware, exact display text and a short, reviewed capture.
 
@@ -102,6 +112,7 @@ Crypto and handshake are identical in structure to Melitta; the risk is primaril
 
 ## Features
 
+- **[Flying Picture](#flying-picture)** — preview and crop a lock screen image in the panel or send local media to a compatible Nivona from an automation. Experimental, hardware validation pending.
 - **Multi-brand, multi-model** — Melitta Barista T/TS Smart + experimental Nivona NICR 6xx / 7xx / 79x / 9xx / 1030 / 1040 and NIVO 8xxx / 9101 support, with model-specific entity filtering; see the hardware-report limits above
 - **Real-time status monitoring** — machine state, brewing activity, progress percentage, required user actions, and machine prompts via BLE push notifications
 - **21 or 24 built-in recipes** (Melitta) — select from dropdown and brew with one tap (3 extra recipes on TS model)
@@ -623,13 +634,14 @@ are always present live, and deliberately absent from the database.
   language** (`hass.config.language`), not per user. `description_language`
   tells you which language it actually came out in — it falls back to English
   as a whole sentence when a locale is incomplete, never half-and-half.
-- **On Nivona**, `maintenance_finished` is supported for the confirmed NICR 795
-  frother rinse. The detector follows uninterrupted progress from clear READY
-  into the final polling window (921–1000 per mille). The machine then returns
-  to READY, optionally asking the user to empty the drip tray. Other unverified maintenance processes
-  remain unmapped. `cancel_source: "power_off"` is not detected and
-  `cancel_detection` is `false`, so a cancelled Nivona brew may be reported as
-  `brew_finished`.
+- **On Nivona**, the NICR 795 can report `maintenance_finished` for a
+  frother rinse, brew unit cleaning, intensive cleaning or descaling when the
+  recorded phases and progress confirm completion. A filter rinse on the
+  NICR 795 and brew unit cleaning on the NICR 660 or 960 are visible in
+  the sensors. Returning to Ready alone does not confirm their outcome.
+  Supported NIVO 8 profiles and the NICR 960 can report a cancelled brew
+  when the machine provides an explicit cancellation message. When this
+  message is missed, a cancelled drink may still appear as `brew_finished`.
 - A prompt that is replaced by a different prompt emits `prompt_cleared` and
   then `prompt_raised`, in that order — one event per prompt.
 - A brew shorter than the 5 s status poll interval can be missed entirely.
@@ -652,7 +664,32 @@ are always present live, and deliberately absent from the database.
 
 ## Services
 
-The integration provides five custom services.
+### Flying Picture
+
+Administrators can open **System → Lock screen** for a compatible, connected Nivona. Choose or drop a JPEG, PNG or WebP. Use **Fit** for the entire image or **Fill** for an edge-to-edge crop. Drag the picture or use the arrow keys to position it. The preview shows the local composition. The machine does not return the existing picture. Only the confirmed composition is sent to Home Assistant.
+
+**Sending replaces the stored picture.** Keep a copy of the original. Wait for the machine to be ready and leave it idle during transfer. Leaving the tab does not cancel a transfer. Reopen it for progress. Cancel stops between blocks and cannot restore the previous image. Delete replaces the picture with black on modern displays and also disables it where supported. Legacy models use their own clear command. The factory artwork is not restored.
+
+| Experimental display | Preview | Availability |
+|---|---|---|
+| NIVO 9101 and provisional 9103 | 800 × 480 | Transfer and display switch. A successful upload enables the picture and checks the setting. |
+| NICR 960, 965, 970 | 854 × 480 | Transfer only. The integration handles orientation. |
+| NICR 920, 930 | 854 × 480 | Legacy transfer only with a positive image capability flag. |
+
+A negative image capability flag disables uploads. A missing flag is allowed for the listed modern models. No other model gets a write path from a feature bit alone. Hardware validation is pending. For [#99](https://github.com/dzerik/melitta-barista-ha/issues/99), please report the model, firmware, final percentage and whether the picture appears with the expected orientation. Use a non-personal test picture with distinct corners. Do not post private images or raw traffic.
+
+#### `melitta_barista.upload_flying_picture`
+
+Select a machine and an image from local media in the action editor. In YAML, `image` also accepts an absolute path inside a configured Home Assistant media directory or a local media-source URI. Remote URLs, paths outside those directories and animated source files are rejected. Limits are 12 MiB, 20 megapixels and 8192 pixels per side. The action fits the photo on black without enlarging small sources.
+
+```yaml
+action: melitta_barista.upload_flying_picture
+data:
+  entry_id: "YOUR_CONFIG_ENTRY_ID"
+  image: "media-source://media_source/local/coffee.jpg"
+```
+
+The action waits for confirmation from the machine. An `activation` error means the picture was delivered but the screen setting could not be verified. Check the display switch before trying another upload. A completed transfer cannot verify how the physical screen looks.
 
 ### `melitta_barista.reset_recipe` (Melitta)
 

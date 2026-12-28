@@ -20,6 +20,7 @@ share the leading digits with ``NICR 8xxx``-class hypothetical models).
 from __future__ import annotations
 
 from ._catalog import MODEL_FAMILIES, MODEL_STATUS, OBSERVERS
+from ...coffee_platform.domain import PictureSpec
 from ...protocol_catalog import CATALOG, nivona_registers
 from ._options import _PROFILE_STANDARD_OPTIONS
 
@@ -28,7 +29,13 @@ _READ_ONLY_STATUS_PROFILES = OBSERVERS
 
 # Per-model overrides applied on top of the family default.
 # Key: 3- or 4-char serial prefix; value: ``{field: override_value}``.
+_EF1109_PICTURE = PictureSpec(800, 480, toggle=124)
+_EF698_PICTURE = PictureSpec(854, 480, transpose=True)
+_LEGACY_PICTURE = PictureSpec(854, 480, transpose=True, require_flag=True, legacy=True)
+
 _MODEL_OVERRIDES: dict[str, dict] = {
+    "9101": {"picture": _EF1109_PICTURE},
+    "9103": {"picture": _EF1109_PICTURE, "model_name": "Nivona NIVO 9103"},
     # 4-char NIVO 8xxx
     "8101": {"my_coffee_slots": 9, "strength_levels": 5},
     "8103": {"my_coffee_slots": 9, "strength_levels": 5},
@@ -74,15 +81,17 @@ _MODEL_OVERRIDES: dict[str, dict] = {
     "797": {"my_coffee_slots": 5, "strength_levels": 5},
     "799": {"my_coffee_slots": 5, "strength_levels": 5},
     # NICR 900 / 900-light
-    "920": {"my_coffee_slots": 9, "strength_levels": 5},
-    "930": {"my_coffee_slots": 9, "strength_levels": 5},
+    "920": {"picture": _LEGACY_PICTURE, "my_coffee_slots": 9, "strength_levels": 5},
+    "930": {"picture": _LEGACY_PICTURE, "my_coffee_slots": 9, "strength_levels": 5},
     "960": {
+        "picture": _EF698_PICTURE,
         "my_coffee_slots": 9, "strength_levels": 5,
         "brew_profile_options": _PROFILE_STANDARD_OPTIONS[:3],
         "mycoffee_enabled_values": (1, 2), "mycoffee_named_slot_flag": 2,
     },
-    "965": {"my_coffee_slots": 9, "strength_levels": 5},
+    "965": {"picture": _EF698_PICTURE, "my_coffee_slots": 9, "strength_levels": 5},
     "970": {
+        "picture": _EF698_PICTURE,
         "my_coffee_slots": 9, "strength_levels": 5,
         "mycoffee_enabled_values": (1, 2), "mycoffee_named_slot_flag": 2,
     },
@@ -98,12 +107,13 @@ _MODEL_OVERRIDES: dict[str, dict] = {
 # feature, so reading id 106 would NACK/timeout on real hardware.
 _MODEL_SETTINGS_EXCLUDE: dict[str, frozenset[int]] = {}
 for _family, _registers in CATALOG.nivona.families.items():
-    for _prefix in _registers.exclude_settings.keys() | _registers.extra_statistics.keys():
+    _stats_models = _registers.extra_statistics.keys() | _registers.statistic_labels.keys()
+    for _prefix in _registers.exclude_settings.keys() | _stats_models:
         if _PREFIX_TO_FAMILY.get(_prefix) != _family:
             raise ValueError(f"Invalid register override for {_family}/{_prefix}")
         if _prefix in _registers.exclude_settings:
             _MODEL_SETTINGS_EXCLUDE[_prefix] = frozenset(_registers.exclude_settings[_prefix])
-        if _prefix in _registers.extra_statistics:
+        if _prefix in _stats_models:
             _MODEL_OVERRIDES.setdefault(_prefix, {})["stats"] = nivona_registers(_family, _prefix)[1]
 
 

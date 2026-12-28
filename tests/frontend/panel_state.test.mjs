@@ -354,3 +354,48 @@ test("maintenance targets the selected machine's enabled buttons and rechecks af
   assert.equal(calls.length, 1);
   assert.equal(calls[0][2].entity_id, "button.renamed");
 });
+
+test("picture controls require an admin and a matching display", async () => {
+  const { Class } = await harness("components/melitta-system.js");
+  const el = new Class();
+  el.hass = { user: { is_admin: true } };
+  assert.ok(!el._display);
+  el.contract = { capabilities: { flying_picture: { width: 854, height: 480 } } };
+  assert.equal(el._display.width, 854);
+  el.hass.user.is_admin = false;
+  assert.ok(!el._display);
+});
+
+test("picture fitting preserves aspect ratio and crop bounds", async () => {
+  const { Class } = await harness("components/melitta-picture.js");
+  const el = new Class();
+  el.display = { width: 800, height: 480 };
+  el._photo = { width: 100, height: 60 };
+  el._fit(false);
+  assert.deepEqual({ ...el._layout() }, { x: 350, y: 210, width: 100, height: 60 });
+  el._photo = { width: 1600, height: 480 };
+  el._fit(true);
+  el._x = -3000;
+  el._y = 120;
+  assert.deepEqual({ ...el._layout() }, { x: -800, y: 0, width: 1600, height: 480 });
+  el._fit(false);
+  assert.deepEqual({ ...el._layout() }, { x: 0, y: 120, width: 800, height: 240 });
+});
+
+test("picture confirmation expires across sessions, machines and new transfers", async () => {
+  const { Class } = await harness("components/melitta-picture.js");
+  const el = new Class();
+  const calls = [];
+  el.hass = { user: { is_admin: true, id: "local" }, callWS: async (q) => calls.push(q) };
+  el.entryId = "kitchen";
+  el.display = { width: 800, height: 480 };
+  el._status = { session: "A", revision: 1, state: "idle" };
+  for (const change of [{ entryId: "office" }, { session: "B" }, { revision: 2 }]) {
+    el._ask("clear");
+    assert.ok(el._confirm);
+    if (change.entryId) el.entryId = change.entryId;
+    else Object.assign(el._status, change);
+    await el._accept();
+  }
+  assert.equal(calls.length, 0);
+});

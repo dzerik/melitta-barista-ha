@@ -8,7 +8,7 @@ import pytest
 
 from custom_components.melitta_barista.ble_client import MelittaBleClient
 from custom_components.melitta_barista.brands import get_profile
-from custom_components.melitta_barista.button import MelittaConfirmPromptButton
+from custom_components.melitta_barista.button import MelittaCancelButton, MelittaConfirmPromptButton
 from custom_components.melitta_barista.binary_sensor import MelittaAwaitingConfirmationBinarySensor
 from custom_components.melitta_barista.const import MachineProcess, Manipulation, SubProcess
 from custom_components.melitta_barista.lifecycle import (
@@ -475,7 +475,11 @@ def test_nicr795_care_mapping_does_not_spread_to_other_models(model, process):
 
     status = _hx(client, process=process, progress=1000)
 
-    assert status.process is None
+    if process == 14 and model in ("660", "960"):
+        assert status.process == MachineProcess.CLEANING
+        assert status.maintenance_observed_only
+    else:
+        assert status.process is None
     assert status.raw_process == process
     assert status.progress == 1000
 
@@ -614,7 +618,7 @@ async def test_nivo8_replays_8112_cycle_in_state_activity_and_events(model, prof
             assert status.is_ready_for_brew() == (not status_only and process == 3)
             assert not status.is_frother_rinse and not status.prompt_confirmable
             if process == 5:
-                assert _build_status_payload(client)["status"]["process_label_key"] == "actions.easy_clean.description"
+                assert _build_status_payload(client)["status"]["process_label_key"] == "status.activity.BREW_UNIT_RINSE"
             edges.extend((sample, e.type) for e in detector.feed(status, now=sample * 5)
                          if e.type in (EVENT_BREW_STARTED, EVENT_BREW_FINISHED))
     assert edges == [(191, EVENT_BREW_STARTED), (200, EVENT_BREW_FINISHED)]
@@ -651,3 +655,119 @@ def test_exact_dis_model_wins_for_status_only_and_supported_models():
     client._dis_info = {"model": "NIVO 8107", "serial": client._serial}
     caps, observer = client._resolve_identity()
     assert observer is None and caps.family_key == "8000"
+
+
+@pytest.mark.parametrize("model", ["660", "960"])
+async def test_reported_cleaning_without_end_evidence_is_passive(model):
+    client, writes = _client(model, auto=True)
+    state = MelittaStateSensor(client, MagicMock(), "Nivona")
+    activity = MelittaActivitySensor(client, MagicMock(), "Nivona")
+    detector = LifecycleDetector()
+    detector.feed(_hx(client), now=0)
+    for t in (1, 200, 840):
+        status = _hx(client, process=14)
+        assert status.process == MachineProcess.CLEANING
+        assert state.native_value == activity.native_value == "Brewing Unit Cleaning"
+        assert not status.is_ready and not status.prompt_confirmable
+        assert status.progress == status.raw_progress == 0
+        assert status.maintenance_raw_progress_max is None
+        assert status.message_key == "none"
+        assert detector.feed(status, now=t) == []
+    assert detector.feed(_hx(client), now=846) == []
+    await asyncio.sleep(0)
+    assert not writes
+
+
+@pytest.mark.parametrize("model", ["965", "970", "670", "796"])
+def test_unobserved_models_keep_the_family_fallback(model):
+    client, _ = _client(model)
+    for wire in (2, 3, 12, 14, 17, 19, 99):
+        assert _hx(client, process=wire).process is None
+
+
+@pytest.mark.parametrize("samples", [
+    [(99, 0, 0), (17, 0, 0), (17, 0, 302), (17, 4, 316), (17, 4, 316),
+     (19, 0, 0), (19, 0, 336), (19, 0, 976)],
+    [(99, 0, 0), (8, 4, 0), (17, 0, 0), (17, 0, 13), (17, 0, 989)],
+])
+async def test_795_filter_rinse_is_visible_without_claiming_replacement(samples):
+    client, writes = _client("795", auto=True)
+    activity = MelittaActivitySensor(client, MagicMock(), "Nivona")
+    detector = LifecycleDetector()
+    detector.feed(_hx(client), now=0)
+    for t, (wire, msg, raw) in enumerate(samples, 1):
+        status = _hx(client, process=wire, message=msg, progress=raw)
+        assert not status.is_ready and not status.prompt_confirmable
+        assert status.raw_process == wire and status.raw_progress == raw
+        if wire == 99:
+            assert activity.native_value == "Busy"
+        if wire in (17, 19):
+            assert status.process == MachineProcess.BUSY
+            assert activity.native_value == "Filter Rinse"
+            assert status.progress == raw // 10
+            assert _build_status_payload(client)["status"]["process_label_key"] == "status.activity.FILTER_RINSE"
+        if msg == 4:
+            assert status.manipulation == Manipulation.FILL_WATER
+        events = detector.feed(status, now=t)
+        assert all(e.type in ("prompt_raised", "prompt_cleared") for e in events)
+    assert not detector.feed(_hx(client), now=400)
+    await asyncio.sleep(0)
+    assert not writes
+
+
+async def test_960_start_rinse_shutdown_and_cancel_trace():
+    client, writes = _client("960", auto=True)
+    activity = MelittaActivitySensor(client, MagicMock(), "Nivona")
+    detector = LifecycleDetector()
+    for t, (wire, progress, label) in enumerate([
+        (2, 0, "Starting"), (2, 95, "Starting"), (2, 3, "Starting"), (2, 98, "Starting"),
+        (8, 0, "Idle"), (12, 0, "Brewing Unit Rinse"), (12, 100, "Brewing Unit Rinse"),
+        (8, 0, "Idle"), (99, 0, "Busy"), (8, 0, "Idle"), (3, 0, "Switching Off"),
+    ]):
+        status = _hx(client, process=wire, progress=progress)
+        assert status.progress == progress and activity.native_value == label
+        assert not status.prompt_confirmable
+        assert not detector.feed(status, now=t)
+    detector.feed(_hx(client), now=20)
+    water = _hx(client, process=11, sub=8, progress=4)
+    assert water.sub_process == SubProcess.WATER
+    detector.feed(water, now=21)
+    stopped = _hx(client, process=11, message=40, progress=4)
+    assert stopped.message_key == "process_aborted"
+    assert not detector.feed(stopped, now=22)
+    events = detector.feed(_hx(client), now=26)
+    assert [e.type for e in events] == [EVENT_BREW_CANCELLED]
+    await asyncio.sleep(0)
+    assert not writes
+
+
+@pytest.mark.parametrize(("model", "process"), [
+    ("660", 14), ("960", 2), ("960", 3), ("960", 12), ("960", 14),
+    ("795", 17), ("795", 19), ("795", 99), ("8112", 4), ("8112", 5),
+])
+async def test_passive_frames_cannot_enable_or_transmit_cancel(model, process):
+    if model == "8112":
+        client, writes = _client("8101")
+        client._capabilities = None
+        client._protocol.set_family(None, status_profile_key="ef1040")
+    else:
+        client, writes = _client(model)
+    status = _hx(client, process=process)
+    assert status.process is not None
+    button = MelittaCancelButton(client, MagicMock(), "Nivona")
+    assert not button.available
+    await button.async_press()
+    assert not await client.cancel_process(status.process)
+    assert not await client.cancel_brewing()
+    assert not writes
+
+
+async def test_960_confirmed_hot_water_cancel_remains_available():
+    client, writes = _client("960")
+    _hx(client, process=11, sub=8, progress=4)
+    button = MelittaCancelButton(client, MagicMock(), "Nivona")
+    assert button.available
+    await button.async_press()
+    assert len(writes) == 1
+    _hx(client, process=11, message=40, progress=4)
+    assert not button.available

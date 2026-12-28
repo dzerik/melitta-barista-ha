@@ -315,6 +315,9 @@
       "filter_percent": {
         "name": "Filtervoortgang"
       },
+      "filter_status": {
+        "name": "Filterstatus (HR 641)"
+      },
       "filter_warning": {
         "name": "Filterwaarschuwing"
       },
@@ -633,6 +636,18 @@
     }
   },
   "services": {
+    "upload_flying_picture": {
+      "name": "Naar machine sturen · Flying Picture",
+      "description": "Afbeelding in lokale mediamap (JPEG, PNG, WebP · 12 MiB)",
+      "fields": {
+        "entry_id": {
+          "name": "Koffiemachine"
+        },
+        "image": {
+          "name": "Afbeelding in lokale mediamap"
+        }
+      }
+    },
     "sync_clock": {
       "name": "Machineklok synchroniseren",
       "description": "Stuurt de huidige lokale tijd van Home Assistant naar de RTC van de machine."

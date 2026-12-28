@@ -544,6 +544,11 @@ class LifecycleDetector:
         """Track a maintenance program until its observed terminal transition."""
         previous_ready = self._maintenance_previous_ready
         self._maintenance_previous_ready = status.is_ready
+        if status.maintenance_observed_only:
+            self._maintenance = None
+            self._maintenance_started_at = None
+            self._maintenance_progress = None
+            return
         process = status.process
         maximum = status.maintenance_raw_progress_max
         raw = status.raw_progress

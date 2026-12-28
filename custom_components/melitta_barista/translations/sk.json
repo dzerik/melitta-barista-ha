@@ -315,6 +315,9 @@
       "filter_percent": {
         "name": "Postup do výmeny filtra"
       },
+      "filter_status": {
+        "name": "Stav filtra (HR 641)"
+      },
       "filter_warning": {
         "name": "Upozornenie na filter"
       },
@@ -633,6 +636,18 @@
     }
   },
   "services": {
+    "upload_flying_picture": {
+      "name": "Odoslať do kávovaru · Flying Picture",
+      "description": "Obrázok v miestnom priečinku médií (JPEG, PNG, WebP · 12 MiB)",
+      "fields": {
+        "entry_id": {
+          "name": "Kávovar"
+        },
+        "image": {
+          "name": "Obrázok v miestnom priečinku médií"
+        }
+      }
+    },
     "sync_clock": {
       "name": "Synchronizovať hodiny kávovaru",
       "description": "Odošle aktuálny miestny čas Home Assistanta do hodín (RTC) kávovaru."

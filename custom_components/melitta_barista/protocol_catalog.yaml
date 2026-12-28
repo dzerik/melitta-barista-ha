@@ -10,6 +10,7 @@ commands:
   HD: {tx: 2}
   HE: {tx: 18}
   HJ: {tx: 66}
+  HN: {tx: 53}
   HR: {tx: 2, rx: 6, request: [register]}
   HW: {tx: 6, request: [register, value]}
   HV: {tx: 0, rx: 11}
@@ -364,6 +365,9 @@ nivona:
         106: {key: profile, title: Profile, options: profile_600, access: rw}
     '79x':
       statistics: [counts_79x, care_79x]
+      statistic_labels:
+        '795':
+          641: {key: filter_status, title: Filter status (HR 641)}
       settings:
         101: {key: water_hardness, title: Water hardness, options: water_hardness_600, access: rw}
         102: {key: temperature, title: Temperature, options: temperature_600, access: rw}

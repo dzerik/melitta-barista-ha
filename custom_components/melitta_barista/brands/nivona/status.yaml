@@ -14,6 +14,7 @@ models:
   "8103": {family: "8000"}
   "8107": {family: "8000"}
   "9101": {family: "9101"}
+  "9103": {family: "9101"}
   "660": {family: "600", profile: legacy-660}
   "670": {family: "600"}
   "675": {family: "600"}
@@ -38,7 +39,7 @@ models:
   "799": {family: "79x"}
   "920": {family: "900"}
   "930": {family: "900"}
-  "960": {family: "900-light"}
+  "960": {family: "900-light", profile: ef698-960}
   "965": {family: "900-light"}
   "970": {family: "900-light"}
   "030": {family: "1030"}
@@ -77,6 +78,10 @@ profiles:
     processes: {8: READY, 11: PRODUCT}
     phases: {1: GRINDING, 2: COFFEE, 3: STEAM, 4: WATER, 8: WATER}
     messages: {1: bu_removed, 2: trays_missing, 3: empty_trays, 4: fill_water, 5: close_powder_lid, 10: fill_beans, 11: recipe_not_valid, 20: confirm_rinse, 40: process_aborted}
+  ef698-960:
+    processes: {2: STARTING, 3: SWITCH_OFF, 8: READY, 11: PRODUCT, 12: BREW_UNIT_RINSE, 14: CLEANING, 99: BUSY}
+    phases: {1: GRINDING, 2: COFFEE, 3: STEAM, 4: WATER, 8: WATER}
+    messages: {1: bu_removed, 2: trays_missing, 3: empty_trays, 4: fill_water, 5: close_powder_lid, 10: fill_beans, 11: recipe_not_valid, 20: confirm_rinse, 40: process_aborted}
   ef568:
     processes: {8: READY, 11: PRODUCT}
     phases: {1: GRINDING, 2: COFFEE, 3: STEAM, 4: WATER}
@@ -90,11 +95,11 @@ profiles:
     phases: {2: GRINDING, 5: COFFEE, 7: STEAM, 8: STEAM, 9: WATER}
     messages: {1: bu_removed, 2: trays_missing, 3: empty_trays, 4: fill_water, 5: close_powder_lid, 6: fill_beans, 7: fill_powder, 8: wait, 9: other, 254: process_aborted, 255: recipe_not_valid}
   legacy-660:
-    processes: {8: READY, 11: PRODUCT}
+    processes: {8: READY, 11: PRODUCT, 14: CLEANING}
     phases: {}
     messages: {2: trays_missing, 3: empty_trays, 4: fill_water}
   ef253-795:
-    processes: {8: READY, 11: PRODUCT, 13: FROTHER_RINSE, 14: CLEANING, 15: INTENSIVE_CLEAN, 16: DESCALING}
+    processes: {8: READY, 11: PRODUCT, 13: FROTHER_RINSE, 14: CLEANING, 15: INTENSIVE_CLEAN, 16: DESCALING, 17: FILTER_RINSE, 19: FILTER_RINSE, 99: BUSY}
     phases: {}
     messages: {1: bu_removed, 2: trays_missing, 3: empty_trays, 4: fill_water, 5: fill_powder, 6: fill_beans, 20: wait, 40: process_aborted}
   ef1040-nitro:

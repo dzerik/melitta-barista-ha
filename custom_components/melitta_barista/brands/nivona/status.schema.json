@@ -10,7 +10,7 @@
     "processes": {
       "$ref": "#/$defs/codes",
       "additionalProperties": {"enum": [
-        "READY", "PRODUCT", "BUSY", "BREW_UNIT_RINSE", "FROTHER_RINSE",
+        "READY", "PRODUCT", "BUSY", "STARTING", "FILTER_RINSE", "BREW_UNIT_RINSE", "FROTHER_RINSE",
         "CLEANING", "INTENSIVE_CLEAN", "DESCALING", "SWITCH_OFF",
         "FILTER_INSERT", "FILTER_REPLACE", "FILTER_REMOVE", "EVAPORATING"
       ]}

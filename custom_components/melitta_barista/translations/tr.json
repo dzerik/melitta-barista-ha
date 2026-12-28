@@ -315,6 +315,9 @@
       "filter_percent": {
         "name": "Filtre ilerlemesi"
       },
+      "filter_status": {
+        "name": "Filtre durumu (HR 641)"
+      },
       "filter_warning": {
         "name": "Filtre uyarısı"
       },
@@ -633,6 +636,18 @@
     }
   },
   "services": {
+    "upload_flying_picture": {
+      "name": "Makineye gönder · Flying Picture",
+      "description": "Yerel medya klasöründeki resim (JPEG, PNG, WebP · 12 MiB)",
+      "fields": {
+        "entry_id": {
+          "name": "Kahve makinesi"
+        },
+        "image": {
+          "name": "Yerel medya klasöründeki resim"
+        }
+      }
+    },
     "sync_clock": {
       "name": "Makine saatini eşitle",
       "description": "Home Assistant'ın güncel yerel saatini makinenin RTC'sine yazar."

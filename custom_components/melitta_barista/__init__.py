@@ -37,9 +37,10 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
 from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .ble_client import MelittaBleClient, UnpairOutcome
+from .ble_client import MelittaBleClient, UnpairOutcome, scanner_source
 from .bond_state import BondState, BondStateMachine
 from .milk_mode import MILK_MODES, component_shots
 from .scanner_reach import observation_timestamp
@@ -49,7 +50,7 @@ from .status_editor import StatusEditor, profile_store
 # the event loop. A first-time lazy import inside async_setup_entry trips
 # HA's blocking-call detector (issue #34). Module (not symbol) imports keep
 # `mock.patch("...sommelier_api._async_get_db")`-style test patches working.
-from . import debug_ws, panel_api, sommelier_api
+from . import debug_ws, panel_api, picture_api, sommelier_api
 from .const import (
     DOMAIN,
     DEFAULT_POLL_INTERVAL,
@@ -450,24 +451,33 @@ def _ble_device_for_source(
 def _source_for_ble_device(
     hass: HomeAssistant, address: str, ble_device,
 ) -> str | None:
-    """Resolve the HA scanner source that produced ``ble_device``."""
+    """Prefer the scanner holding this exact device over ambiguous cache entries."""
     if ble_device is None:
         return None
     details = getattr(ble_device, "details", None)
-    if isinstance(details, dict):
-        source = details.get("source")
-        if source:
-            return str(source)
+    hinted = scanner_source(details.get("source"), address) if isinstance(details, dict) else None
     try:
         scanner_devices = bluetooth.async_scanner_devices_by_address(
             hass, address, connectable=True,
         )
     except Exception:  # noqa: BLE001
-        return None
-    for scanner_device in scanner_devices:
-        candidate = scanner_device.ble_device
-        if candidate is ble_device or getattr(candidate, "details", None) == details:
-            return getattr(scanner_device.scanner, "source", None)
+        return hinted
+    exact: dict[str, str] = {}
+    matches: dict[str, str] = {}
+    for item in scanner_devices:
+        source = scanner_source(getattr(item.scanner, "source", None), address)
+        if source is None:
+            continue
+        if item.ble_device is ble_device:
+            exact[_norm_ble_source(source)] = source
+        elif details and getattr(item.ble_device, "details", None) == details:
+            matches[_norm_ble_source(source)] = source
+    if len(exact) == 1:
+        return next(iter(exact.values()))
+    if hinted:
+        return hinted
+    if not exact and len(matches) == 1:
+        return next(iter(matches.values()))
     return None
 
 
@@ -1166,7 +1176,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up a coffee-machine integration from a config entry."""
     from .brands import get_profile  # noqa: PLC0415
 
-    from homeassistant.helpers.storage import Store  # noqa: PLC0415
 
     address: str = entry.data[CONF_ADDRESS]
     device_name: str | None = entry.data.get(CONF_NAME)
@@ -1193,8 +1202,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     source_state = (
         dict(loaded_source_state) if isinstance(loaded_source_state, dict) else {}
     )
-    stored_source = source_state.get("bonded_source") or None
+    stored_source = scanner_source(source_state.get("bonded_source"), address)
+    if source_state.get("bonded_source") and stored_source is None:
+        _LOGGER.warning("Ignoring invalid saved Bluetooth adapter for %s", address)
     configured_source = opts.get(CONF_BLUETOOTH_SOURCE, DEFAULT_BLUETOOTH_SOURCE)
+    if scanner_source(configured_source, address) is None:
+        configured_source = BLUETOOTH_SOURCE_AUTO
     source_affinity = (
         configured_source
         if configured_source != BLUETOOTH_SOURCE_AUTO
@@ -1228,6 +1241,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             source_hint = None
         except Exception:  # noqa: BLE001 — D-Bus is optional
             source_hint = None
+
+    source_hint = scanner_source(source_hint, address)
 
     # Resolve an initial BLEDevice from proven affinity or the one-shot BlueZ
     # hint when known. Unlike async_ble_device_from_address(), the hinted path
@@ -1420,6 +1435,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     def _on_source_learned(source: str) -> None:
         """Persist the central that completed an encrypted handshake."""
+        if scanner_source(source, address) is None:
+            return
         source_state["bonded_source"] = source
         source_store.async_delay_save(lambda: dict(source_state), 1.0)
         ir.async_delete_issue(hass, DOMAIN, source_issue_id)
@@ -2016,6 +2033,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
     """Register integration services (idempotent)."""
     if hass.services.has_service(DOMAIN, SERVICE_BREW_FREESTYLE):
         return
+    picture_api.register(hass)
 
     from .protocol import RecipeComponent  # noqa: PLC0415
 
@@ -2420,6 +2438,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 SERVICE_WRITE_MYCOFFEE_PARAM,
                 SERVICE_REPAIR_CONNECTION,
                 SERVICE_SYNC_CLOCK,
+                picture_api.UPLOAD,
             ):
                 if hass.services.has_service(DOMAIN, service):
                     hass.services.async_remove(DOMAIN, service)

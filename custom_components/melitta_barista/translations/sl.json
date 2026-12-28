@@ -315,6 +315,9 @@
       "filter_percent": {
         "name": "Napredek filtra"
       },
+      "filter_status": {
+        "name": "Stanje filtra (HR 641)"
+      },
       "filter_warning": {
         "name": "Opozorilo o filtru"
       },
@@ -633,6 +636,18 @@
     }
   },
   "services": {
+    "upload_flying_picture": {
+      "name": "Pošlji v aparat · Flying Picture",
+      "description": "Slika v lokalni mapi s predstavnostjo (JPEG, PNG, WebP · 12 MiB)",
+      "fields": {
+        "entry_id": {
+          "name": "Kavni aparat"
+        },
+        "image": {
+          "name": "Slika v lokalni mapi s predstavnostjo"
+        }
+      }
+    },
     "sync_clock": {
       "name": "Uskladi uro aparata",
       "description": "Zapiše trenutni lokalni čas Home Assistanta v uro RTC aparata."

@@ -324,19 +324,20 @@ class TestSendAndWait:
 
     @pytest.mark.asyncio
     async def test_send_and_wait_ack_timeout(self):
-        proto = MelittaProtocol(frame_timeout=1)
-        proto._key_prefix = b"\x00\x00"
-        proto._rc4_key = None
+        """A normal setting write still uses its two attempts on timeout."""
+        proto = MelittaProtocol(frame_timeout=0.01)
+        sent = bytearray()
 
-        async def mock_write(data: bytes) -> None:
-            pass
+        async def write(chunk: bytes) -> None:
+            sent.extend(chunk)
 
         result = await proto.send_and_wait_ack(
             CMD_WRITE_NUMERICAL,
             struct.pack(">hi", 11, 3),
-            mock_write,
+            write,
         )
         assert result is False
+        assert sent.count(b"SHW") == 2
 
     @pytest.mark.asyncio
     async def test_send_and_wait_response(self):
@@ -921,6 +922,40 @@ class TestHighLevelWriteAPI:
         )
         await task
         assert result is True
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "start",
+        [
+            pytest.param(lambda p, w: p.start_process(w, MachineProcess.PRODUCT), id="drink"),
+            pytest.param(
+                lambda p, w: p.start_process(w, MachineProcess.PRODUCT, two_cups=True),
+                id="two-cups",
+            ),
+            pytest.param(
+                lambda p, w: p.start_process(w, MachineProcess.INTENSIVE_CLEAN),
+                id="maintenance",
+            ),
+            pytest.param(lambda p, w: p.execute_command(w, 42), id="admin-command"),
+            pytest.param(lambda p, w: p.start_process_nivona(w, 0), id="nivona"),
+            pytest.param(lambda p, w: p.prepare_write(w, 4), id="prepare-write"),
+            pytest.param(
+                lambda p, w: p.start_process(w, MachineProcess.PRODUCT, retries=3),
+                id="explicit-retry-budget",
+            ),
+        ],
+    )
+    async def test_he_timeout_never_repeats_a_machine_action(self, start):
+        """Losing an ACK must leave a single HE frame on the wire, even for two cups."""
+        proto = MelittaProtocol(frame_timeout=0.01)
+        sent = bytearray()
+
+        async def write(chunk: bytes) -> None:
+            sent.extend(chunk)
+
+        assert await start(proto, write) is False
+        # Each frame can span several BLE writes.
+        assert sent.count(b"SHE") == 1
 
     @pytest.mark.asyncio
     async def test_start_process_single_cup(self):
