@@ -106,11 +106,15 @@ class MachineStatus:
     is_frother_rinse: bool = False
     maintenance_phases: int = 1
     maintenance_label: str | None = None
+    # Some machines report an activity but no signal of successful completion.
+    maintenance_observed_only: bool = False
     maintenance_transition_after: MachineProcess | None = None
     # Keep an active job visible between named phases when the board reports it.
     report_process_activity: bool = False
     process_label_key: str | None = None
     reports_brew_cancellation: bool = False
+    # An incoming process ID is not in itself permission to send a cancel.
+    cancel_allowed: bool = True
 
     @property
     def is_ready(self) -> bool:
@@ -262,6 +266,17 @@ class RecipeFieldLayout:
 
 
 @dataclass(frozen=True)
+class PictureSpec:
+    """Display geometry and optional activation controls for a verified model."""
+
+    width: int
+    height: int
+    transpose: bool = False
+    toggle: int | None = None
+    require_flag: bool = False
+    legacy: bool = False
+
+@dataclass(frozen=True)
 class MachineCapabilities:
     """Per-machine-family capability bag.
 
@@ -287,6 +302,7 @@ class MachineCapabilities:
     # Added in v0.77.1.
     first_mycoffee_selector: int = 20
     image_transfer: bool | None = None               # None until HI answers
+    picture: PictureSpec | None = None
 
     # Protocol quirks
     fluid_scale_factor: int = 1                      # raw quantity units per mL

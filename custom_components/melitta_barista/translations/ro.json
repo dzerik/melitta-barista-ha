@@ -315,6 +315,9 @@
       "filter_percent": {
         "name": "Progres filtru"
       },
+      "filter_status": {
+        "name": "Starea filtrului (HR 641)"
+      },
       "filter_warning": {
         "name": "Avertisment filtru"
       },
@@ -633,6 +636,18 @@
     }
   },
   "services": {
+    "upload_flying_picture": {
+      "name": "Trimite la aparat · Flying Picture",
+      "description": "Imagine din dosarul media local (JPEG, PNG, WebP · 12 MiB)",
+      "fields": {
+        "entry_id": {
+          "name": "Espressor"
+        },
+        "image": {
+          "name": "Imagine din dosarul media local"
+        }
+      }
+    },
     "sync_clock": {
       "name": "Sincronizează ceasul aparatului",
       "description": "Trimite ora locală curentă din Home Assistant către ceasul RTC al aparatului."

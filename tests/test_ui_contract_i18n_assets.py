@@ -243,6 +243,8 @@ def _vocab_keys():
 def _required_en_keys():
     """Every key the contract builders can emit a token for (§6.3.4)."""
     keys = set()
+    for activity in ("BREW_UNIT_RINSE", "CLEANING", "FILTER_RINSE", "STARTING", "SWITCH_OFF"):
+        keys.add(f"status.activity.{activity}")
     for token in STATUS_PROCESS_TOKENS:
         keys.add(f"status.process.{token}")
     for token in STATUS_SUB_PROCESS_TOKENS:

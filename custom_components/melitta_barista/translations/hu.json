@@ -315,6 +315,9 @@
       "filter_percent": {
         "name": "Szűrőcsere előrehaladása"
       },
+      "filter_status": {
+        "name": "Szűrő állapota (HR 641)"
+      },
       "filter_warning": {
         "name": "Szűrőfigyelmeztetés"
       },
@@ -633,6 +636,18 @@
     }
   },
   "services": {
+    "upload_flying_picture": {
+      "name": "Küldés a gépre · Flying Picture",
+      "description": "Kép a helyi médiamappában (JPEG, PNG, WebP · 12 MiB)",
+      "fields": {
+        "entry_id": {
+          "name": "Kávéfőző"
+        },
+        "image": {
+          "name": "Kép a helyi médiamappában"
+        }
+      }
+    },
     "sync_clock": {
       "name": "Gép órájának szinkronizálása",
       "description": "Átküldi a Home Assistant aktuális helyi idejét a gép óráját adó RTC-re."

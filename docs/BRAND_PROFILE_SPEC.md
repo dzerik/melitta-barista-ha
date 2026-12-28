@@ -217,6 +217,16 @@ family_key: str            # matches dict key — used by parse_status etc.
 model_name: str            # surfaced as HA `model` attribute on the device
 ```
 
+### Lock screen displays
+
+The optional `picture: PictureSpec | None` defaults to `None`. Set it on individual
+model prefixes with known geometry. The dimensions are in screen coordinates.
+`transpose` changes the transmitted JPEG axes. The optional `toggle` register
+requires a verified preparation command and readback. `require_flag` restricts
+legacy displays to positive feature reports. `legacy` selects legacy encoding,
+clearing and timeouts. Never infer support from a family name or a generic
+image feature bit. Explicit negative feature reports take precedence.
+
 ### Feature flags (defaults shown)
 
 ```python
@@ -330,6 +340,11 @@ tokens. The parser accepts signed 16-bit decimal codes and reserves message
 zero for the absence of a message. The decoder still owns conditional phase
 rules, maintenance transitions and progress scales.
 
+`STARTING` and `FILTER_RINSE` are display activities with canonical state
+`BUSY`. The latter uses a 0–1000 progress scale. A passive maintenance
+observation cannot authorize cancellation or emit a completion event.
+The NICR 960 uses its own profile so the 965 and 970 retain the family table.
+
 Keep outgoing commands, capability checks and automatic confirmations on the
 bundled decoder. Local edits affect the displayed readings and offline
 comparisons only. When adding a binding, include a regression test for
@@ -352,7 +367,10 @@ descriptors and preserves their display order and entity identities.
   Settings require explicit `access` (`ro` or `rw`). Mark uncertain settings
   `is_verified: false` and `access: ro`. The client checks the active model
   before use. `exclude_settings` removes specific IDs for a model, and
-  `extra_statistics` adds a named group to one model. Model prefixes must
+  `extra_statistics` adds a named group to one model. A model's
+  `statistic_labels` can replace the display key and title of an existing
+  statistic. It preserves the register, entity identity, unit and decoding.
+  Model prefixes must
   resolve to that family in the bundled status bindings.
 - A command's `tx` and `rx` sizes exclude its opcode and transport envelope.
   Only HR and HW declare a manual request layout. The typed codec, client

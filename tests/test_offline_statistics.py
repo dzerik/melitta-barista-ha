@@ -290,3 +290,19 @@ async def test_melitta_profile_and_firmware_specific_timer_survive_restart(hass)
         await hass.services.async_call("text", "set_value", {"entity_id": name.entity_id, "value": "Bob"}, blocking=True)
     offline.write_alpha.assert_not_awaited()
     assert snapshot() == before
+
+
+async def test_filter_label_update_preserves_reading_but_not_changed_decode(hass):
+    from dataclasses import replace
+    from custom_components.melitta_barista._stat_history import StatisticHistory
+
+    history = StatisticHistory(hass, "updated_label", "nivona")
+    brand = get_profile("nivona")
+    old = next(row for row in brand.capabilities_for("79x").stats if row.stat_id == 641)
+    current = next(row for row in brand.capabilities_for_dis_model({"model": "NICR 795"}).stats if row.stat_id == 641)
+    history.family = "79x"
+    history.stats = {old: (1, "2026-12-19T12:00:00Z")}
+    history.select_profile("79x", (current,))
+    assert history.stats == {current: (1, "2026-12-19T12:00:00Z")}
+    history.select_profile("79x", (replace(current, value_mask=1),))
+    assert history.stats == {}

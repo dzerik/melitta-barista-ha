@@ -315,6 +315,9 @@
       "filter_percent": {
         "name": "Filtri edenemine"
       },
+      "filter_status": {
+        "name": "Filtri olek (HR 641)"
+      },
       "filter_warning": {
         "name": "Filtri hoiatus"
       },
@@ -633,6 +636,18 @@
     }
   },
   "services": {
+    "upload_flying_picture": {
+      "name": "Saada masinasse · Flying Picture",
+      "description": "Pilt kohalikus meediakaustas (JPEG, PNG, WebP · 12 MiB)",
+      "fields": {
+        "entry_id": {
+          "name": "Kohvimasin"
+        },
+        "image": {
+          "name": "Pilt kohalikus meediakaustas"
+        }
+      }
+    },
     "sync_clock": {
       "name": "Sünkrooni masina kell",
       "description": "Saadab Home Assistanti praeguse kohaliku aja masina reaalajakella."

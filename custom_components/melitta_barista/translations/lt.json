@@ -315,6 +315,9 @@
       "filter_percent": {
         "name": "Filtro keitimo eiga"
       },
+      "filter_status": {
+        "name": "Filtro būsena (HR 641)"
+      },
       "filter_warning": {
         "name": "Filtro įspėjimas"
       },
@@ -633,6 +636,18 @@
     }
   },
   "services": {
+    "upload_flying_picture": {
+      "name": "Siųsti į aparatą · Flying Picture",
+      "description": "Nuotrauka vietiniame medijos aplanke (JPEG, PNG, WebP · 12 MiB)",
+      "fields": {
+        "entry_id": {
+          "name": "Kavos aparatas"
+        },
+        "image": {
+          "name": "Nuotrauka vietiniame medijos aplanke"
+        }
+      }
+    },
     "sync_clock": {
       "name": "Sinchronizuoti aparato laikrodį",
       "description": "Perduoda dabartinį Home Assistant vietinį laiką aparato realiojo laiko laikrodžiui (RTC)."

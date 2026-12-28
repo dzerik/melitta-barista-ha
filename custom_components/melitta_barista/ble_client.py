@@ -60,6 +60,7 @@ from .const import (
 )
 from .bond_state import BondState, BondStateMachine
 from .debug_trace import preview_reply
+from .picture_transfer import PictureTransfer
 from .protocol import CommandAborted, MachineRecipe, MachineStatus, MelittaProtocol
 
 _LOGGER = logging.getLogger("melitta_barista")
@@ -88,6 +89,14 @@ class NoBleDeviceError(BleakError):
 def _norm_ble_source(source: str | None) -> str:
     """Normalize scanner source identifiers for stable comparisons."""
     return (source or "").lower().replace(":", "").replace("-", "")
+
+
+def scanner_source(source: object, address: str) -> str | None:
+    """Reject the peripheral's own address as an adapter, including MAC aliases."""
+    if not isinstance(source, str) or not source.strip():
+        return None
+    source = source.strip()
+    return source if _norm_ble_source(source) != _norm_ble_source(address) else None
 
 
 def _source_pinned_ha_client_class(source: str):
@@ -294,19 +303,19 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         self._address = address
         self._device_name = device_name
         self._ble_device: BLEDevice | None = ble_device
-        self._ble_device_source: str | None = ble_device_source
+        self._ble_device_source: str | None = scanner_source(ble_device_source, address)
         # Bond-aware adapter affinity. Once a connection succeeds, the
         # integration persists the scanner source that actually owns the bond
         # and feeds it back here on subsequent setups. Advertisements from
         # other scanners remain useful for presence/diagnostics but may not
         # replace the BLEDevice used for authenticated connections.
-        self._ble_source_affinity: str | None = ble_source_affinity
+        self._ble_source_affinity: str | None = scanner_source(ble_source_affinity, address)
         # Upgrade-only BlueZ hint. Unlike affinity, this is not persisted and
         # is dropped after AUTH evidence so Automatic mode can try another
         # scanner. Only a successful encrypted handshake promotes a source to
         # real affinity.
         self._ble_source_hint: str | None = (
-            ble_source_hint if ble_source_affinity is None else None
+            scanner_source(ble_source_hint, address) if self._ble_source_affinity is None else None
         )
         self._source_migration_pending = bool(source_migration_pending)
         self._last_connected_source: str | None = None
@@ -408,6 +417,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         self._connect_lock = asyncio.Lock()
         self._write_lock = asyncio.Lock()
         self._brew_lock = asyncio.Lock()
+        self.pictures = PictureTransfer(self)
         self._status: MachineStatus | None = None
         self._last_valid_status_at: float | None = None
         self._status_connection = None
@@ -430,6 +440,8 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         self._poll_task: asyncio.Task | None = None
         self._post_connect_task: asyncio.Task | None = None
         self._reconnect_task: asyncio.Task | None = None
+        self._retired_client: BleakClient | None = None
+        self._notify_token: object | None = None
         self._reconnect_event = asyncio.Event()
         self._auto_reconnect = True
         self._disconnecting = False
@@ -620,7 +632,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
 
     def record_ble_sighting(self, source: str, observed_at: float) -> None:
         """Remember a scanner observation without changing the connection or waking a retry."""
-        if source:
+        if scanner_source(source, self._address):
             self._seen_sources[source] = max(observed_at, self._seen_sources.get(source, 0.0))
 
     def set_ble_source_affinity(self, source: str | None) -> None:
@@ -630,6 +642,8 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         connect cycle freezes whichever BLEDevice/source it starts with; the
         first successful encrypted handshake then becomes the affinity source.
         """
+        if source is not None and scanner_source(source, self._address) is None:
+            return
         if _norm_ble_source(source) == _norm_ble_source(self._ble_source_affinity):
             self._ble_source_affinity = source
             return
@@ -939,6 +953,10 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
                 raw_source = details.get("source")
                 if raw_source:
                     source = str(raw_source)
+        if source is not None:
+            source = scanner_source(source, self._address)
+            if source is None:
+                return False
         if source and advertisement:
             timestamp = time.time() if observed_at is None else observed_at
             self.record_ble_sighting(source, timestamp)
@@ -1115,6 +1133,9 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         self._stop_easy_clean()
         self._connected = False
         self._client = None
+        self._notify_token = None
+        self._retired_client = client
+        self.pictures.cancel()
         for cb in self._connection_callbacks:
             try:
                 cb(False)
@@ -1218,7 +1239,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         # different BLE central mid-pairing. Bonded devices must never roam
         # between centrals inside one authentication attempt.
         ble_device = self._connect_cycle_device or self._ble_device
-        source = self._connect_cycle_source or self._ble_device_source
+        source = self._connect_cycle_source if self._connect_cycle_device is not None else self._ble_device_source
         if ble_device is None:
             # establish_connection() requires a real BLEDevice. Without one,
             # raise — the reconnect loop will wait for an advertisement
@@ -1312,8 +1333,10 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         """
         protocol = self._protocol
 
+        token = self._notify_token = object()
+
         def notify(sender: int, data: bytearray) -> None:
-            if self._client is client and self._protocol is protocol:
+            if self._notify_token is token and self._client is client and self._protocol is protocol:
                 self._on_notification(sender, data)
 
         try:
@@ -1390,6 +1413,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
 
         Returns True on success, False on failure (cleans up client).
         """
+        await self._release_retired_client()
         trace = self._protocol.debug_trace
         self._protocol.debug_trace = None
         self._protocol = MelittaProtocol(frame_timeout=self._frame_timeout, brand=self._brand)
@@ -1537,8 +1561,22 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
             return False
         return self.bond.allow_unpair(current_cycle_auth=self._auth_fail_seen)
 
+    async def _release_retired_client(self) -> None:
+        """Finish backend cleanup after a remote link loss before subscribing again."""
+        retired = self._retired_client
+        if retired is None or retired is self._client:
+            return
+        try:
+            async with asyncio.timeout(self._ble_connect_timeout):
+                await retired.disconnect()
+        except (BleakError, OSError):
+            _LOGGER.debug("Could not release previous BLE link", exc_info=True)
+        if self._retired_client is retired:
+            self._retired_client = None
+
     async def _safe_disconnect(self) -> None:
         """Disconnect current client, suppressing errors."""
+        self.pictures.cancel()
         client = self._client
         self._stop_easy_clean()
         self._client = None
@@ -1699,6 +1737,11 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         if self._connected and self._client and self._client.is_connected:
             return True
 
+        # Capture even an unknown source before any await. The advertisement cache
+        # can switch to a different scanner while the handshake is in flight.
+        initial_source = self._connect_cycle_source
+        if initial_source is None and self._connect_cycle_device is None:
+            initial_source = self._ble_device_source
         self._ble_link_seen = False
         self._auth_fail_seen = False
         self._last_failure_class = None
@@ -1861,6 +1904,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
                 self._paired = True
 
             self._connected = True
+            self.pictures.new_session()
             self._last_handshake_at = time.time()
             # Connect succeeded — reset the failure counter so the next outage
             # gets a fresh threshold instead of immediately triggering repair.
@@ -1880,12 +1924,13 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
             # mode the first success becomes the affinity source; in manual
             # mode the callback still persists the successful source so a
             # later switch back to Automatic keeps the migrated bond owner.
-            connected_source = self._connect_cycle_source or self._ble_device_source
             scanner = getattr(self._client, "_connected_scanner", None)
-            active_source = getattr(scanner, "source", None)
-            self._last_connected_source = (
-                active_source if isinstance(active_source, str) else connected_source
-            )
+            # Never learn an advertisement that arrived during this connection.
+            # Pinned links have already verified the connected scanner.
+            connected_source = scanner_source(
+                getattr(scanner, "source", None), self._address,
+            ) or scanner_source(initial_source, self._address)
+            self._last_connected_source = connected_source
             if connected_source:
                 self._source_migration_pending = False
                 if self._ble_source_affinity is None:
@@ -2283,6 +2328,9 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         """Stop background work and close the machine connection."""
         self._auto_reconnect = False
         self._disconnecting = True
+        await self.pictures.shutdown()
+        self._notify_token = None
+        await self._release_retired_client()
         was_connected = self._connected
         self._connected = False
         if was_connected:

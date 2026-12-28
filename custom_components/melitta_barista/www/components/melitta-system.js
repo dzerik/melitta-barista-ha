@@ -36,12 +36,21 @@ class MelittaSystem extends LitElement {
 
   _t(key, params) { return t(key, this.lang || "en", params); }
 
+  get _display() {
+    return this.hass?.user?.is_admin && this.contract?.capabilities?.flying_picture;
+  }
+
+  get _active() {
+    return this._sub === "picture" && !this._display ? "status" : this._sub;
+  }
+
   _renderSubtabs() {
+    const tabs = this._display ? [...SUBTABS, "picture"] : SUBTABS;
     return html`
       <nav class="subtabs">
-        ${SUBTABS.map((id) => html`
+        ${tabs.map((id) => html`
           <button
-            class=${this._sub === id ? "active" : ""}
+            class=${this._active === id ? "active" : ""}
             @click=${() => { this._sub = id; }}
           >${this._t(`system.subtabs.${id}`)}</button>
         `)}
@@ -51,7 +60,10 @@ class MelittaSystem extends LitElement {
 
   _renderActive() {
     const props = { hass: this.hass, entryId: this.entryId, lang: this.lang };
-    switch (this._sub) {
+    switch (this._active) {
+      case "picture":
+        return html`<melitta-picture .hass=${props.hass} .entryId=${props.entryId}
+          .lang=${props.lang} .display=${this._display}></melitta-picture>`;
       case "status":
         return html`<melitta-status .hass=${props.hass} .entryId=${props.entryId} .lang=${props.lang} .serverStrings=${this.serverStrings}></melitta-status>`;
       case "maintenance":

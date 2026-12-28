@@ -1,3 +1,24 @@
+upload_flying_picture:
+  name: Send to machine · Flying Picture
+  description: Replace the lock screen image on one ready machine using a local media file.
+  fields:
+    entry_id:
+      name: Coffee machine
+      required: true
+      selector:
+        config_entry:
+          integration: melitta_barista
+    image:
+      name: Image in a local media folder
+      description: Absolute path or local media-source URI for a JPEG, PNG or WebP up to 12 MiB.
+      required: true
+      selector:
+        media:
+          accept:
+            - image/jpeg
+            - image/png
+            - image/webp
+
 refresh_recipes:
   name: Refresh Recipes
   description: Read base and profile recipes from the connected machine. Failed reads keep cached recipes. Partial results report fresh versus expected counts; concurrent calls share one refresh.

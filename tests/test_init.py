@@ -186,7 +186,7 @@ async def test_bluez_bootstrap_is_hint_until_encrypted_source_is_learned(
     mock_entry.add_to_hass(hass)
     with (
         patch(
-            "homeassistant.helpers.storage.Store",
+            "custom_components.melitta_barista.Store",
             side_effect=[source_store, bond_store],
         ),
         patch(
@@ -250,7 +250,7 @@ async def test_bluez_bootstrap_timeout_continues_in_automatic_mode(
     mock_entry.add_to_hass(hass)
     with (
         patch(
-            "homeassistant.helpers.storage.Store",
+            "custom_components.melitta_barista.Store",
             side_effect=[source_store, bond_store],
         ),
         patch(
@@ -1879,3 +1879,53 @@ async def test_easy_clean_opt_out_revokes_before_reload(
     with patch.object(hass.config_entries, "async_reload", side_effect=reload_entry) as reload:
         await _async_update_listener(hass, mock_entry, configured=configured)
         reload.assert_awaited_once()
+
+
+@pytest.mark.parametrize("configured", [None, "22:33:44:55:66:77"])
+async def test_peer_address_cannot_own_its_own_bond(hass, mock_entry, configured):
+    """Restart from a corrupt automatic hint without erasing any real bond."""
+    from custom_components.melitta_barista.const import CONF_BLUETOOTH_SOURCE
+
+    bad = MOCK_ADDRESS.lower().replace(":", "-")
+    proxy = "11:22:33:44:55:66"
+    client = _mock_client()
+    store = MagicMock()
+    store.async_load = AsyncMock(return_value={"bonded_source": bad})
+    bonds = MagicMock()
+    bonds.async_load = AsyncMock(return_value=None)
+    mock_entry.add_to_hass(hass)
+    if configured:
+        hass.config_entries.async_update_entry(mock_entry, options={CONF_BLUETOOTH_SOURCE: configured})
+    with (
+        patch("custom_components.melitta_barista.Store", side_effect=[store, bonds]),
+        patch("custom_components.melitta_barista.MelittaBleClient", return_value=client) as ctor,
+        patch("custom_components.melitta_barista.ble_agent.async_get_paired_adapter_source", new=AsyncMock(return_value=None)),
+        patch("custom_components.melitta_barista.bluetooth.async_register_callback", return_value=lambda: None),
+        patch("custom_components.melitta_barista.sommelier_api._async_get_db", new=AsyncMock(return_value=None)),
+    ):
+        assert await hass.config_entries.async_setup(mock_entry.entry_id)
+        await hass.async_block_till_done()
+    assert ctor.call_args.kwargs["ble_source_affinity"] == configured
+    learned = client.set_source_learned_callback.call_args.args[0]
+    learned(bad)
+    store.async_delay_save.assert_not_called()
+    learned(configured or proxy)
+    store.async_delay_save.assert_called_once()
+    assert store.async_delay_save.call_args.args[0]()["bonded_source"] == (configured or proxy)
+
+
+def test_scanner_device_lookup_prefers_identity_over_shared_details():
+    from bleak.backends.device import BLEDevice
+    from custom_components.melitta_barista import _source_for_ble_device
+
+    details = {"source": MOCK_ADDRESS}
+    device = BLEDevice(MOCK_ADDRESS, "machine", details)
+    a, b = MagicMock(), MagicMock()
+    a.ble_device = BLEDevice(MOCK_ADDRESS, "machine", details)
+    b.ble_device = device
+    a.scanner.source = "11:22:33:44:55:66"
+    b.scanner.source = "22:33:44:55:66:77"
+    with patch("custom_components.melitta_barista.bluetooth.async_scanner_devices_by_address", return_value=[a, b]):
+        assert _source_for_ble_device(None, MOCK_ADDRESS, device) == b.scanner.source
+        detached = BLEDevice(MOCK_ADDRESS, "machine", details)
+        assert _source_for_ble_device(None, MOCK_ADDRESS, detached) is None

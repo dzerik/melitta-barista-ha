@@ -33,6 +33,7 @@ from .coffee_platform.domain import (
 )
 from .brands.nivona._options import nivona_number_range, option_tokens
 from .milk_mode import MILK_MODES
+from .picture_image import picture_descriptor
 from .const import (
     AROMA_MAP,
     BLEND_MAP,
@@ -396,6 +397,7 @@ def compute_contract_fingerprint(client: Any) -> str | None:
     verified = getattr(caps, "verified_maintenance_processes", None)
     payload = {
         "integration_version": _integration_version(client),
+        "flying_picture": picture_descriptor(client),
         "brand": brand.brand_slug,
         "family_key": caps.family_key,
         "model_name": caps.model_name,
@@ -506,6 +508,7 @@ def build_capabilities_block(client: Any) -> dict[str, Any]:
         "supports_factory_reset": caps.supports_factory_reset,
         "supports_brew_overrides": caps.supports_brew_overrides,
         "supports_freestyle": "HJ" in brand.supported_extensions,
+        **({"flying_picture": display} if (display := picture_descriptor(client)) else {}),
         "my_coffee_slots": caps.my_coffee_slots,
         "strength_levels": caps.strength_levels,
         "has_aroma_balance": caps.has_aroma_balance,

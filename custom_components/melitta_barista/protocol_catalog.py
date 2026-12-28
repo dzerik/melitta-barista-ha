@@ -83,10 +83,16 @@ class _Stat(_Row):
     entity_key: str | None = None
 
 
+class _StatLabel(_Row):
+    key: str
+    title: str
+
+
 class _Family(_Row):
     settings: dict[_RegisterId, _Setting]
     statistics: list[str]
     extra_statistics: dict[str, str] = Field(default_factory=dict)
+    statistic_labels: dict[str, dict[_RegisterId, _StatLabel]] = Field(default_factory=dict)
     exclude_settings: dict[str, list[_RegisterId]] = Field(default_factory=dict)
 
 
@@ -169,6 +175,13 @@ class _Catalog(_Row):
                     if not stats or seen.intersection(stats):
                         raise ValueError(f"Missing or conflicting statistics for {name}/{group}")
                     seen.update(stats)
+            for model, labels in family.statistic_labels.items():
+                groups = list(family.statistics)
+                if model in family.extra_statistics:
+                    groups.append(family.extra_statistics[model])
+                registers = {reg for group in groups for reg in self.nivona.statistics[group]}
+                if not set(labels) <= registers:
+                    raise ValueError(f"Unknown statistic label target for {name}/{model}")
 
 
 def _load(text: str) -> _Catalog:
@@ -197,10 +210,18 @@ def nivona_registers(family: str, model: str | None = None) -> tuple[
         for reg, row in profile.settings.items()
     )
     groups = list(profile.statistics)
-    if model is not None:
+    if model in profile.extra_statistics:
         groups.append(profile.extra_statistics[model])
+    labels = profile.statistic_labels.get(model or "", {})
+
+    def descriptor(reg: int, row: _Stat) -> StatDescriptor:
+        fields = row.model_dump()
+        if label := labels.get(reg):
+            fields.update(key=label.key, title=label.title, entity_key=row.entity_key or row.key)
+        return StatDescriptor(reg, **fields)
+
     stats = tuple(
-        StatDescriptor(reg, **row.model_dump())
+        descriptor(reg, row)
         for group in groups
         for reg, row in CATALOG.nivona.statistics[group].items()
     )

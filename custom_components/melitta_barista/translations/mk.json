@@ -315,6 +315,9 @@
       "filter_percent": {
         "name": "Напредок на филтерот"
       },
+      "filter_status": {
+        "name": "Состојба на филтерот (HR 641)"
+      },
       "filter_warning": {
         "name": "Предупредување за филтерот"
       },
@@ -633,6 +636,18 @@
     }
   },
   "services": {
+    "upload_flying_picture": {
+      "name": "Испрати до апаратот · Flying Picture",
+      "description": "Слика во локалната папка за медиуми (JPEG, PNG, WebP · 12 MiB)",
+      "fields": {
+        "entry_id": {
+          "name": "Апарат за кафе"
+        },
+        "image": {
+          "name": "Слика во локалната папка за медиуми"
+        }
+      }
+    },
     "sync_clock": {
       "name": "Синхронизирај го часовникот на апаратот",
       "description": "Го испраќа тековното локално време на Home Assistant до RTC часовникот на апаратот."

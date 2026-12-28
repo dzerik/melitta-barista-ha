@@ -163,3 +163,21 @@ def test_timer_preview_and_incoming_reply_agree(firmware, label):
         with pytest.raises(ValueError, match="invalid_value"):
             active.preview("admin", "write_setting", "setting:13", 5)
     client._client.write_gatt_char.assert_not_called()
+
+
+def test_nicr795_filter_flag_keeps_identity_and_raw_value():
+    brand = get_profile("nivona")
+    for model in ("795", "796", "960"):
+        caps = brand.capabilities_for_dis_model({"model": f"NICR {model}"})
+        flag = next(row for row in caps.stats if row.stat_id == 641)
+        assert flag.key == ("filter_status" if model == "795" else "filter_warning")
+        assert (flag.entity_key or flag.key) == "filter_warning"
+        assert flag.unit is None and flag.value_mask is None
+        assert flag.is_diagnostic
+
+
+def test_reject_statistic_label_for_non_statistic():
+    source = Path(protocol_catalog.__file__).with_suffix(".yaml").read_text(encoding="utf-8")
+    assert "641: {key: filter_status," in source
+    with pytest.raises(ValueError):
+        protocol_catalog._load(source.replace("641: {key: filter_status,", "104: {key: filter_status,"))

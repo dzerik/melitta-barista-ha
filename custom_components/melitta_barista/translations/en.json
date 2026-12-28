@@ -315,6 +315,9 @@
       "filter_percent": {
         "name": "Filter progress"
       },
+      "filter_status": {
+        "name": "Filter status (HR 641)"
+      },
       "filter_warning": {
         "name": "Filter warning"
       },
@@ -642,6 +645,18 @@
     }
   },
   "services": {
+    "upload_flying_picture": {
+      "name": "Send to machine · Flying Picture",
+      "description": "Image in a local media folder (JPEG, PNG, WebP · 12 MiB)",
+      "fields": {
+        "entry_id": {
+          "name": "Coffee machine"
+        },
+        "image": {
+          "name": "Image in a local media folder"
+        }
+      }
+    },
     "sync_clock": {
       "name": "Sync machine clock",
       "description": "Push Home Assistant's current local time to the machine RTC."

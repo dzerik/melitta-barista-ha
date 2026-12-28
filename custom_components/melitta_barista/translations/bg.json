@@ -315,6 +315,9 @@
       "filter_percent": {
         "name": "Напредък на филтъра"
       },
+      "filter_status": {
+        "name": "Състояние на филтъра (HR 641)"
+      },
       "filter_warning": {
         "name": "Предупреждение за филтъра"
       },
@@ -633,6 +636,18 @@
     }
   },
   "services": {
+    "upload_flying_picture": {
+      "name": "Изпрати към машината · Flying Picture",
+      "description": "Снимка в локална медийна папка (JPEG, PNG, WebP · 12 MiB)",
+      "fields": {
+        "entry_id": {
+          "name": "Кафемашина"
+        },
+        "image": {
+          "name": "Снимка в локална медийна папка"
+        }
+      }
+    },
     "sync_clock": {
       "name": "Синхронизиране на часовника на машината",
       "description": "Изпраща текущото местно време на Home Assistant към часовника (RTC) на машината."

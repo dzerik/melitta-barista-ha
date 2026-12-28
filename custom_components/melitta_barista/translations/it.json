@@ -315,6 +315,9 @@
       "filter_percent": {
         "name": "Avanzamento del filtro"
       },
+      "filter_status": {
+        "name": "Stato del filtro (HR 641)"
+      },
       "filter_warning": {
         "name": "Avviso del filtro"
       },
@@ -633,6 +636,18 @@
     }
   },
   "services": {
+    "upload_flying_picture": {
+      "name": "Invia alla macchina · Flying Picture",
+      "description": "Immagine nella cartella multimediale locale (JPEG, PNG, WebP · 12 MiB)",
+      "fields": {
+        "entry_id": {
+          "name": "Macchina da caffè"
+        },
+        "image": {
+          "name": "Immagine nella cartella multimediale locale"
+        }
+      }
+    },
     "sync_clock": {
       "name": "Sincronizza l'orologio della macchina",
       "description": "Invia all'orologio RTC della macchina l'ora locale attuale di Home Assistant."

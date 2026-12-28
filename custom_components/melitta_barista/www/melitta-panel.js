@@ -33,6 +33,7 @@ await Promise.all([
   import(`./components/ui/melitta-drink-icon.js${_q}`),
   import(`./components/melitta-settings.js${_q}`),
   import(`./components/melitta-system.js${_q}`),
+  import(`./components/melitta-picture.js${_q}`),
 ]);
 
 import { LitElement, html, css } from "./lit-base.js";

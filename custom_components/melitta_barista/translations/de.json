@@ -315,6 +315,9 @@
       "filter_percent": {
         "name": "Filterfortschritt"
       },
+      "filter_status": {
+        "name": "Filterstatus (HR 641)"
+      },
       "filter_warning": {
         "name": "Filterwarnung"
       },
@@ -633,6 +636,18 @@
     }
   },
   "services": {
+    "upload_flying_picture": {
+      "name": "An Maschine senden · Flying Picture",
+      "description": "Bild im lokalen Medienordner (JPEG, PNG, WebP · 12 MiB)",
+      "fields": {
+        "entry_id": {
+          "name": "Kaffeemaschine"
+        },
+        "image": {
+          "name": "Bild im lokalen Medienordner"
+        }
+      }
+    },
     "sync_clock": {
       "name": "Maschinenuhr synchronisieren",
       "description": "Überträgt die aktuelle Ortszeit von Home Assistant an die Echtzeituhr der Maschine."

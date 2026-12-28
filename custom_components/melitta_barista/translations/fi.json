@@ -315,6 +315,9 @@
       "filter_percent": {
         "name": "Suodattimen käyttöaste"
       },
+      "filter_status": {
+        "name": "Suodattimen tila (HR 641)"
+      },
       "filter_warning": {
         "name": "Suodatinvaroitus"
       },
@@ -633,6 +636,18 @@
     }
   },
   "services": {
+    "upload_flying_picture": {
+      "name": "Lähetä keittimeen · Flying Picture",
+      "description": "Kuva paikallisessa mediakansiossa (JPEG, PNG, WebP · 12 MiB)",
+      "fields": {
+        "entry_id": {
+          "name": "Kahvinkeitin"
+        },
+        "image": {
+          "name": "Kuva paikallisessa mediakansiossa"
+        }
+      }
+    },
     "sync_clock": {
       "name": "Synkronoi koneen kello",
       "description": "Lähettää Home Assistantin nykyisen paikallisajan koneen reaaliaikakelloon."

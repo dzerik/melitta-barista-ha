@@ -26,7 +26,7 @@ MAX_FRAME = 256
 MAX_IMPORT = 256 * 1024
 _FORMAT = "ble-debug-trace"
 _PROFILES = ("melitta", "nivona")
-_NIVONA_MODEL_VARIANTS = ("660", "758", "778", "795")
+_NIVONA_MODEL_VARIANTS = ("660", "758", "778", "795", "960")
 _PROTECTED = (b"HU", b"HA", b"HB", b"HL")
 _CORRELATIONS = ("request", "possible_response", "unsolicited_or_late")
 
@@ -56,7 +56,7 @@ def _variant(caps: MachineCapabilities | None) -> str | None:
         return "778"
     if caps.family_key == "700" and not any(s.setting_id == 106 for s in caps.settings):
         return "758"
-    if caps.status_profile_key in ("legacy-660", "ef253-795"):
+    if caps.status_profile_key in ("legacy-660", "ef253-795", "ef698-960"):
         return caps.status_profile_key[-3:]
     return caps.family_key
 

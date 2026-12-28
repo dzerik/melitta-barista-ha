@@ -7,6 +7,7 @@ import logging
 import os
 import struct
 import time
+from contextlib import asynccontextmanager
 from collections import deque
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
@@ -277,6 +278,10 @@ class EugsterProtocol:
         # challenge.
         self._pending_challenge: bytes | None = None
         self._recv_buffer = bytearray()
+        self._fanout = 1
+        self._fragment = b""
+        self._copies_due = 0
+        self._fragment_time = 0.0
         self._frame_start_time: float = 0.0
         self._frame_futures: dict[str, asyncio.Future] = {}
         self._frame_response_ids: dict[str, int] = {}
@@ -286,6 +291,7 @@ class EugsterProtocol:
         self._last_status_monotonic: float | None = None
         self._on_status: Callable[[MachineStatus], None] | None = None
         self._lock = asyncio.Lock()
+        self._transfer_owner: asyncio.Task | None = None
         self._handshake_done = asyncio.Event()
         self._frame_timeout = frame_timeout
         # Decoded-frame ring buffer for diagnostics (post-RC4 payloads).
@@ -365,8 +371,44 @@ class EugsterProtocol:
         """Split data into BLE MTU-sized chunks."""
         return [data[i:i + BLE_MTU] for i in range(0, len(data), BLE_MTU)]
 
+    def _repeated_fragment(self, data: bytes) -> bool:
+        """Recover from fan-out on a pending multi-notification read (#101).
+
+        Count consecutive copies of the *header* before skipping that many
+        echoes of each continuation. Equal consecutive payload chunks can be
+        legitimate. Never coalesce standalone notifications or write ACKs.
+        """
+        now = time.monotonic()
+        if self._copies_due and data == self._fragment and now - self._fragment_time < 0.05:
+            self._copies_due -= 1
+            return True
+        self._copies_due = 0
+        if not self._recv_buffer or now - self._frame_start_time > 1:
+            self._fanout = 1
+            self._fragment = b""
+            if len(data) == BLE_MTU and data[:3] in (b"SHC", b"SHL", b"SHA"):
+                if data[1:3].decode("ascii") in self._frame_futures:
+                    self._fragment = data
+                    self._fragment_time = now
+            return False
+        if not self._fragment:
+            return False
+        if (len(self._recv_buffer) == BLE_MTU and data == self._fragment
+                and now - self._fragment_time < 0.05):
+            self._fanout += 1
+            return True
+        if self._fanout == 1:
+            self._fragment = b""
+            return False
+        self._fragment = data
+        self._fragment_time = now
+        self._copies_due = self._fanout - 1
+        return False
+
     def on_ble_data(self, data: bytes) -> list[tuple[str, bytes]]:
         """Dispatch the stream and return verified replies completed by this notification."""
+        if self._repeated_fragment(data):
+            return []
         _LOGGER.debug("BLE RX [%d]: %s", len(data), data.hex())
         return [reply for byte in data if (reply := self._process_byte(byte)) is not None]
 
@@ -669,6 +711,21 @@ class EugsterProtocol:
         """A machine action needs a new, full HX after its acknowledgement or timeout."""
         return self._last_action_ack is not None
 
+    @asynccontextmanager
+    async def exclusive_transfer(self):
+        """Reserve this session between blocks, waiting for the current exchange."""
+        async with self._lock:
+            if self._transfer_owner is not None:
+                raise CommandAborted("Transfer in progress")
+            self._transfer_owner = asyncio.current_task()
+        try:
+            yield
+        finally:
+            self._transfer_owner = None
+
+    def _reserved_elsewhere(self) -> bool:
+        return self._transfer_owner is not None and self._transfer_owner is not asyncio.current_task()
+
     async def send_and_wait_ack(
         self,
         command: str,
@@ -676,15 +733,21 @@ class EugsterProtocol:
         write_func: Callable[[bytes], Awaitable[None]],
         retries: int = 2,
         *, send_guard: Callable[[], bool] | None = None, raise_on_timeout: bool = False,
-        changes_process: bool = False,
+        changes_process: bool = False, timeout: float | None = None,
     ) -> bool:
-        """Send a write command, checking any guard inside the lock on every attempt."""
+        """Send a guarded write and wait for its acknowledgement.
+
+        HE can trigger a physical action even if the acknowledgement is lost.
+        Limit it to one attempt regardless of the caller's retry budget.
+        """
+        if command == CMD_START_PROCESS:
+            retries = min(retries, 1)
         frame = self.build_frame(command, payload)
         chunks = self.chunk_for_ble(frame)
 
         for attempt in range(retries):
             async with self._lock:
-                if send_guard is not None and not send_guard():
+                if self._reserved_elsewhere() or (send_guard is not None and not send_guard()):
                     return False
                 loop = asyncio.get_running_loop()
                 self._ack_future = loop.create_future()
@@ -695,7 +758,8 @@ class EugsterProtocol:
 
                 try:
                     await self._write_application_frame(command, payload, chunks, write_func)
-                    return await asyncio.wait_for(self._ack_future, timeout=self._frame_timeout)
+                    ack_timeout = self._frame_timeout if timeout is None else timeout
+                    return await asyncio.wait_for(self._ack_future, timeout=ack_timeout)
                 except CommandAborted:
                     return False
                 except asyncio.TimeoutError:
@@ -744,6 +808,8 @@ class EugsterProtocol:
         effective_timeout = timeout if timeout is not None else self._frame_timeout
         request = command if expected_id is None else f"{command} id={expected_id}"
         async with self._lock:
+            if self._reserved_elsewhere():
+                return None
             loop = asyncio.get_running_loop()
             future = loop.create_future()
             self._frame_futures[command] = future
@@ -908,11 +974,11 @@ class EugsterProtocol:
         return await self.send_and_wait_ack(CMD_WRITE_RECIPE, bytes(payload), write_func)
 
     async def start_process(
-        self, write_func, process_value: int, *, two_cups: bool = False, retries: int = 2,
+        self, write_func, process_value: int, *, two_cups: bool = False, retries: int = 1,
     ) -> bool:
-        """Start process via HE command.
+        """Start a process once. A missing ACK leaves the outcome unknown.
 
-        Use one attempt when an ambiguous start must not be repeated.
+        The retries argument is retained for compatibility and capped at one.
         Layout: process_value(2) + fixed(2) + zeros(4) + two_cups_flag(2) + zeros(8) = 18 bytes.
         two_cups flag at he_data offset 6 tells the machine to brew twice.
         """

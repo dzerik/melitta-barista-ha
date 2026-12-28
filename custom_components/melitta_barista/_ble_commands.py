@@ -746,6 +746,8 @@ class BleCommandsMixin(_MixinBase):
         `_note_ha_cancel` covers the normal case, where the detector already
         holds its captured copy of the record and the stage is empty.
         """
+        if self.status is not None and not self.status.cancel_allowed:
+            return False
         if process == MachineProcess.EASY_CLEAN:
             self._easy_clean_run = None
         if not self.connected:

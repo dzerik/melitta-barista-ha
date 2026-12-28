@@ -315,6 +315,9 @@
       "filter_percent": {
         "name": "Filtra maiņas norise"
       },
+      "filter_status": {
+        "name": "Filtra statuss (HR 641)"
+      },
       "filter_warning": {
         "name": "Filtra brīdinājums"
       },
@@ -633,6 +636,18 @@
     }
   },
   "services": {
+    "upload_flying_picture": {
+      "name": "Nosūtīt uz automātu · Flying Picture",
+      "description": "Attēls vietējā multivides mapē (JPEG, PNG, WebP · 12 MiB)",
+      "fields": {
+        "entry_id": {
+          "name": "Kafijas automāts"
+        },
+        "image": {
+          "name": "Attēls vietējā multivides mapē"
+        }
+      }
+    },
     "sync_clock": {
       "name": "Sinhronizēt automāta pulksteni",
       "description": "Nosūtīt automāta reāllaika pulkstenim (RTC) Home Assistant pašreizējo vietējo laiku."

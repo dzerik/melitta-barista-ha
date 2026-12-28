@@ -4,6 +4,16 @@ All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
 ## [Unreleased]
 
+## [0.100.0b1] — 2026-12-28
+
+- Add experimental Flying Picture uploads for selected Nivona displays. Administrators can crop and send a picture from the panel or select a local media file in a Home Assistant automation. Track progress, cancel between blocks and distinguish delivery from display activation (#99).
+- Release the previous Bluetooth client after a link loss and recover fragmented reads from duplicated notifications on reconnect (#101).
+- Send each HE machine action only once. If the acknowledgement is lost, the integration no longer repeats a drink, maintenance start or administrative command (#95).
+- Ignore a saved Bluetooth adapter ID that matches the machine itself. Resolve ambiguous cached devices by scanner identity and protect the bond owner against advertisements received during connection (#96).
+- Show NICR 660 and 960 brew unit cleaning and NICR 795 filter rinse without claiming successful completion. Keep the 795 filter flag neutral and preserve existing entity IDs and readings (#59, #97).
+- Decode NICR 960 startup, rinsing, shutdown and cancellation of a drink. Preserve the existing timer codes (#72).
+- Disable cancellation on observation-only Nivona models and during passive maintenance. Distinguish the brew unit rinse from a milk system rinse in all 29 panel languages (#90).
+
 ## [0.99.0] — 2026-12-24
 
 - Recognize Melitta Easy Clean confirmations and expose them through the prompt sensor, events and announcements. Localize the prompt and the milk system rinse description in all 29 languages (#98).

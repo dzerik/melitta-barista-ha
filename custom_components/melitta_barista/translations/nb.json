@@ -315,6 +315,9 @@
       "filter_percent": {
         "name": "Fremdrift for filter"
       },
+      "filter_status": {
+        "name": "Filterstatus (HR 641)"
+      },
       "filter_warning": {
         "name": "Varsel om filter"
       },
@@ -633,6 +636,18 @@
     }
   },
   "services": {
+    "upload_flying_picture": {
+      "name": "Send til maskinen · Flying Picture",
+      "description": "Bilde i lokal mediemappe (JPEG, PNG, WebP · 12 MiB)",
+      "fields": {
+        "entry_id": {
+          "name": "Kaffemaskin"
+        },
+        "image": {
+          "name": "Bilde i lokal mediemappe"
+        }
+      }
+    },
     "sync_clock": {
       "name": "Synkroniser maskinklokken",
       "description": "Sender Home Assistants gjeldende lokale tid til maskinens klokke (RTC)."
