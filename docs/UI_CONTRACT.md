@@ -296,6 +296,7 @@ interface UiContractResponse {
     supports_factory_reset: boolean;
     supports_brew_overrides: boolean;
     supports_freestyle: boolean;       // derived: "HJ" in profile.supported_extensions
+    supports_favorites: boolean;       // derived: "HC" and a recognized Melitta model
     my_coffee_slots: number;           // 0 = no MyCoffee
     strength_levels: number;           // 3 or 5
     has_aroma_balance: boolean;
@@ -471,6 +472,12 @@ Rules:
   commands — server re-validates anyway.
 * `supports_freestyle`: `"HJ" in profile.supported_extensions` — Melitta `true`,
   Nivona `false` today. Gates the freestyle section without entity-probing.
+* `supports_favorites`: `"HC" in profile.supported_extensions` and the machine
+  type is a recognized Barista T or TS. Nivona is `false` today. Clients treat
+  a missing flag as `false` and hide the feature. Gates the favorites commands
+  (see "Favorites" below); without it every favorites command answers
+  `unsupported`, or `client_not_ready` while the machine type is unknown. The
+  flag turns `true` with a new `contract_fingerprint` once the type is read.
 * `tolerated_brew_manipulations`: the static field is `tuple[int, ...]`
   (`domain.py`). Serialization rule: each int is mapped via
   `Manipulation(value).name`; ints without an enum member are **omitted** from
@@ -595,6 +602,7 @@ Client rendering contract:
     "supports_factory_reset": false,
     "supports_brew_overrides": false,
     "supports_freestyle": true,
+    "supports_favorites": true,
     "my_coffee_slots": 8,
     "strength_levels": 5,
     "has_aroma_balance": true,
@@ -720,6 +728,7 @@ worked example).
     "supports_factory_reset": true,
     "supports_brew_overrides": true,
     "supports_freestyle": false,
+    "supports_favorites": false,
     "my_coffee_slots": 4,
     "strength_levels": 3,
     "has_aroma_balance": true,
@@ -3180,6 +3189,13 @@ excluded `directkey_drinks` attribute with the same descriptors, keyed by profil
 slot then category token. It is `{}` before the cache is populated. This does
 not add keys inside frozen `directkey_recipes` and needs no extra BLE requests.
 
+A second recorder-excluded attribute, `directkey_blends`, reports the bean
+selection of each slot with the same keys: `{"c1": <blend>, "c2": <blend>}`.
+Values are the blend tokens of §3.3 or `null` for the machine-default hopper,
+which a recipe component or favorite snapshot expresses by omitting `blend`.
+If the attribute is absent (older integration), the bean selection is unknown
+and must not be compared.
+
 Clients prefer `recipes.name.<name_key>` for the title, then descriptor `name`.
 They retain the old category label if metadata is absent, null or malformed.
 Data is scoped to each profile/category; refresh, metadata removal and locale
@@ -3840,3 +3856,57 @@ with operation `HC`, slot ID in `value`, and `recipe_type`. Trace downloads
 omit raw recipe payloads. No recipe write or replay operation is available.
 
 A snapshot labels a successful raw read as `ble`. A cached HA state carries its existing timestamp and a null raw value. A failed read without a cached value is `missing`. The panel compares samples by field and an opaque machine comparison handle. A reconnect to the same entry and model can retain earlier snapshots. The handle is omitted from exported JSON. BLE capture observes selected application messages. It does not expose a general-purpose radio capture or a replay transport. A confirmed setting write can be acknowledged without a matching read-back. After an uncertain outcome an operator can request a new read.
+
+## Favorites
+
+The recipe select exposes the numeric factory slot as `recipes[option].recipe_id`. Use this ID for favorite identity and comparison. When reading older installations that omit it, clients may fall back to matching the contract name. A confirmed recipe read during brew preparation updates the respective base or profile cache. `refresh_snapshot` copies the latest cached composition without a second machine request.
+
+Each machine keeps one ordered list of up to 8 favorites, shared by every user of the dashboard. A favorite remembers where it came from and a snapshot of the recipe values taken when it was added.
+
+**Capability.** Favorites need a machine on which both source kinds can be resolved: a brand with the `HC` extension and a recognized machine type (Barista T or Barista TS). `HC` alone is not enough, because the number of profiles and the recipe set depend on the model. Other machines answer every favorites command, including `list` and `subscribe`, with the error `unsupported`. A Melitta that has not reported its type yet, typically in the first seconds after Home Assistant starts, answers `client_not_ready` instead. That error is temporary: clients should retry with a growing delay.
+
+**Source.** `{"kind": "directkey", "profile": <slot>, "category": <token>}` with a token from `espresso`, `cafe_creme`, `cappuccino`, `latte_macchiato`, `milk_froth`, `milk`, `water`, or `{"kind": "recipe", "recipe_type": <int>}` where `recipe_type` is the recipe ID minus 200. Profile slots run from 0 (My Coffee) to 4 on the Barista T and to 8 on the Barista TS. The same source cannot be added twice. Selecting a favorite never changes the profile chosen in Home Assistant.
+
+All commands take an explicit `entry_id`. There is no scope parameter. `add` requires the key `source`; without it the request fails the schema with `invalid_format`. Any malformed value, including `null` or a list, answers `unsupported`, once access and the machine type have been checked (`unauthorized` and `client_not_ready` come first).
+
+**Permissions.** No command needs administrator rights, but an `entry_id` alone grants no access. The server checks the user's entity permissions on all enabled entities of that machine: `list` and `subscribe` need read access, every other command needs control access. Without it, and for an unknown `entry_id`, a non-administrator gets `unauthorized`. An open subscription stops delivering events while read access is missing.
+
+| Command | Additional request data | Result |
+| --- | --- | --- |
+| `melitta_barista/favorites/subscribe` | None | Empty result, then an event with the current list and one more after every change, reload or reconnect |
+| `melitta_barista/favorites/list` | None | `payload` |
+| `melitta_barista/favorites/add` | `source` | `{favorite, revision}` |
+| `melitta_barista/favorites/remove` | `favorite_id` | `{revision}` |
+| `melitta_barista/favorites/reorder` | `favorite_ids`, `revision` | `payload` |
+| `melitta_barista/favorites/refresh_snapshot` | `favorite_id` | `{favorite, revision}` |
+| `melitta_barista/favorites/label` | `favorite_id`, `name` (text or `null`), `caption` (text or `null`), `revision` | `{favorite, revision}` |
+| `melitta_barista/favorites/brew` | `favorite_id`, optional `two_cups` (default `false`) | `{brewed: true}` |
+
+Every result carries `schema_version` (currently 1) next to the fields below, including the empty result of `subscribe`. `payload` is `{"favorites": [...], "revision": <opaque string>, "max": 8}`. The subscription event carries the same fields plus `schema_version` (currently 1). The list order is the display order. A favorite is `{id, source, snapshot, created, available}` plus the optional keys `name` and `caption` described below. `snapshot` is `{name, recipe_type, c1, c2}`, or `null` when the recipe was not cached at the time. Use `refresh_snapshot` to fill it later. `available` is computed for each response and is `false` when the source does not exist on the current machine model. Clients should then disable brewing. A recipe that is only missing from the cache counts as available, and so does every favorite while the machine type is unknown.
+
+`label` sets a custom drink name (`name`) and a custom second line (`caption`) for one favorite. Both keys exist on a favorite only while they are set, so older entries stay valid and the store format does not change. Text is trimmed at both ends. `name`: `null` or empty text removes the key (the card falls back to the name from the machine). `caption`: `null` removes the key (automatic second line), and an empty text is kept as `""`, which means the second line is hidden. Each field holds at most 40 characters after trimming, otherwise the command fails with `invalid_label` and nothing changes. `label` must echo the latest `revision`. If the list changed in the meantime, the command fails with `stale_revision` and changes nothing. `refresh_snapshot`, `reorder` and subscribing or unsubscribing leave `name` and `caption` untouched. Subscribers receive the new list as an event.
+
+`brew` starts the favorite from its stored source, not from the snapshot, after checking the source again against the machine. A source that no longer exists answers `source_unavailable`. A DirectKey favorite brews the recipe of its own profile, and the profile chosen in Home Assistant stays unchanged. A failure (the machine refuses, a Bluetooth error or a timeout) answers `brew_failed` and is never retried automatically.
+
+The subscription belongs to the machine's favorites list, not to the loaded entry, so it keeps delivering events after the entry reloads. A reload and every connection to the machine resend the list with the same `revision`, because `available` can change with the model. Unsubscribing releases it.
+
+`reorder` must list exactly the current favorite IDs and echo the latest `revision`. A stale revision or a different set of IDs fails with `invalid_order` and changes nothing.
+
+| Error code | Meaning |
+| --- | --- |
+| `entry_not_found` | Unknown `entry_id` |
+| `no_device` | The entry has no running machine client |
+| `client_not_ready` | The machine has not reported its model yet. Temporary, retry later |
+| `unauthorized` | The user lacks read or control access to the machine's entities |
+| `unsupported` | Machine without favorites support, or `add` got a malformed source or one that does not exist on this model |
+| `source_unavailable` | `brew` or `refresh_snapshot` on a favorite whose source no longer exists on this machine |
+| `favorites_full` | The list already holds 8 favorites |
+| `duplicate` | A favorite with the same source exists |
+| `not_found` | No favorite with this `favorite_id` |
+| `not_cached` | `refresh_snapshot` found no cached recipe (machine off or not read yet). The stored snapshot stays unchanged and no event is sent |
+| `invalid_order` | `reorder` does not match the current list or revision |
+| `stale_revision` | `label` was based on an outdated `revision` |
+| `invalid_label` | `label` got a `name` or `caption` longer than 40 characters |
+| `brew_failed` | The start was not confirmed. A lost acknowledgement can mean the machine is already brewing. Check the machine before repeating the request. |
+
+Whether favorites are supported is known only from a running client, so an entry without one answers `no_device` instead of `unsupported`.

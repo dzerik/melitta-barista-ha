@@ -6,9 +6,10 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.melitta_barista.const import DOMAIN, DirectKeyCategory, RECIPE_NAMES
-from custom_components.melitta_barista.protocol import MachineRecipe
+from custom_components.melitta_barista.protocol import MachineRecipe, RecipeComponent
 from custom_components.melitta_barista.select import MelittaProfileSelect
-from custom_components.melitta_barista.ui_contract import MELITTA_RECIPE_NAME_KEYS
+from custom_components.melitta_barista.favorites import build_snapshot
+from custom_components.melitta_barista.ui_contract import MELITTA_RECIPE_NAME_KEYS, component_to_tokens
 from tests import MOCK_CONFIG_DATA
 from tests.test_panel_recipes_ws import TestRecipesListDirectKeySection as RecipesListCaller
 
@@ -89,3 +90,32 @@ def test_metadata_refresh_and_removal_do_not_reuse_old_names():
     assert RecipesListCaller()._call(client)['directkey'][0]['recipes'][0]['configured_recipe'] is None
     client.directkey_recipes = {}
     assert entity.extra_state_attributes['directkey_drinks'] == {}
+
+
+def test_bean_selection_is_separate_from_frozen_recipe_attribute():
+    client = _client()
+    component = RecipeComponent(
+        process=1, shots=1, blend=2, intensity=2, aroma=0, temperature=1, portion=8,
+    )
+    recipe = client.directkey_recipes[1][int(DirectKeyCategory.ESPRESSO)]
+    recipe.component1 = component
+    entity = MelittaProfileSelect(client, MockConfigEntry(domain=DOMAIN, data=MOCK_CONFIG_DATA), 'Machine')
+    attrs = entity.extra_state_attributes
+    # Same token as the favorite snapshot; the default hopper is null.
+    token = component_to_tokens(component)['blend']
+    assert attrs['directkey_blends'][1]['espresso'] == {
+        'c1': token, 'c2': component_to_tokens(recipe.component2).get('blend'),
+    }
+    component.blend = 1
+    assert entity.extra_state_attributes['directkey_blends'][1]['espresso']['c1'] != token
+    component.blend = 0
+    assert entity.extra_state_attributes['directkey_blends'][1]['espresso']['c1'] is None
+    for blend in (0, 1, 2):
+        component.blend = blend
+        snapshot = build_snapshot(client, {'kind': 'directkey', 'profile': 1, 'category': 'espresso'})
+        live = entity.extra_state_attributes['directkey_blends'][1]['espresso']['c1']
+        assert snapshot['c1'].get('blend') == live
+    assert not any('blend' in key for key in attrs['directkey_recipes'][1]['Espresso'])
+    assert 'directkey_blends' in entity._unrecorded_attributes
+    client.directkey_recipes = {}
+    assert entity.extra_state_attributes['directkey_blends'] == {}

@@ -96,10 +96,18 @@ class BleRecipesMixin(_MixinBase):
         self.base_recipes[int(recipe_id)] = recipe
         self.recipe_cache_generation += 1
 
+    def _notify_recipe_refresh(self, recipe_id: int, recipe: MachineRecipe) -> None:
+        """Publish a confirmed read to the cache first, then to entity listeners."""
+        for callback in tuple(self._recipe_refresh_callbacks):
+            try:
+                callback(recipe_id, recipe)
+            except Exception:  # noqa: BLE001 - isolate subscribers
+                _LOGGER.exception("Error in recipe refresh callback")
+
     def _store_refreshed_base_recipe(
         self, recipe_id: int, recipe: MachineRecipe,
     ) -> None:
-        """Recipe-refresh subscriber keeping the client caches current post-HD.
+        """Keep both recipe caches current after reads, resets and brew preparation.
 
         Registered first in ``MelittaBleClient.__init__`` so entity
         subscribers of the same callback list see an up-to-date cache.
@@ -587,11 +595,7 @@ class BleRecipesMixin(_MixinBase):
                             )
                             if recipe is None:
                                 continue
-                            for callback in self._recipe_refresh_callbacks:
-                                try:
-                                    callback(int(recipe_id), recipe)
-                                except Exception:  # noqa: BLE001 - isolate subscribers
-                                    _LOGGER.exception("Error in recipe refresh callback")
+                            self._notify_recipe_refresh(int(recipe_id), recipe)
                             base_updated += 1
                         for profile_id in range(profile_count + 1):
                             for category in DirectKeyCategory:

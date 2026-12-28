@@ -236,6 +236,9 @@ class BleCommandsMixin(_MixinBase):
                     return False
 
                 from .const import get_recipe_key
+
+                if self.base_recipes.get(int(recipe_id)) != recipe:
+                    self._notify_recipe_refresh(int(recipe_id), recipe)
                 if not await self._protocol.write_recipe(
                     self._write_ble, TEMP_RECIPE_ID, recipe.recipe_type,
                     recipe.component1, recipe.component2,
@@ -577,12 +580,23 @@ class BleCommandsMixin(_MixinBase):
                 if self.connected:
                     self.start_polling(interval=self._poll_interval)
 
-    async def brew_directkey(self, category: DirectKeyCategory, *, two_cups: bool = False) -> bool:
-        """Brew from a DirectKey slot of the active profile.
+    async def brew_directkey(
+        self,
+        category: DirectKeyCategory,
+        *,
+        two_cups: bool = False,
+        profile: int | None = None,
+    ) -> bool:
+        """Brew from a DirectKey slot of the active profile, or of ``profile``.
 
         Reads the DirectKey recipe for the active profile and category,
         writes to temp slot, then starts brewing.
+
+        ``profile`` brews that profile's recipe instead. It only selects the
+        recipe ID to read; the active profile is neither changed nor sent
+        to the machine.
         """
+        brew_profile = self.active_profile if profile is None else profile
         if self._brew_lock.locked():
             _LOGGER.warning("Brew already in progress, ignoring")
             return False
@@ -600,7 +614,7 @@ class BleCommandsMixin(_MixinBase):
             try:
                 from .const import get_directkey_id, get_recipe_key
 
-                recipe_id = get_directkey_id(self.active_profile, category)
+                recipe_id = get_directkey_id(brew_profile, category)
                 recipe = None
                 for attempt in range(self._recipe_retries):
                     recipe = await self._protocol.read_recipe(
@@ -616,10 +630,12 @@ class BleCommandsMixin(_MixinBase):
                 if not recipe:
                     _LOGGER.error(
                         "Failed to read DirectKey recipe %d (profile=%d, %s)",
-                        recipe_id, self.active_profile, category.name,
+                        recipe_id, brew_profile, category.name,
                     )
                     return False
 
+                if self._directkey_recipes.get(brew_profile, {}).get(category) != recipe:
+                    self._notify_recipe_refresh(recipe_id, recipe)
                 if not await self._protocol.write_recipe(
                     self._write_ble, TEMP_RECIPE_ID, recipe.recipe_type,
                     recipe.component1, recipe.component2,
@@ -651,8 +667,8 @@ class BleCommandsMixin(_MixinBase):
                         recipe_source="directkey",
                         recipe_key=identity["name_key"] if identity else _directkey_name_key(category),
                         recipe_name=identity["name"] if identity else name,
-                        profile=self.active_profile,
-                        profile_name=self._profile_names.get(self.active_profile),
+                        profile=brew_profile,
+                        profile_name=self._profile_names.get(brew_profile),
                         two_cups=two_cups,
                         components=(recipe.component1, recipe.component2),
                     )
@@ -797,11 +813,7 @@ class BleCommandsMixin(_MixinBase):
             )
             recipe = None
         if recipe is not None:
-            for cb in self._recipe_refresh_callbacks:
-                try:
-                    cb(recipe_id, recipe)
-                except Exception:  # noqa: BLE001 — callback from user code
-                    _LOGGER.exception("Error in recipe refresh callback")
+            self._notify_recipe_refresh(recipe_id, recipe)
         return True
 
     async def execute_he_command(self, command_id: int) -> bool:

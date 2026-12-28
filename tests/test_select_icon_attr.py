@@ -165,6 +165,7 @@ class TestRecipeIconAttribute:
         entity, client = _entity()
         _refresh(entity, client, _espresso_recipe())
         entry = entity.extra_state_attributes["recipes"]["Espresso"]
+        assert entry["recipe_id"] == 200
         for key, value in _ESPRESSO_LEGACY_FLAT.items():
             assert entry[key] == value
 
