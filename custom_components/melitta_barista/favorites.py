@@ -1,8 +1,8 @@
 """Per-machine favorites store (shared by all users of the entry).
 
-A favorite remembers where it came from (a DirectKey slot of a profile, or a
-base recipe) plus a snapshot of the recipe values taken when it was added.
-Only recognized Melitta models support favorites, see ``supports_favorites``.
+Melitta favorites store a DirectKey or base recipe reference and an optional
+snapshot.
+Catalog and MyCoffee favorites follow the live recipe on the machine.
 """
 
 from __future__ import annotations
@@ -78,13 +78,44 @@ class SourceUnavailableError(HomeAssistantError):
     """The stored source of a favorite does not exist on this machine."""
 
 
-def supports_favorites(client: Any) -> bool:
-    """Return whether both source kinds can be resolved on this machine.
+def catalog_sources(client: Any) -> list[str]:
+    """Advertise native selectors only for an identified Nivona catalog."""
+    if getattr(client.brand, "brand_slug", None) != "nivona":
+        return []
+    caps = getattr(client, "capabilities", None)
+    if not caps or not caps.recipes:
+        return []
+    sources = ["catalog"]
+    if caps.my_coffee_slots and client.brand.mycoffee_layout(caps.family_key) is not None:
+        sources.append("mycoffee")
+    return sources
 
-    An unrecognized machine type is not supported: the recipe and profile
-    helpers would silently assume a Barista TS for it.
-    """
-    return (
+
+def _catalog_source(client: Any, source: dict, kinds: list[str]) -> dict:
+    """Match both selector and semantic key in case the machine family changed."""
+    kind = source.get("kind")
+    caps = client.capabilities
+    if kind == "catalog":
+        selector = source.get("recipe_id")
+        key = source.get("name_key")
+        if _is_int(selector) and key and any(
+            r.recipe_id == selector and r.name_key == key for r in caps.recipes
+        ):
+            return {"kind": kind, "recipe_id": selector, "name_key": key}
+    if kind == "mycoffee" and kind in kinds:
+        index = source.get("slot")
+        slots = client.my_coffee_slots or []
+        if (
+            _is_int(index) and 0 <= index < min(caps.my_coffee_slots, len(slots))
+            and slots[index].get("enabled") in caps.mycoffee_enabled_values
+        ):
+            return {"kind": kind, "slot": index}
+    raise UnsupportedSourceError("Unknown drink or inactive MyCoffee slot")
+
+
+def supports_favorites(client: Any) -> bool:
+    """Return whether this model supports either favorites protocol."""
+    return bool(catalog_sources(client)) or (
         "HC" in client.brand.supported_extensions
         and getattr(client, "machine_type", None) in _SUPPORTED_MACHINES
     )
@@ -113,6 +144,8 @@ def validate_source(client: Any, source: Any) -> dict:
         raise UnsupportedSourceError("favorites are not supported on this machine")
     if not isinstance(source, dict):
         raise UnsupportedSourceError("source must be an object")
+    if kinds := catalog_sources(client):
+        return _catalog_source(client, source, kinds)
     kind = source.get("kind")
     if kind == "directkey":
         profile = source.get("profile")
@@ -158,6 +191,8 @@ def source_available(client: Any, source: dict) -> bool:
 
 def build_snapshot(client: Any, source: dict) -> dict | None:
     """Snapshot the cached recipe behind a (validated) source, or None."""
+    if source["kind"] in ("catalog", "mycoffee"):
+        return None  # These sources are live references, without an HC snapshot.
     if source["kind"] == "directkey":
         category = DirectKeyCategory(DIRECTKEY_TOKENS.index(source["category"]))
         recipe = (client.directkey_recipes.get(source["profile"]) or {}).get(

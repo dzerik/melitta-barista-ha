@@ -218,6 +218,7 @@ def test_capabilities_block_nivona_700():
         "supports_brew_overrides": True,
         "supports_freestyle": False,
         "supports_favorites": False,
+        "favorite_sources": ["catalog", "mycoffee"],
         "my_coffee_slots": 4,
         "strength_levels": 3,
         "has_aroma_balance": True,
@@ -890,7 +891,19 @@ def test_build_ui_contract_nivona_document():
     assert water["icon"]["steam"] is False
     latte = by_name["Latte Macchiato"]
     assert latte["category"] == "milk_drink"
-    assert latte["icon"] == icon_spec_for_category("milk_drink")
+    assert latte["icon"]["glass"] == "tall_glass"
+    assert latte["icon"]["layers"][0]["role"] == "milk"
+
+
+def test_nivo_catalog_has_distinct_visual_defaults_without_brew_values():
+    doc = build_ui_contract(make_entry(), make_nivona_client("9101"))
+    recipes = {r["name_key"]: r for r in doc["recipes"]}
+    assert len(recipes) == 13
+    assert all(r["icon"] and "components" not in r for r in recipes.values())
+    assert all(not r["icon"]["steam"] for key, r in recipes.items() if key.startswith("chilled_"))
+    assert [layer["role"] for layer in recipes["hot_milk"]["icon"]["layers"]] == ["milk"]
+    assert recipes["cappuccino"]["icon"]["foam"]
+    assert [layer["role"] for layer in recipes["americano"]["icon"]["layers"]] == ["coffee", "water"]
 
 
 def test_build_ui_contract_deterministic_except_timestamp():

@@ -43,6 +43,7 @@ from .favorites import (
     supports_favorites,
     validate_source,
 )
+from .nivona_brew import collect_overrides
 from .panel_api import _send_versioned
 from .sommelier_api import _resolve_brew_client
 
@@ -89,7 +90,11 @@ def _may_access(hass: HomeAssistant, user: Any, entry_id: str, policy: str) -> b
 
 def _view(client: Any, fav: dict) -> dict:
     """Return a favorite as sent to clients, with its live availability."""
-    return {**fav, "available": source_available(client, fav["source"])}
+    source = fav["source"]
+    view = {**fav, "available": source_available(client, source)}
+    if view["available"] and source["kind"] == "mycoffee":
+        view["current_name"] = client.my_coffee_names.get(source["slot"])
+    return view
 
 
 def _stored(store: FavoritesStore, client: Any, fav_id: str) -> dict:
@@ -250,7 +255,15 @@ async def _brew(
     source = _stored(store, client, fav_id)["source"]
     two_cups = msg.get("two_cups", False)
     try:
-        if source["kind"] == "directkey":
+        if source["kind"] in ("catalog", "mycoffee") and two_cups:
+            raise ValueError("This source does not support a double-brew flag")
+        if source["kind"] == "catalog":
+            selector = source["recipe_id"]
+            overrides = collect_overrides(hass, client, er.async_get(hass), selector)
+            brewed = await client.brew_nivona(selector, overrides or None)
+        elif source["kind"] == "mycoffee":
+            brewed = await client.brew_mycoffee_slot(source["slot"])
+        elif source["kind"] == "directkey":
             brewed = await client.brew_directkey(
                 DirectKeyCategory[source["category"].upper()],
                 two_cups=two_cups,

@@ -117,6 +117,8 @@ async def test_slot_button_preserves_identity_and_ha_name_when_label_changes(has
     state = hass.states.get(entity_id)
     assert state.attributes["friendly_name"].endswith("Brew ФЛЭТ")
     assert state.attributes["recipe_name"] == "ФЛЭТ"
+    assert state.attributes["mycoffee_slot"] == 3
+    assert state.attributes["mycoffee_entry_id"] == entry.entry_id
     assert registry.async_get(entity_id).original_name == "Brew ФЛЭТ"
 
     registry.async_update_entity(entity_id, name="Kitchen button")

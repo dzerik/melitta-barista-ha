@@ -2,6 +2,13 @@
 
 All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
+## [0.100.0] — 2026-12-28
+
+- Share up to eight favorites per machine through Home Assistant. Melitta supports factory and DirectKey drinks. Nivona supports catalog drinks and enabled MyCoffee slots. Validate the current model, recipe identity and slot state before a start. Catalog favorites use the same local overrides as the brew button.
+- Supply stable keys for individual counters, care readings and MyCoffee slots, including renamed entities. Distinguish a coffee-only total from the total number of beverages.
+- Draw milk drinks, Americanos and chilled drinks using their own visual defaults. These defaults never change a drink.
+- Include the Bluetooth recovery, single-attempt starts, model-specific status fixes and experimental Nivona display uploads described in the beta entries below.
+
 ## [0.100.0b2] — 2026-12-28
 
 ### Added

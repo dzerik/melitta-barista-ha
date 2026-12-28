@@ -1427,6 +1427,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # Open subscriptions outlive a reload, so they learn about the new client
     # now and about its model once the handshake has reported it.
+    if brand.brand_slug == "nivona":
+        client.add_mycoffee_callback(favorites.async_notify)
+        entry.async_on_unload(lambda: client.remove_mycoffee_callback(favorites.async_notify))
     client.add_connection_callback(_refresh_favorites)
     entry.async_on_unload(
         lambda: client.remove_connection_callback(_refresh_favorites)

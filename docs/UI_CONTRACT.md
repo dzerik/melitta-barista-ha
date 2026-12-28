@@ -102,6 +102,14 @@ these HA states read-only without fetching a contract or connecting to BLE.
 value. Each client uses only states visible to its HA user. Older integrations
 without these attributes continue to show the offline indicator.
 
+The optional `reading_key` is the current descriptor key for statistics and care,
+or the field key for MyCoffee. Prefer it over the entity ID, which can retain an
+old label after a model refinement. `total_beverages` and `total_coffee_brews`
+have different scopes. Read them directly because counters overlap. MyCoffee
+readings include a zero-based `mycoffee_slot`. The enabled field may include
+`mycoffee_enabled` with the model's interpretation of its raw flag. Match a
+brew button by `mycoffee_entry_id` and `mycoffee_slot`, and check availability.
+
 Maintenance button attributes identify the config entry (`maintenance_entry_id`) and contract action (`maintenance_action`). Clients can match renamed buttons to the selected machine. An explicit warning may expose `care_action_due` on the live state sensor (with `maintenance_entry_id`) or a timestamped care sensor (with `reading_entry_id`). A client can highlight the matching available action while connected. The presence of the button alone says nothing about whether care is due.
 
 ### 2.2 WS command
@@ -297,6 +305,7 @@ interface UiContractResponse {
     supports_brew_overrides: boolean;
     supports_freestyle: boolean;       // derived: "HJ" in profile.supported_extensions
     supports_favorites: boolean;       // derived: "HC" and a recognized Melitta model
+    favorite_sources?: ("catalog" | "mycoffee")[]; // explicit native selectors
     my_coffee_slots: number;           // 0 = no MyCoffee
     strength_levels: number;           // 3 or 5
     has_aroma_balance: boolean;
@@ -473,11 +482,11 @@ Rules:
 * `supports_freestyle`: `"HJ" in profile.supported_extensions` — Melitta `true`,
   Nivona `false` today. Gates the freestyle section without entity-probing.
 * `supports_favorites`: `"HC" in profile.supported_extensions` and the machine
-  type is a recognized Barista T or TS. Nivona is `false` today. Clients treat
-  a missing flag as `false` and hide the feature. Gates the favorites commands
-  (see "Favorites" below); without it every favorites command answers
-  `unsupported`, or `client_not_ready` while the machine type is unknown. The
-  flag turns `true` with a new `contract_fingerprint` once the type is read.
+  type is a recognized Barista T or TS. Older clients assume Melitta slot IDs
+  when this flag is set, so Nivona keeps it false.
+* `favorite_sources` lists additional native source kinds. Enable favorites if
+  the legacy flag is true or a listed kind is understood. Missing flags and
+  absent lists grant no capabilities.
 * `tolerated_brew_manipulations`: the static field is `tuple[int, ...]`
   (`domain.py`). Serialization rule: each int is mapped via
   `Manipulation(value).name`; ints without an enum member are **omitted** from
@@ -1005,8 +1014,11 @@ cold-brew-style future recipe automatically loses its steam wisps.
 
 ### 4.8 Composition-less recipes (Nivona descriptor tables)
 
-When per-recipe composition is unavailable, derive from `RecipeDescriptor.category`
-using fixed synthetic compositions, then run §4.1–4.7 unchanged:
+For recipes without a measured composition, the descriptor name key refines the
+illustration. Pure milk and milk foam get their own layers. Latte Macchiato uses
+milk first, and Americano combines coffee with water. Chilled variants omit
+steam. These visual defaults never supply brew parameters. Remaining recipes use
+the category defaults below and §4.1–4.7.
 
 | category | synthetic composition |
 | --- | --- |
@@ -3861,11 +3873,21 @@ A snapshot labels a successful raw read as `ble`. A cached HA state carries its 
 
 The recipe select exposes the numeric factory slot as `recipes[option].recipe_id`. Use this ID for favorite identity and comparison. When reading older installations that omit it, clients may fall back to matching the contract name. A confirmed recipe read during brew preparation updates the respective base or profile cache. `refresh_snapshot` copies the latest cached composition without a second machine request.
 
-Each machine keeps one ordered list of up to 8 favorites, shared by every user of the dashboard. A favorite remembers where it came from and a snapshot of the recipe values taken when it was added.
+Each machine keeps one ordered list of up to 8 favorites, shared by every user of the dashboard. Each favorite stores its source. Melitta can also attach a cached recipe snapshot.
 
-**Capability.** Favorites need a machine on which both source kinds can be resolved: a brand with the `HC` extension and a recognized machine type (Barista T or Barista TS). `HC` alone is not enough, because the number of profiles and the recipe set depend on the model. Other machines answer every favorites command, including `list` and `subscribe`, with the error `unsupported`. A Melitta that has not reported its type yet, typically in the first seconds after Home Assistant starts, answers `client_not_ready` instead. That error is temporary: clients should retry with a growing delay.
+**Capability.** Melitta exposes `supports_favorites` after recognizing Barista T or TS.
+While the model is pending, commands answer `client_not_ready`. Nivona exposes
+`favorite_sources` when its catalog is ready. Unsupported machines answer `unsupported`.
 
-**Source.** `{"kind": "directkey", "profile": <slot>, "category": <token>}` with a token from `espresso`, `cafe_creme`, `cappuccino`, `latte_macchiato`, `milk_froth`, `milk`, `water`, or `{"kind": "recipe", "recipe_type": <int>}` where `recipe_type` is the recipe ID minus 200. Profile slots run from 0 (My Coffee) to 4 on the Barista T and to 8 on the Barista TS. The same source cannot be added twice. Selecting a favorite never changes the profile chosen in Home Assistant.
+**Native sources.** A Nivona `{"kind":"catalog","recipe_id":0,"name_key":"coffee"}`
+must match both fields on the current machine. It uses the same local overrides
+as the regular brew button without changing the HA recipe selection.
+`{"kind":"mycoffee","slot":0}` follows an enabled zero-based machine slot and
+uses its own saved settings. The response may supply its live `current_name`.
+These sources follow the machine, have a null snapshot and omit the Melitta
+double-cup toggle. The server checks availability again before every brew.
+
+**Melitta source.** `{"kind": "directkey", "profile": <slot>, "category": <token>}` with a token from `espresso`, `cafe_creme`, `cappuccino`, `latte_macchiato`, `milk_froth`, `milk`, `water`, or `{"kind": "recipe", "recipe_type": <int>}` where `recipe_type` is the recipe ID minus 200. Profile slots run from 0 (My Coffee) to 4 on the Barista T and to 8 on the Barista TS. The same source cannot be added twice. Selecting a favorite never changes the profile chosen in Home Assistant.
 
 All commands take an explicit `entry_id`. There is no scope parameter. `add` requires the key `source`; without it the request fails the schema with `invalid_format`. Any malformed value, including `null` or a list, answers `unsupported`, once access and the machine type have been checked (`unauthorized` and `client_not_ready` come first).
 

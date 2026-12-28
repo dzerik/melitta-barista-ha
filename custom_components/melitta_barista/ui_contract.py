@@ -502,7 +502,7 @@ def build_capabilities_block(client: Any) -> dict[str, Any]:
             "client has no MachineCapabilities yet (no handshake)"
         )
     # Imported here: favorites.py uses this module's token helpers.
-    from .favorites import supports_favorites  # noqa: PLC0415
+    from .favorites import catalog_sources, supports_favorites  # noqa: PLC0415
 
     brand = client.brand
     return {
@@ -512,7 +512,9 @@ def build_capabilities_block(client: Any) -> dict[str, Any]:
         "supports_brew_overrides": caps.supports_brew_overrides,
         "supports_freestyle": "HJ" in brand.supported_extensions,
         **({"flying_picture": display} if (display := picture_descriptor(client)) else {}),
-        "supports_favorites": supports_favorites(client),
+        # Old cards interpret this bit as Melitta's 200-based recipe IDs.
+        "supports_favorites": "HC" in brand.supported_extensions and supports_favorites(client),
+        **({"favorite_sources": kinds} if (kinds := catalog_sources(client)) else {}),
         "my_coffee_slots": caps.my_coffee_slots,
         "strength_levels": caps.strength_levels,
         "has_aroma_balance": caps.has_aroma_balance,
@@ -1438,11 +1440,39 @@ def _melitta_recipe_catalog(client: Any) -> list[dict[str, Any]]:
     return catalog
 
 
+def _descriptor_icon(key: str, category: str) -> dict[str, Any] | None:
+    """Supply visual defaults for catalog entries without measured components.
+
+    These portions are used only for drawing. Never expose them as settings
+    or pass them to a brew command.
+    """
+    default = _CATEGORY_COMPOSITIONS
+    shot = default["espresso"][0]
+    milk = default["milk_drink"][1]
+    illustrations = {
+        "americano": (shot, {"process": "water", "portion_ml": 120}),
+        "cappuccino": default["milk_drink"],
+        "latte_macchiato": ({**milk, "portion_ml": 180}, shot),
+        "caffe_latte": (shot, {**milk, "portion_ml": 180, "milk_mode": "warm_milk"}),
+        "flat_white": ({**shot, "portion_ml": 60}, {**milk, "portion_ml": 100}),
+        "espresso_macchiato": (shot, {**milk, "portion_ml": 15}),
+        "frothy_milk": (milk,),
+    }
+    drink = key.removeprefix("chilled_")
+    if drink in ("milk", "hot_milk", "warm_milk"):
+        return build_icon_spec([{**milk, "milk_mode": "warm_milk"}])
+    spec = (build_icon_spec(illustrations[drink]) if drink in illustrations
+            else icon_spec_for_category(category))
+    if spec and key.startswith("chilled_"):
+        spec["steam"] = False
+    return spec
+
+
 def _descriptor_recipe_catalog(caps: Any) -> list[dict[str, Any]]:
     """Nivona catalog: MachineCapabilities.recipes descriptor tables.
 
     Composition is not exposed per-recipe, so no `components` blocks;
-    icons come from category defaults (§4.8). Each entry carries the
+    icons use visual defaults by drink or category (§4.8). Each entry carries the
     descriptor's authored `name_key` (§6.3.6) when one is seeded.
     """
     catalog: list[dict[str, Any]] = []
@@ -1455,7 +1485,7 @@ def _descriptor_recipe_catalog(caps: Any) -> list[dict[str, Any]]:
         name_key = getattr(descriptor, "name_key", "")
         if name_key:
             recipe["name_key"] = name_key
-        recipe["icon"] = icon_spec_for_category(descriptor.category)
+        recipe["icon"] = _descriptor_icon(name_key, descriptor.category)
         catalog.append(recipe)
     return catalog
 

@@ -21,7 +21,6 @@ from .const import CONF_FAMILY_OVERRIDE
 from .coffee_platform.contract import CoffeeMachineClient
 from .coffee_platform.domain import is_maintenance_process_verified
 from .const import (
-    DOMAIN,
     FREESTYLE_RECIPE_TYPE, HE_CMD_FACTORY_RESET_RECIPES,
     HE_CMD_FACTORY_RESET_SETTINGS, PROMPT_MANIPULATIONS, RECIPE_NAMES,
     MachineProcess,
@@ -29,6 +28,7 @@ from .const import (
     BLEND_MAP, Blend,
 )
 from .entity import MelittaDeviceMixin
+from .nivona_brew import OVERRIDE_FIELDS, collect_overrides
 from .protocol import MachineStatus
 
 
@@ -482,69 +482,15 @@ class NivonaBrewButton(_MelittaButtonBase):
     _attr_name = "Brew"
     _attr_icon = "mdi:coffee"
 
-    _OVERRIDE_FIELDS = (
-        "strength", "coffee_amount", "water_amount", "temperature", "milk_amount",
-        "two_cups",
-    )
+    _OVERRIDE_FIELDS = OVERRIDE_FIELDS
 
     @property
     def unique_id(self) -> str:
         return f"{self._client.address}_nivona_brew"
 
     def _collect_user_overrides(self, registry, recipe_id: int | None = None) -> dict:
-        """Collect local number and aroma profile overrides for the recipe.
-
-        Temp-recipe writes are all-or-nothing: if ANY override slider has
-        ``user_set=True`` we send the *complete* set of current slider values,
-        not just the changed ones. The firmware fills any field omitted from a
-        temp recipe with its hardware default rather than the saved-recipe
-        value, so a partial write would silently brew wrong amounts for the
-        untouched fields. If neither a slider nor a profile was set, return
-        ``{}`` so the machine uses its saved recipe.
-        """
-        field_states: dict[str, int] = {}
-        has_user_set = False
-        for field in self._OVERRIDE_FIELDS:
-            uid = f"{self._client.address}_brew_{field}"
-            for eid, reg_entry in registry.entities.items():
-                if reg_entry.unique_id != uid:
-                    continue
-                st = self.hass.states.get(eid)
-                if not st or st.state in (None, "unknown", "unavailable"):
-                    break
-                if (
-                    recipe_id is not None
-                    and self._client.brand.temp_recipe_register(
-                        self._client.capabilities.family_key, recipe_id, field,
-                    ) is None
-                ):
-                    if st.attributes.get("user_set"):
-                        raise ValueError(f"{field} is unsupported for recipe {recipe_id}")
-                    break
-                try:
-                    numeric = float(st.state)
-                except ValueError:
-                    if st.attributes.get("user_set"):
-                        raise ValueError(f"{field} must be a finite integer") from None
-                    break
-                if not numeric.is_integer():
-                    raise ValueError(f"{field} must be a finite integer")
-                field_states[field] = int(numeric) - (1 if field == "strength" else 0)
-                if st.attributes.get("user_set"):
-                    has_user_set = True
-                break
-        caps = self._client.capabilities
-        if caps and caps.supports_brew_overrides and recipe_id in caps.brew_profile_recipe_ids:
-            entity_id = registry.async_get_entity_id(
-                "select", DOMAIN, f"{self._client.address}_brew_profile",
-            )
-            state = self.hass.states.get(entity_id) if entity_id is not None else None
-            if state is not None:
-                profile_value = {option: value for value, option in caps.brew_profile_options}.get(state.state)
-                if profile_value is not None:
-                    field_states["profile"] = profile_value
-                    has_user_set = True
-        return field_states if has_user_set else {}
+        """Resolve the same per-recipe controls as a catalog favorite."""
+        return collect_overrides(self.hass, self._client, registry, recipe_id)
 
     async def async_press(self) -> None:
         """Brew the selected recipe and report invalid temperature choices."""
@@ -728,10 +674,15 @@ class NivonaBrewMyCoffeeButton(_MelittaButtonBase):
         return f"Brew {label}" if label else self.suggested_object_id
 
     @property
-    def extra_state_attributes(self) -> dict[str, str]:
-        """Expose the owner-programmed label separately from the action name."""
-        label = self._recipe_name
-        return {"recipe_name": label} if label else {}
+    def extra_state_attributes(self) -> dict[str, str | int]:
+        """Identify the owning machine and slot even when HA renames the button."""
+        attrs: dict[str, str | int] = {
+            "mycoffee_entry_id": self._entry.entry_id,
+            "mycoffee_slot": self._slot,
+        }
+        if label := self._recipe_name:
+            attrs["recipe_name"] = label
+        return attrs
 
     @property
     def unique_id(self) -> str:

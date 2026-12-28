@@ -638,7 +638,7 @@ class BrandStatSensor(_MelittaSensorBase):
         if reading is None:
             return {}
         section = "stats" if self._desc.unit == "count" else "care"
-        attrs = {**self._reading_source(section), "last_read": reading[1]}
+        attrs = {**self._reading_source(section), "last_read": reading[1], "reading_key": self._desc.key}
         if self._desc.key == "descale_warning" and self.native_value == 1:
             attrs["care_action_due"] = "descaling"
         return attrs
@@ -771,6 +771,11 @@ class NivonaMyCoffeeAmountSensor(_MelittaSensorBase):
         attrs = {"raw_value": raw if raw is not None else saved.get("raw_value")}
         if saved:
             attrs.update(self._reading_source("mycoffee"))
+            attrs["mycoffee_slot"] = self._slot
+            attrs["reading_key"] = self._param_key
+            caps = self._client.capabilities
+            if caps and self._param_key == "enabled":
+                attrs["mycoffee_enabled"] = attrs["raw_value"] in caps.mycoffee_enabled_values
             attrs["last_read"] = saved["last_read"]
             history = entry_history(self.hass, self._entry)
             if name := history.slot_names.get(str(self._slot)):

@@ -5,13 +5,14 @@ from __future__ import annotations
 import asyncio
 import inspect
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.melitta_barista import favorites_api as fa
+from custom_components.melitta_barista.brands.nivona import NivonaProfile
 from custom_components.melitta_barista.const import (
     DOMAIN,
     ComponentProcess,
@@ -187,7 +188,7 @@ async def test_add_empty_cache_then_refresh_snapshot(hass, hass_storage):
     assert result["revision"]
 
 
-async def test_nivona_unsupported(hass, hass_storage):
+async def test_unknown_brand_unsupported(hass, hass_storage):
     entry = _entry(hass, _client(ext=()))
     for name, extra in (
         ("list", {}),
@@ -628,3 +629,56 @@ async def test_notify_uses_the_reloaded_client(hass, hass_storage):
     store.async_notify()
     assert len(_events(sub)) == 2
     assert _events(sub)[-1]["event"]["favorites"][0]["available"] is False
+
+
+def _nivona():
+    brand = NivonaProfile()
+    return SimpleNamespace(
+        address="test-nivo", brand=brand, capabilities=brand.capabilities_for("9101"),
+        my_coffee_slots=[{"enabled": 1}, {"enabled": 0}],
+        my_coffee_names={0: "Morning"}, brew_mycoffee_slot=AsyncMock(return_value=True),
+        brew_nivona=AsyncMock(return_value=True),
+    )
+
+
+async def test_nivona_favorites_brew_from_current_catalog_and_enabled_slots(hass, hass_storage):
+    client = _nivona()
+    entry = _entry(hass, client)
+    msg = {"id": 1, "entry_id": entry.entry_id}
+    conn = _conn()
+    for source in (
+        {"kind": "catalog", "recipe_id": 0, "name_key": "coffee"},
+        {"kind": "mycoffee", "slot": 0},
+    ):
+        await _run("add")(hass, conn, {**msg, "source": source})
+        conn.send_error.assert_not_called()
+        fav = conn.send_result.call_args.args[1]["favorite"]
+        assert fav["source"] == source and fav["available"]
+        await _run("brew")(hass, conn, {**msg, "favorite_id": fav["id"]})
+        conn.send_error.assert_not_called()
+    client.brew_nivona.assert_awaited_once_with(0, None)
+    client.brew_mycoffee_slot.assert_awaited_once_with(0)
+    assert fav["current_name"] == "Morning"
+    client.my_coffee_slots[0]["enabled"] = 0
+    await _run("brew")(hass, conn, {**msg, "favorite_id": fav["id"]})
+    assert _error_code(conn) == "source_unavailable"
+    client.brew_mycoffee_slot.assert_awaited_once()
+    client.capabilities = client.brand.capabilities_for("700")
+    await _run("list")(hass, conn, msg)
+    assert not any(f["available"] for f in conn.send_result.call_args.args[1]["favorites"])
+
+
+async def test_nivona_favorites_reject_wrong_machine_and_invalid_sources(hass, hass_storage):
+    client = _nivona()
+    msg = {"id": 1, "entry_id": _entry(hass, client).entry_id}
+    for source in (
+        _src(0), {"kind": "directkey", "profile": 0, "category": "espresso"},
+        {"kind": "catalog", "recipe_id": 0, "name_key": "espresso"},
+        {"kind": "catalog", "recipe_id": False, "name_key": "coffee"},
+        *({"kind": "mycoffee", "slot": n} for n in (False, -1, 1, 2, 16, "0")),
+    ):
+        conn = _conn()
+        await _run("add")(hass, conn, {**msg, "source": source})
+        assert _error_code(conn) == "unsupported"
+    client.brew_nivona.assert_not_awaited()
+    client.brew_mycoffee_slot.assert_not_awaited()

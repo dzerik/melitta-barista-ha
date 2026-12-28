@@ -98,6 +98,7 @@ async def test_nivona_offline_restart_and_partial_reconnect(hass):
         attrs = _state(hass, f"stat_{key}").attributes
         assert (attrs["reading_entry_id"], attrs["reading_section"]) == (entry.entry_id, section)
 
+    assert _state(hass, "stat_total_beverages").attributes["reading_key"] == "total_coffee_brews"
     offline.capabilities = client.capabilities
     offline.read_statistic.side_effect = lambda register: 0 if register in (213, 601) else None
     _connect(offline, True)
@@ -200,6 +201,8 @@ async def test_settings_slots_and_identity_across_cold_start(hass):
         assert (attrs["reading_entry_id"], attrs["reading_section"]) == (entry.entry_id, section)
     assert _state(hass, "mycoffee_slot_0_coffee_amount").attributes["raw_value"] == 400
     assert _state(hass, "mycoffee_slot_0_coffee_amount").attributes["recipe_name"] == "Morning"
+    assert _state(hass, "mycoffee_slot_0_coffee_amount").attributes["mycoffee_slot"] == 0
+    assert _state(hass, "mycoffee_slot_0_coffee_amount").attributes["reading_key"] == "coffee_amount"
     for suffix in ("state", "activity", "progress", "manipulation"):
         assert _state(hass, suffix).state == "unavailable"
     assert _state(hass, "awaiting_confirmation", "binary_sensor").state == "unavailable"
