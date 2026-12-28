@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from pathlib import Path
@@ -461,20 +462,27 @@ BEAN_SCHEMA = {
 
 
 async def _async_get_db(hass: HomeAssistant):
-    """Get or lazily initialize the SommelierDB instance."""
+    """Open the shared Sommelier database once across concurrent entries."""
     domain_data = hass.data.setdefault(DOMAIN, {})
-    db = domain_data.get("sommelier_db")
-    if db is not None:
+    if (db := domain_data.get("sommelier_db")) is not None:
         return db
 
-    from .sommelier_db import SommelierDB
+    async with domain_data.setdefault("sommelier_setup_lock", asyncio.Lock()):
+        if (db := domain_data.get("sommelier_db")) is not None:
+            return db
 
-    db_path = hass.config.path("melitta_barista_sommelier.db")
-    db = SommelierDB(db_path)
-    await db.async_setup()
-    domain_data["sommelier_db"] = db
-    _LOGGER.info("Sommelier DB initialized lazily at %s", db_path)
-    return db
+        from .sommelier_db import SommelierDB
+
+        db_path = hass.config.path("melitta_barista_sommelier.db")
+        db = SommelierDB(db_path)
+        try:
+            await db.async_setup()
+        except (Exception, asyncio.CancelledError):
+            await db.async_close()
+            raise
+        domain_data["sommelier_db"] = db
+        _LOGGER.info("Sommelier DB initialized at %s", db_path)
+        return db
 
 
 def async_register_websocket_handlers(hass: HomeAssistant) -> None:

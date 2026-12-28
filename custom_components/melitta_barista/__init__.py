@@ -321,45 +321,46 @@ PANEL_STATIC_PATH = "/melitta_barista/panel"
 
 
 async def _async_register_panel(hass: HomeAssistant) -> None:
-    """Register the admin SPA panel and serve its static assets.
-
-    Idempotent — repeated calls (e.g. when a second config entry is set up
-    while the integration is already loaded) are safely ignored.
-    """
+    """Register one panel when HA starts several machine entries together."""
     domain_data = hass.data.setdefault(DOMAIN, {})
-    if domain_data.get("panel_registered"):
-        return
+    async with domain_data.setdefault("panel_setup_lock", asyncio.Lock()):
+        if domain_data.get("panel_registered"):
+            return
 
-    panel_dir = str(pathlib.Path(__file__).parent / "www")
-    await hass.http.async_register_static_paths(
-        [StaticPathConfig(PANEL_STATIC_PATH, panel_dir, cache_headers=False)]
-    )
+        # The HTTP route survives sidebar removal and entry reloads. Remember
+        # it separately so a failure in a later step can also be retried.
+        if not domain_data.get("panel_static_registered"):
+            panel_dir = str(pathlib.Path(__file__).parent / "www")
+            await hass.http.async_register_static_paths(
+                [StaticPathConfig(PANEL_STATIC_PATH, panel_dir, cache_headers=False)]
+            )
+            domain_data["panel_static_registered"] = True
 
-    # Read version from HA's cached integration manifest — no blocking
-    # filesystem I/O on the event loop. Used to cache-bust the panel's
-    # JS module URL on upgrade.
-    from homeassistant.loader import async_get_integration  # noqa: PLC0415
-    integration = await async_get_integration(hass, DOMAIN)
-    version = integration.manifest.get("version", "unknown")
+        # Read version from HA's cached integration manifest — no blocking
+        # filesystem I/O on the event loop. Used to cache-bust the panel's
+        # JS module URL on upgrade.
+        from homeassistant.loader import async_get_integration  # noqa: PLC0415
+        integration = await async_get_integration(hass, DOMAIN)
+        version = integration.manifest.get("version", "unknown")
 
-    async_register_built_in_panel(
-        hass,
-        component_name="custom",
-        sidebar_title="Melitta",
-        sidebar_icon="mdi:coffee-maker",
-        frontend_url_path=PANEL_URL_PATH,
-        config={
-            "_panel_custom": {
-                "name": "melitta-panel",
-                "module_url": f"{PANEL_STATIC_PATH}/melitta-panel.js?v={version}",
-                "embed_iframe": False,
-                "trust_external": False,
+        async_register_built_in_panel(
+            hass,
+            component_name="custom",
+            sidebar_title="Melitta",
+            sidebar_icon="mdi:coffee-maker",
+            frontend_url_path=PANEL_URL_PATH,
+            config={
+                "_panel_custom": {
+                    "name": "melitta-panel",
+                    "module_url": f"{PANEL_STATIC_PATH}/melitta-panel.js?v={version}",
+                    "embed_iframe": False,
+                    "trust_external": False,
+                },
             },
-        },
-        require_admin=True,
-    )
-    domain_data["panel_registered"] = True
-    _LOGGER.debug("Melitta admin panel registered at /%s", PANEL_URL_PATH)
+            require_admin=True,
+        )
+        domain_data["panel_registered"] = True
+        _LOGGER.debug("Melitta admin panel registered at /%s", PANEL_URL_PATH)
 
 
 def _async_unregister_panel(hass: HomeAssistant) -> None:
