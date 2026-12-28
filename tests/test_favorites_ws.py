@@ -596,10 +596,13 @@ async def test_reload_with_another_model_updates_open_subscriptions(
         await _run("subscribe")(hass, sub, {"id": 1, "entry_id": entry.entry_id})
         assert _events(sub)[-1]["event"]["favorites"][0]["available"] is True
         revision = store.revision
+        seen = len(_events(sub))
 
         assert await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done()
-        # Still pending: nothing may turn unavailable yet.
+        # The reload itself resends the list. Still pending: nothing may turn
+        # unavailable yet.
+        assert len(_events(sub)) == seen + 1
         assert _events(sub)[-1]["event"]["favorites"][0]["available"] is True
 
         after.machine_type = MachineType.BARISTA_T

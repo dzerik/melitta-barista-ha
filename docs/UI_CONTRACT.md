@@ -3865,7 +3865,7 @@ Each machine keeps one ordered list of up to 8 favorites, shared by every user o
 
 **Source.** `{"kind": "directkey", "profile": <slot>, "category": <token>}` with a token from `espresso`, `cafe_creme`, `cappuccino`, `latte_macchiato`, `milk_froth`, `milk`, `water`, or `{"kind": "recipe", "recipe_type": <int>}` where `recipe_type` is the recipe ID minus 200. Profile slots run from 0 (My Coffee) to 4 on the Barista T and to 8 on the Barista TS. The same source cannot be added twice. Selecting a favorite never changes the profile chosen in Home Assistant.
 
-All commands take an explicit `entry_id`. There is no scope parameter. `add` requires the key `source`; without it the request fails the schema with `invalid_format`. Any malformed value, including `null` or a list, answers `unsupported`.
+All commands take an explicit `entry_id`. There is no scope parameter. `add` requires the key `source`; without it the request fails the schema with `invalid_format`. Any malformed value, including `null` or a list, answers `unsupported`, once access and the machine type have been checked (`unauthorized` and `client_not_ready` come first).
 
 **Permissions.** No command needs administrator rights, but an `entry_id` alone grants no access. The server checks the user's entity permissions on all enabled entities of that machine: `list` and `subscribe` need read access, every other command needs control access. Without it, and for an unknown `entry_id`, a non-administrator gets `unauthorized`. An open subscription stops delivering events while read access is missing.
 

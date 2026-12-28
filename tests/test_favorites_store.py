@@ -63,6 +63,25 @@ async def test_add_list_persist(hass, hass_storage):
     assert again.list()[1]["snapshot"] == {"name": "x"}
 
 
+async def test_loads_a_list_saved_by_an_earlier_version(hass, hass_storage):
+    """The stored layout is fixed data here, not written by the current code."""
+    saved = {
+        "id": "f1",
+        "source": _src(1),
+        "snapshot": None,
+        "created": "2026-12-26T10:00:00+00:00",
+        "name": "Mine",
+    }
+    key = f"{DOMAIN}.favorites.e1"
+    hass_storage[key] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": key,
+        "data": {"scopes": {"all": [saved]}},
+    }
+    assert (await _store(hass)).list() == [saved]
+
+
 async def test_ninth_rejected(hass, hass_storage):
     store = await _store(hass)
     for i in range(MAX_FAVORITES):
