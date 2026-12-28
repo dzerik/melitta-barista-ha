@@ -3189,6 +3189,13 @@ excluded `directkey_drinks` attribute with the same descriptors, keyed by profil
 slot then category token. It is `{}` before the cache is populated. This does
 not add keys inside frozen `directkey_recipes` and needs no extra BLE requests.
 
+A second recorder-excluded attribute, `directkey_blends`, reports the bean
+selection of each slot with the same keys: `{"c1": <blend>, "c2": <blend>}`.
+Values are the blend tokens of §3.3 or `null` for the machine-default hopper,
+which a recipe component or favorite snapshot expresses by omitting `blend`.
+If the attribute is absent (older integration), the bean selection is unknown
+and must not be compared.
+
 Clients prefer `recipes.name.<name_key>` for the title, then descriptor `name`.
 They retain the old category label if metadata is absent, null or malformed.
 Data is scoped to each profile/category; refresh, metadata removal and locale
@@ -3858,13 +3865,13 @@ Each machine keeps one ordered list of up to 8 favorites, shared by every user o
 
 **Source.** `{"kind": "directkey", "profile": <slot>, "category": <token>}` with a token from `espresso`, `cafe_creme`, `cappuccino`, `latte_macchiato`, `milk_froth`, `milk`, `water`, or `{"kind": "recipe", "recipe_type": <int>}` where `recipe_type` is the recipe ID minus 200. Profile slots run from 0 (My Coffee) to 4 on the Barista T and to 8 on the Barista TS. The same source cannot be added twice. Selecting a favorite never changes the profile chosen in Home Assistant.
 
-All commands take an explicit `entry_id`. There is no scope parameter.
+All commands take an explicit `entry_id`. There is no scope parameter. `add` requires the key `source`; without it the request fails the schema with `invalid_format`. Any malformed value, including `null` or a list, answers `unsupported`.
 
 **Permissions.** No command needs administrator rights, but an `entry_id` alone grants no access. The server checks the user's entity permissions on all enabled entities of that machine: `list` and `subscribe` need read access, every other command needs control access. Without it, and for an unknown `entry_id`, a non-administrator gets `unauthorized`. An open subscription stops delivering events while read access is missing.
 
 | Command | Additional request data | Result |
 | --- | --- | --- |
-| `melitta_barista/favorites/subscribe` | None | Empty result, then an event with the current list and one more after every change |
+| `melitta_barista/favorites/subscribe` | None | Empty result, then an event with the current list and one more after every change, reload or reconnect |
 | `melitta_barista/favorites/list` | None | `payload` |
 | `melitta_barista/favorites/add` | `source` | `{favorite, revision}` |
 | `melitta_barista/favorites/remove` | `favorite_id` | `{revision}` |
@@ -3879,7 +3886,7 @@ Every result carries `schema_version` (currently 1) next to the fields below, in
 
 `brew` starts the favorite from its stored source, not from the snapshot, after checking the source again against the machine. A source that no longer exists answers `source_unavailable`. A DirectKey favorite brews the recipe of its own profile, and the profile chosen in Home Assistant stays unchanged. A failure (the machine refuses, a Bluetooth error or a timeout) answers `brew_failed` and is never retried automatically.
 
-The subscription belongs to the machine's favorites list, not to the loaded entry, so it keeps delivering events after the entry reloads. Unsubscribing releases it.
+The subscription belongs to the machine's favorites list, not to the loaded entry, so it keeps delivering events after the entry reloads. A reload and every connection to the machine resend the list with the same `revision`, because `available` can change with the model. Unsubscribing releases it.
 
 `reorder` must list exactly the current favorite IDs and echo the latest `revision`. A stale revision or a different set of IDs fails with `invalid_order` and changes nothing.
 

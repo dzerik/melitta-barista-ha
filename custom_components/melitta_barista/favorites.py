@@ -33,7 +33,8 @@ _LOGGER = logging.getLogger("melitta_barista")
 
 MAX_FAVORITES = 8
 MAX_LABEL_LENGTH = 40
-SCOPE_ALL = "all"
+# The storage format can hold several lists; only this one exists.
+_STORAGE_LIST = "all"
 DIRECTKEY_TOKENS: tuple[str, ...] = tuple(c.name.lower() for c in DirectKeyCategory)
 # Models whose profile count and recipe set are known, so that both source
 # kinds can be resolved. ``HC`` alone only says that recipes can be read.
@@ -42,7 +43,7 @@ _HASS_KEY = "favorites"
 
 
 class FavoritesFullError(HomeAssistantError):
-    """The scope already holds MAX_FAVORITES entries."""
+    """The list already holds MAX_FAVORITES entries."""
 
 
 class DuplicateFavoriteError(HomeAssistantError):
@@ -102,10 +103,11 @@ def model_pending(client: Any) -> bool:
 
 
 def _is_int(value: Any) -> bool:
+    """Return whether the value is an integer; JSON booleans do not count."""
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def validate_source(client: Any, source: dict) -> dict:
+def validate_source(client: Any, source: Any) -> dict:
     """Normalize and check a favorite source; raise UnsupportedSourceError."""
     if not supports_favorites(client):
         raise UnsupportedSourceError("favorites are not supported on this machine")
@@ -185,26 +187,30 @@ def build_snapshot(client: Any, source: dict) -> dict | None:
 
 
 class FavoritesStore:
-    """Persistent, ordered favorites list per scope."""
+    """Persistent, ordered favorites list of one machine."""
 
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
+        """Prepare an empty list; call ``async_load`` before using it."""
         self._store: Store = Store(
             hass, 1, f"{DOMAIN}.favorites.{entry_id}", atomic_writes=True
         )
-        self._scopes: dict[str, list[dict]] = {SCOPE_ALL: []}
+        self._items: list[dict] = []
         self._listeners: list[Callable[[], None]] = []
         self.lock = asyncio.Lock()
         self.revision: str = uuid4().hex
 
     async def async_load(self) -> None:
+        """Read the saved list from disk, replacing the one in memory."""
         data = await self._store.async_load()
         scopes = (data or {}).get("scopes") or {}
-        self._scopes = {SCOPE_ALL: list(scopes.get(SCOPE_ALL, []))}
+        self._items = list(scopes.get(_STORAGE_LIST, []))
 
-    def list(self, scope: str = SCOPE_ALL) -> list[dict]:
-        return [dict(f) for f in self._scopes.get(scope, [])]
+    def list(self) -> list[dict]:
+        """Return copies of the favorites in display order."""
+        return [dict(f) for f in self._items]
 
     def async_subscribe(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Call ``listener`` on every notification; return the unsubscriber."""
         self._listeners.append(listener)
 
         def _unsubscribe() -> None:
@@ -214,23 +220,28 @@ class FavoritesStore:
         return _unsubscribe
 
     async def _async_commit(self) -> None:
+        """Save the list under a new revision and notify the listeners."""
         # Caller holds ``lock``; save inside it so writes stay ordered.
         self.revision = uuid4().hex
-        await self._store.async_save({"scopes": self._scopes})
+        await self._store.async_save({"scopes": {_STORAGE_LIST: self._items}})
+        self.async_notify()
+
+    def async_notify(self) -> None:
+        """Tell the listeners that the list or the machine behind it changed.
+
+        The revision stays the same when only the machine changed, because
+        edits based on the current list are still valid.
+        """
         for listener in list(self._listeners):
             try:
                 listener()
             except Exception:  # noqa: BLE001 - a bad listener must not break writes
                 _LOGGER.exception("Favorites listener failed")
 
-    def _items(self, scope: str) -> list[dict]:
-        return self._scopes.setdefault(scope, [])
-
-    async def async_add(
-        self, source: dict, snapshot: dict | None, scope: str = SCOPE_ALL
-    ) -> dict:
+    async def async_add(self, source: dict, snapshot: dict | None) -> dict:
+        """Append a favorite for a validated source and return it."""
         async with self.lock:
-            items = self._items(scope)
+            items = self._items
             if len(items) >= MAX_FAVORITES:
                 raise FavoritesFullError(f"at most {MAX_FAVORITES} favorites")
             if any(f["source"] == source for f in items):
@@ -245,9 +256,10 @@ class FavoritesStore:
             await self._async_commit()
             return dict(fav)
 
-    async def async_remove(self, fav_id: str, scope: str = SCOPE_ALL) -> None:
+    async def async_remove(self, fav_id: str) -> None:
+        """Remove one favorite; raise FavoriteNotFoundError if it is unknown."""
         async with self.lock:
-            items = self._items(scope)
+            items = self._items
             for index, fav in enumerate(items):
                 if fav["id"] == fav_id:
                     del items[index]
@@ -255,11 +267,14 @@ class FavoritesStore:
                     return
             raise FavoriteNotFoundError(fav_id)
 
-    async def async_reorder(
-        self, ids: list[str], revision: str, scope: str = SCOPE_ALL
-    ) -> list[dict]:
+    async def async_reorder(self, ids: list[str], revision: str) -> list[dict]:
+        """Apply a new order and return the list.
+
+        Raises ReorderMismatchError unless ``ids`` holds exactly the current
+        favorites and ``revision`` is the latest one.
+        """
         async with self.lock:
-            items = self._items(scope)
+            items = self._items
             if revision != self.revision:
                 raise ReorderMismatchError("stale revision")
             current = {f["id"]: f for f in items}
@@ -267,13 +282,12 @@ class FavoritesStore:
                 raise ReorderMismatchError("ids do not match the current list")
             items[:] = [current[i] for i in ids]
             await self._async_commit()
-            return self.list(scope)
+            return self.list()
 
-    async def async_set_snapshot(
-        self, fav_id: str, snapshot: dict | None, scope: str = SCOPE_ALL
-    ) -> dict:
+    async def async_set_snapshot(self, fav_id: str, snapshot: dict | None) -> dict:
+        """Replace the stored recipe values of a favorite and return it."""
         async with self.lock:
-            for fav in self._items(scope):
+            for fav in self._items:
                 if fav["id"] == fav_id:
                     fav["snapshot"] = snapshot
                     await self._async_commit()
@@ -286,7 +300,6 @@ class FavoritesStore:
         name: str | None,
         caption: str | None,
         revision: str,
-        scope: str = SCOPE_ALL,
     ) -> dict:
         """Set or clear the custom name and caption of a favorite.
 
@@ -302,11 +315,11 @@ class FavoritesStore:
                     f"at most {MAX_LABEL_LENGTH} characters"
                 )
         async with self.lock:
-            if all(f["id"] != fav_id for f in self._items(scope)):
+            if all(f["id"] != fav_id for f in self._items):
                 raise FavoriteNotFoundError(fav_id)
             if revision != self.revision:
                 raise StaleRevisionError("stale revision")
-            for fav in self._items(scope):
+            for fav in self._items:
                 if fav["id"] == fav_id:
                     if clean_name:
                         fav["name"] = clean_name
@@ -335,6 +348,7 @@ async def async_get_favorites_store(
 
 
 async def async_remove_favorites_store(hass: HomeAssistant, entry_id: str) -> None:
+    """Delete the favorites of a removed entry from memory and disk."""
     stores = hass.data.get(DOMAIN, {}).get(_HASS_KEY, {})
     store = stores.pop(entry_id, None) or FavoritesStore(hass, entry_id)
     await store._store.async_remove()

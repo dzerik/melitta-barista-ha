@@ -178,3 +178,22 @@ async def test_regular_user_group_may_use_everything(
     )
     assert reply["result"]["favorite"]["name"] == "Mine"
     assert (await _call(ws, "brew", kitchen, favorite_id=kitchen.fav))["success"]
+
+
+@pytest.mark.parametrize("source", [None, [], "espresso", 3, {}, {"kind": []}])
+async def test_malformed_source_is_unsupported(
+    hass, machines, hass_ws_client, hass_admin_user, source
+):
+    """The documented code, not the schema's ``invalid_format``."""
+    ws = await hass_ws_client(hass)
+    kitchen = machines[0]
+    before = kitchen.store.list()
+    reply = await _call(ws, "add", kitchen, source=source)
+    assert reply["error"]["code"] == "unsupported"
+    assert kitchen.store.list() == before
+
+
+async def test_missing_source_is_invalid_format(hass, machines, hass_ws_client):
+    ws = await hass_ws_client(hass)
+    reply = await _call(ws, "add", machines[0])
+    assert reply["error"]["code"] == "invalid_format"

@@ -26,7 +26,6 @@ from homeassistant.helpers import entity_registry as er
 from .const import DOMAIN, DirectKeyCategory, RecipeId
 from .favorites import (
     MAX_FAVORITES,
-    SCOPE_ALL,
     DuplicateFavoriteError,
     FavoriteNotFoundError,
     FavoritesFullError,
@@ -93,7 +92,7 @@ def _view(client: Any, fav: dict) -> dict:
 
 def _stored(store: FavoritesStore, client: Any, fav_id: str) -> dict:
     """Return a stored favorite whose source still exists on the machine."""
-    fav = next((f for f in store.list(SCOPE_ALL) if f["id"] == fav_id), None)
+    fav = next((f for f in store.list() if f["id"] == fav_id), None)
     if fav is None:
         raise FavoriteNotFoundError(fav_id)
     # The machine type may have changed since the favorite was added.
@@ -103,8 +102,9 @@ def _stored(store: FavoritesStore, client: Any, fav_id: str) -> dict:
 
 
 def _payload(store: FavoritesStore, client: Any) -> dict[str, Any]:
+    """Return the complete list as sent by ``list``, ``reorder`` and events."""
     return {
-        "favorites": [_view(client, f) for f in store.list(SCOPE_ALL)],
+        "favorites": [_view(client, f) for f in store.list()],
         "revision": store.revision,
         "max": MAX_FAVORITES,
     }
@@ -286,7 +286,8 @@ async def _brew(
 _COMMANDS = (
     ("subscribe", {}, _subscribe),
     ("list", {}, _list),
-    ("add", {vol.Required("source"): dict}, _add),
+    # Any value passes here: ``validate_source`` answers ``unsupported``.
+    ("add", {vol.Required("source"): object}, _add),
     ("remove", {vol.Required("favorite_id"): cv.string}, _remove),
     (
         "reorder",

@@ -549,3 +549,79 @@ async def test_concurrent_labels_accept_exactly_one(hass, hass_storage):
     assert [_error_code(c) for c in conns if c.send_error.called] == [
         "stale_revision"
     ] * 4
+
+
+async def test_reload_with_another_model_updates_open_subscriptions(
+    hass, hass_storage
+):
+    """A changed machine reaches the dashboard without a list edit."""
+    from unittest.mock import patch
+
+    from . import MOCK_CONFIG_DATA
+    from .test_init import _mock_client
+
+    def _machine(machine_type):
+        client = _mock_client()
+        client.machine_type = machine_type
+        client.directkey_recipes = {}
+        client.base_recipes = {}
+        return client
+
+    before = _machine(MachineType.BARISTA_TS)
+    after = _machine(None)  # the model is unknown until the first handshake
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=MOCK_CONFIG_DATA, unique_id="aabbccddeeff"
+    )
+    entry.add_to_hass(hass)
+    with (
+        patch(
+            "custom_components.melitta_barista.MelittaBleClient",
+            side_effect=[before, after],
+        ),
+        patch(
+            "custom_components.melitta_barista.bluetooth.async_ble_device_from_address",
+            return_value=None,
+        ),
+        patch(
+            "custom_components.melitta_barista.bluetooth.async_register_callback",
+            return_value=lambda: None,
+        ),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        store = await fa.async_get_favorites_store(hass, entry.entry_id)
+        slot8 = {"kind": "directkey", "profile": 8, "category": "espresso"}
+        await store.async_add(slot8, None)
+        sub = _conn(is_admin=True)
+        await _run("subscribe")(hass, sub, {"id": 1, "entry_id": entry.entry_id})
+        assert _events(sub)[-1]["event"]["favorites"][0]["available"] is True
+        revision = store.revision
+
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        # Still pending: nothing may turn unavailable yet.
+        assert _events(sub)[-1]["event"]["favorites"][0]["available"] is True
+
+        after.machine_type = MachineType.BARISTA_T
+        for call in after.add_connection_callback.call_args_list:
+            if call.args[0].__name__ == "_refresh_favorites":
+                call.args[0](True)
+    event = _events(sub)[-1]["event"]
+    assert event["favorites"][0]["available"] is False
+    # The list itself did not change, so pending edits stay valid.
+    assert event["revision"] == store.revision == revision
+
+
+async def test_notify_uses_the_reloaded_client(hass, hass_storage):
+    entry = _entry(hass)
+    store = await fa.async_get_favorites_store(hass, entry.entry_id)
+    await store.async_add(
+        {"kind": "directkey", "profile": 8, "category": "espresso"}, None
+    )
+    sub = _conn()
+    await _run("subscribe")(hass, sub, {"id": 1, "entry_id": entry.entry_id})
+    entry.runtime_data = _client()
+    entry.runtime_data.machine_type = MachineType.BARISTA_T
+    store.async_notify()
+    assert len(_events(sub)) == 2
+    assert _events(sub)[-1]["event"]["favorites"][0]["available"] is False

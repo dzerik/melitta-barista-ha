@@ -1415,9 +1415,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if brand.brand_slug == "nivona":
         client.status_editor = StatusEditor(hass, entry, client)
         await client.status_editor.load()
-    await async_get_favorites_store(hass, entry.entry_id)
+    favorites = await async_get_favorites_store(hass, entry.entry_id)
     async_register_favorites_websocket(hass)
     entry.runtime_data = client
+
+    @callback
+    def _refresh_favorites(connected: bool) -> None:
+        """Resend the favorites: their availability depends on the model."""
+        if connected:
+            favorites.async_notify()
+
+    # Open subscriptions outlive a reload, so they learn about the new client
+    # now and about its model once the handshake has reported it.
+    client.add_connection_callback(_refresh_favorites)
+    entry.async_on_unload(
+        lambda: client.remove_connection_callback(_refresh_favorites)
+    )
+    favorites.async_notify()
 
     source_issue_id = f"ble_source_unavailable_{address}"
     migration_issue_id = f"ble_source_migration_{address}"
@@ -2471,7 +2485,7 @@ def _runtime_configuration(entry: ConfigEntry) -> dict[str, Any]:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Remove saved machine readings when the integration entry is deleted."""
+    """Remove saved readings, profile and favorites of a deleted entry."""
     from ._stat_history import statistics_store
 
     await statistics_store(hass, entry.entry_id).async_remove()
