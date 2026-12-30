@@ -2,6 +2,10 @@
 
 All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
+## [0.102.1] — 2026-12-30
+
+- Show the measured 25 ml minimum per active component for Barista TS Smart. Preserve smaller stored amounts when editing other fields and keep existing service calls compatible. Thanks to @PPP01 for the measurements and #107.
+
 ## [0.102.0] — 2026-12-30
 
 - Add `save_recipe` to edit standard recipes on compatible Melitta machines. The action changes only the requested fields, checks readiness before sending, compares the full result and returns the previous values for undo. Thanks to @PPP01 for #106.

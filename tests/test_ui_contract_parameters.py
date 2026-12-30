@@ -76,7 +76,7 @@ def test_parameters_melitta_ts_payload_pinned_verbatim():
                       "applies_to": ["milk"], "tokens": ["warm_milk", "milk_froth"]},
         "portion_ml": {"kind": "range", "scope": ["freestyle"], "unit": "ml",
                        "per_component": True,
-                       "c1": {"min": 5, "max": 250, "step": 5},
+                       "c1": {"min": 25, "max": 250, "step": 5},
                        "c2": {"min": 0, "max": 250, "step": 5}},
     }
 

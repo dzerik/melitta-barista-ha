@@ -259,6 +259,21 @@ class MelittaRecipes extends LitElement {
       : FALLBACK_PORTION_LIMITS[comp];
   }
 
+  /** Smallest amount an active component dispenses; an active c2 shares the c1 minimum. */
+  _firstPortion(comp) {
+    const { min, step } = { ...FALLBACK_PORTION_LIMITS[comp], ...this._portionLimits(comp) };
+    if (min > 0 || comp === "c1") return min || step;
+    const floor = { ...FALLBACK_PORTION_LIMITS.c1, ...this._portionLimits("c1") }.min;
+    return Math.max(1, Math.ceil(floor / step)) * step;
+  }
+
+  /** Show the expected pour while retaining the stored amount for unrelated edits. */
+  _raisePortion(form, comp) {
+    const first = this._firstPortion(comp);
+    return form.process !== "none" && form.portion_ml > 0 && form.portion_ml < first
+      ? { ...form, storedPortion: form.portion_ml, portion_ml: first } : form;
+  }
+
   /** Clamp + step-snap a portion value against the contract limits. */
   _clampPortion(value, comp) {
     const { min, max, step } = { ...FALLBACK_PORTION_LIMITS[comp], ...this._portionLimits(comp) };
@@ -266,7 +281,9 @@ class MelittaRecipes extends LitElement {
     if (!Number.isFinite(v)) v = min;
     const last = min + Math.floor((max - min) / step) * step;
     v = min + Math.round((v - min) / step) * step;
-    return Math.min(last, Math.max(min, v));
+    v = Math.min(last, Math.max(min, v));
+    return comp === "c2" && this._editing?.c2?.process !== "none"
+      ? Math.max(this._firstPortion(comp), v) : v;
   }
 
   /**
@@ -441,8 +458,8 @@ class MelittaRecipes extends LitElement {
       configured_recipe: recipe?.configured_recipe || null,
       icon: recipe?.icon || null,
       empty: !components[0],
-      c1: this._componentForm(components[0], this._componentDefaults("c1")),
-      c2: this._componentForm(components[1], this._componentDefaults("c2")),
+      c1: this._raisePortion(this._componentForm(components[0], this._componentDefaults("c1")), "c1"),
+      c2: this._raisePortion(this._componentForm(components[1], this._componentDefaults("c2")), "c2"),
     };
   }
 
@@ -452,10 +469,12 @@ class MelittaRecipes extends LitElement {
 
   _updateComponent(slot, key, value) {
     if (!this._editing) return;
-    this._editing = {
-      ...this._editing,
-      [slot]: { ...this._editing[slot], [key]: value },
-    };
+    const next = { ...this._editing[slot], [key]: value };
+    if (key === "portion_ml" || key === "process") delete next.storedPortion;
+    if (key === "process") {
+      next.portion_ml = value === "none" ? 0 : Math.max(next.portion_ml, this._firstPortion(slot));
+    }
+    this._editing = { ...this._editing, [slot]: next };
     if (this._editing.freestyle && (key === "portion_ml" || key === "process")) {
       this._resetCupRatio();
     }
@@ -470,7 +489,7 @@ class MelittaRecipes extends LitElement {
     const components = recipe?.components || [];
     const form = (index, slot) => {
       const component = components[index];
-      const result = this._componentForm(component, this._componentDefaults(slot));
+      const result = this._raisePortion(this._componentForm(component, this._componentDefaults(slot)), slot);
       if (component && Object.hasOwn(component, "blend")) {
         // source_recipe_id preserves the original hopper, including the machine default (0).
         result.blend = Number.isInteger(component.blend) && component.blend >= 0
@@ -502,7 +521,7 @@ class MelittaRecipes extends LitElement {
           || !["coffee", "milk", "water"].includes(component.process)
           || !this._vocab("process").includes(component.process)
           || !(component.portion_ml > 0) || !(step > 0)) continue;
-      const first = min > 0 ? min : step;
+      const first = this._firstPortion(slot);
       const last = min + Math.floor((max - min) / step) * step;
       if (first <= last) portions.push({ slot, ml: component.portion_ml, first, last, step });
     }
@@ -555,8 +574,7 @@ class MelittaRecipes extends LitElement {
       return false;
     }
     const slots = portions.map(part => part.slot);
-    return slots.includes("c1") && (slots.includes("c2") || draft.c2.process === "none"
-      || (draft.c2.portion_ml === 0 && this._vocab("process").includes(draft.c2.process)));
+    return slots.includes("c1") && (slots.includes("c2") || draft.c2.process === "none");
   }
 
   async _brewFreestyle() {
@@ -576,7 +594,7 @@ class MelittaRecipes extends LitElement {
         if (comp[key] != null) data[`${key}${n}`] = comp[key];
       }
       data[`shots${n}`] = this._componentShots(comp);
-      data[`portion${n}_ml`] = comp.portion_ml;
+      data[`portion${n}_ml`] = comp.process === "none" ? 0 : comp.portion_ml;
     }
     this._busy = true;
     try {
@@ -631,13 +649,13 @@ class MelittaRecipes extends LitElement {
         aroma1: c1.aroma,
         temperature1: c1.temperature,
         shots1: this._componentShots(c1),
-        portion1_ml: this._clampPortion(c1.portion_ml, "c1"),
+        portion1_ml: c1.storedPortion ?? this._clampPortion(c1.portion_ml, "c1"),
         process2: c2.process,
         intensity2: c2.intensity,
         aroma2: c2.aroma,
         temperature2: c2.temperature,
         shots2: this._componentShots(c2),
-        portion2_ml: this._clampPortion(c2.portion_ml, "c2"),
+        portion2_ml: c2.process === "none" ? 0 : (c2.storedPortion ?? this._clampPortion(c2.portion_ml, "c2")),
       });
       if (scope !== this._scopeVersion) return;
       this._closeEditor();
@@ -767,15 +785,21 @@ class MelittaRecipes extends LitElement {
   }
 
   _renderPortion(slot, comp, disabled) {
-    const { min, max, step } = this._portionLimits(comp);
-    const value = this._editing?.[slot]?.portion_ml ?? min;
+    const { min: lowest, max, step } = this._portionLimits(comp);
+    const min = disabled ? lowest : this._firstPortion(comp);
+    const form = this._editing?.[slot];
+    const value = disabled ? 0 : (form?.portion_ml ?? min);
     return html`
       <label>${this._t("recipes.portion")}
         <input type="number" min=${min} max=${max} step=${step}
           .value=${String(value)} ?disabled=${disabled}
-          @change=${(e) => this._updateComponent(
-            slot, "portion_ml", this._clampPortion(e.target.value, comp),
-          )} />
+          @change=${(e) => {
+            const amount = this._clampPortion(e.target.value, comp);
+            e.target.value = String(amount);
+            this._updateComponent(slot, "portion_ml", amount);
+          }} />
+        ${form?.storedPortion != null
+          ? html`<small>${form.storedPortion} ml → ☕ ${value} ml</small>` : ""}
       </label>
     `;
   }

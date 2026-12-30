@@ -134,7 +134,7 @@ save_directkey:
             - "intense"
     portion1_ml:
       name: Component 1 Portion (ml)
-      description: Portion size in ml (multiples of 5).
+      description: Stored in 5 ml steps. Barista TS Smart dispenses at least 25 ml.
       required: false
       default: 40
       selector:
@@ -318,7 +318,7 @@ brew_freestyle:
             - "intense"
     portion1_ml:
       name: Component 1 Portion (ml)
-      description: Portion size in ml (multiples of 5).
+      description: Stored in 5 ml steps. Barista TS Smart dispenses at least 25 ml.
       required: false
       default: 40
       selector:

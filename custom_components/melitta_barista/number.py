@@ -215,7 +215,8 @@ async def async_setup_entry(
         if "HJ" in client.brand.supported_extensions:
             entities.append(MelittaFreestyleNumber(
                 client, entry, name, "portion_1", "Freestyle Portion 1",
-                "mdi:cup-water", 5, 250, 5, "freestyle_portion1_ml",
+                "mdi:cup-water", (resolved.minimum_dispense_ml if resolved else None) or 5,
+                250, 5, "freestyle_portion1_ml",
             ))
             entities.append(MelittaFreestyleNumber(
                 client, entry, name, "portion_2", "Freestyle Portion 2",
@@ -438,6 +439,14 @@ class MelittaFreestyleNumber(MelittaDeviceMixin, RestoreNumber):
         self._attr_native_step = step
 
     @property
+    def native_min_value(self) -> float:
+        """Pick up the family after a late BLE handshake without replacing the entity."""
+        caps = self._client.capabilities
+        if self._key == "portion_1" and caps is not None:
+            return caps.minimum_dispense_ml or 5
+        return self._attr_native_min_value
+
+    @property
     def unique_id(self) -> str:
         return f"{self._client.address}_freestyle_{self._key}"
 
@@ -450,6 +459,7 @@ class MelittaFreestyleNumber(MelittaDeviceMixin, RestoreNumber):
         return self._client.connected
 
     async def async_added_to_hass(self) -> None:
+        """Restore valid legacy portions at the nearest measured minimum."""
         await super().async_added_to_hass()
         data = await self.async_get_last_number_data()
         if data is not None:
@@ -461,12 +471,13 @@ class MelittaFreestyleNumber(MelittaDeviceMixin, RestoreNumber):
             value = float(saved) if not isinstance(saved, bool) else math.nan
         except (TypeError, ValueError, OverflowError):
             value = math.nan
+        minimum = self.native_step if self._key == "portion_1" else 0
         if (
             math.isfinite(value)
-            and self.native_min_value <= value <= self.native_max_value
-            and (value - self.native_min_value) % self.native_step == 0
+            and minimum <= value <= self.native_max_value
+            and (value - minimum) % self.native_step == 0
         ):
-            setattr(self._client, self._client_attr, int(value))
+            setattr(self._client, self._client_attr, int(max(value, self.native_min_value)))
         self._client.add_connection_callback(self._on_connection_change)
 
     async def async_will_remove_from_hass(self) -> None:
@@ -474,6 +485,8 @@ class MelittaFreestyleNumber(MelittaDeviceMixin, RestoreNumber):
 
     @callback
     def _on_connection_change(self, connected: bool) -> None:
+        if connected and self._key == "portion_1" and self.native_value < self.native_min_value:
+            setattr(self._client, self._client_attr, int(self.native_min_value))
         self.async_write_ha_state()
 
     async def async_set_native_value(self, value: float) -> None:

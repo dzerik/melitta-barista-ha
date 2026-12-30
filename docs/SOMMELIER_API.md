@@ -970,7 +970,7 @@ The full UI Contract v1 document (normative shape: `docs/UI_CONTRACT.md`
   "machine": { "brand": "melitta", "machine_type": "BARISTA_TS", "...": "..." },
   "capabilities": { "supports_freestyle": true, "hopper_count": 2, "...": "..." },
   "vocabularies": { "status": { "...": "..." }, "freestyle": { "...": "..." } },
-  "limits": { "portion_ml": { "c1": { "min": 5, "max": 250, "step": 5 },
+  "limits": { "portion_ml": { "c1": { "min": 25, "max": 250, "step": 5 },
                               "c2": { "min": 0, "max": 250, "step": 5 } } },
   "recipes": [ { "recipe_id": 200, "name": "Espresso", "category": "espresso",
                  "icon": { "spec_version": 1, "...": "..." } } ],

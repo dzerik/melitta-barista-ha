@@ -227,6 +227,14 @@ _PORTION_LIMITS: dict[str, dict[str, int]] = {
 }
 
 
+def _portion_limits(capabilities_block: Mapping[str, Any]) -> dict[str, dict[str, int]]:
+    """Use a measured model floor for active portions and keep c2 zero for off."""
+    limits = {component: dict(values) for component, values in _PORTION_LIMITS.items()}
+    if floor := capabilities_block.get("minimum_dispense_ml"):
+        limits["c1"]["min"] = floor
+    return limits
+
+
 # ---------------------------------------------------------------------------
 # Deterministic rounding helpers (§4.9)
 # ---------------------------------------------------------------------------
@@ -404,6 +412,7 @@ def compute_contract_fingerprint(client: Any) -> str | None:
         "machine_type": machine_type.name if machine_type is not None else None,
         "supported_extensions": sorted(brand.supported_extensions),
         "supports_recipe_writes": caps.supports_recipe_writes,
+        "minimum_dispense_ml": getattr(caps, "minimum_dispense_ml", None),
         "supports_stats": caps.supports_stats,
         "supports_factory_reset": caps.supports_factory_reset,
         "supports_brew_overrides": caps.supports_brew_overrides,
@@ -511,6 +520,7 @@ def build_capabilities_block(client: Any) -> dict[str, Any]:
         "supports_factory_reset": caps.supports_factory_reset,
         "supports_brew_overrides": caps.supports_brew_overrides,
         "supports_freestyle": "HJ" in brand.supported_extensions,
+        **({"minimum_dispense_ml": floor} if (floor := getattr(caps, "minimum_dispense_ml", None)) else {}),
         **({"flying_picture": display} if (display := picture_descriptor(client)) else {}),
         # Old cards interpret this bit as Melitta's 200-based recipe IDs.
         "supports_favorites": "HC" in brand.supported_extensions and supports_favorites(client),
@@ -634,8 +644,7 @@ def build_parameters(capabilities_block: Mapping[str, Any]) -> dict[str, Any]:
             "scope": portion_scope,
             "unit": "ml",
             "per_component": True,
-            "c1": dict(_PORTION_LIMITS["c1"]),
-            "c2": dict(_PORTION_LIMITS["c2"]),
+            **_portion_limits(capabilities_block),
         }
     return parameters
 
@@ -1561,10 +1570,7 @@ def build_ui_contract(entry: Any, client: Any) -> dict[str, Any]:
         "capabilities": capabilities_block,
         "vocabularies": build_vocabularies(capabilities_block),
         "limits": {
-            "portion_ml": {
-                component: dict(limits)
-                for component, limits in _PORTION_LIMITS.items()
-            },
+            "portion_ml": _portion_limits(capabilities_block),
         },
         # v2 blocks (§6.0): additive within contract_version 1.
         "parameters": build_parameters(capabilities_block),

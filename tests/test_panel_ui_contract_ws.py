@@ -152,7 +152,7 @@ def test_ui_contract_happy_path():
         "hopper_1", "hopper_2",
     ]
     assert payload["limits"]["portion_ml"]["c1"] == {
-        "min": 5, "max": 250, "step": 5,
+        "min": 25, "max": 250, "step": 5,
     }
     assert payload["recipes"], "recipe catalog must not be empty"
     assert payload["status_attribute_entity"] == "state"

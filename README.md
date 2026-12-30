@@ -777,7 +777,11 @@ read, saving fails instead of replacing unknown settings with defaults.
 
 Change a standard recipe (IDs 200–223) on a Melitta machine. The change is
 stored on the machine: it applies to everyone and also appears in the machine's
-own menu. Fields you leave out keep their stored value.
+own menu. Set at least one field. Fields you leave out keep their stored value.
+Use 5 ml steps up to 250 ml. The first component must be active. To disable the
+second, send both `process2: none` and `portion2_ml: 0`. An active component
+needs a positive amount. Recipes 210–212 and hopper selection require Barista TS.
+The action refuses to overwrite an unrecognized value that could not be restored.
 
 | Parameter | Type | Required | Description |
 |-----------|------|:--------:|-------------|
@@ -800,7 +804,7 @@ response_variable: saved
 The machine must be connected and ready. The recipe is read back after writing,
 and the action reports an error if the machine did not keep the change. The
 optional response contains the recipe `before` and `after`. Send the fields of
-`before` to undo the change, or use `melitta_barista.reset_recipe` to restore
+`before` with the same `entity_id` to undo the change, or use `melitta_barista.reset_recipe` to restore
 the factory settings.
 
 ### `melitta_barista.refresh_recipes`

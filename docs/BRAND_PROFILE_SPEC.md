@@ -16,6 +16,10 @@ methods and per-family `MachineCapabilities` flags.
 
 ---
 
+`MachineCapabilities.minimum_dispense_ml` records a measured minimum volume
+for an active liquid component. Leave it unset for untested families.
+The limit affects editing and expected output. The recipe encoding stays unchanged.
+
 ## 1. Required `BrandProfile` surface
 
 Nivona HE brew starts are sent once. A missing or negative acknowledgment

@@ -333,7 +333,7 @@ interface UiContractResponse {
 
   limits: {
     portion_ml: {
-      c1: { min: number; max: number; step: number };  // {5, 250, 5}
+      c1: { min: number; max: number; step: number };  // {25, 250, 5} on Barista TS Smart, otherwise {5, 250, 5}
       c2: { min: number; max: number; step: number };  // {0, 250, 5}
     };
   };
@@ -653,7 +653,7 @@ Client rendering contract:
   },
   "limits": {
     "portion_ml": {
-      "c1": { "min": 5, "max": 250, "step": 5 },
+      "c1": { "min": 25, "max": 250, "step": 5 },
       "c2": { "min": 0, "max": 250, "step": 5 }
     }
   },
@@ -1384,6 +1384,12 @@ not rendered; enum `tokens` are byte-equal to the const-map keys (§3.1) and are
 the exact set the server's `_resolve_enum` accepts for this machine. Clamp
 rules travel as data; enforcement stays server-side (§1.2 — unchanged).
 
+When `capabilities.minimum_dispense_ml` is present, it describes a measured
+minimum per active component. On Barista TS Smart this is 25 ml. Zero for c2
+means inactive. Clients should apply the active minimum to both components.
+Standard and DirectKey recipe storage and action inputs retain 5 ml precision.
+Preserve existing smaller values when changing unrelated fields.
+
 #### 6.1.2 Relationship to v1 `vocabularies.freestyle` / `limits.portion_ml`: mirror-and-freeze
 
 The v1 blocks are neither removed (forbidden by §5.2.1) nor left to drift.
@@ -1410,7 +1416,7 @@ Normatively (also appended as §5.2 rule 7):
 | `shots` | enum | `none one two three` | same | `freestyle` (Melitta only) |
 | `milk_mode` | enum, `applies_to: ["milk"]` | `warm_milk milk_froth` | absent | `freestyle` (Melitta only) |
 | `blend` | enum, `applies_to: ["coffee"]` | `hopper_1 hopper_2` (T: 1) | `hopper_1` | `freestyle` |
-| `portion_ml` | range, `per_component`, `unit: "ml"` | c1 {5,250,5}, c2 {0,250,5} | same | Melitta: `freestyle`; Nivona: `brew_override` |
+| `portion_ml` | range, `per_component`, `unit: "ml"` | TS Smart c1 {25,250,5}, otherwise c1 {5,250,5}. c2 {0,250,5} | same | Melitta: `freestyle`; Nivona: `brew_override` |
 
 `brew_override`-scoped descriptors are emitted **iff**
 `capabilities.supports_brew_overrides`; `freestyle`-scoped descriptors iff
@@ -1474,7 +1480,7 @@ Melitta Barista TS (extends the §3.7 document):
                    "tokens": ["warm_milk", "milk_froth"] },
   "portion_ml":  { "kind": "range", "scope": ["freestyle"], "unit": "ml",
                    "per_component": true,
-                   "c1": { "min": 5, "max": 250, "step": 5 },
+                   "c1": { "min": 25, "max": 250, "step": 5 },
                    "c2": { "min": 0, "max": 250, "step": 5 } }
 },
 "forbidden_combinations": []

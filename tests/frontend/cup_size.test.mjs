@@ -230,3 +230,61 @@ test("the machine-default hopper is preserved, and an unknown coffee hopper requ
   assert.equal(calls.length, 4);
   assert.equal(calls.at(-1)[2].blend1, "hopper_1");
 });
+
+test("a second component starts at the machine minimum once it is active", async () => {
+  const { element, calls } = await panel();
+  element.contract.limits = { portion_ml: { c1: { min: 25, max: 250, step: 5 }, c2: { min: 0, max: 250, step: 5 } } };
+  const field = slot => [...templates(element._renderComponentBlock(slot, "recipes.component1"))]
+    .find(view => view.values.includes("recipes.portion"));
+  // Stored amounts the machine would raise anyway open at its minimum.
+  for (const open of [r => element._openFreestyle(r), r => element._openEditor(r, 0)]) {
+    open({ ...recipe, components: [{ ...coffee, portion_ml: 5 }, { ...milk, portion_ml: 10 }] });
+    assert.deepEqual(amounts(element), [25, 25]);
+  }
+  handler(field("c2"), "change")({ target: { value: "10" } });
+  assert.deepEqual(amounts(element), [25, 25]);
+  element._openFreestyle({ ...recipe, components: [coffee, { ...milk, process: "none", portion_ml: 0 }] });
+  assert.deepEqual(amounts(element), [40, 0]);
+  element._updateComponent("c2", "process", "milk");
+  assert.deepEqual(amounts(element), [40, 25]);
+  element._resizeCup("10");
+  assert.deepEqual(amounts(element), [40, 25]);
+  assert.equal(calls.length, 0);
+});
+
+test("DirectKey preserves legacy storage until a volume is explicitly changed", async () => {
+  const { element, calls } = await panel();
+  element.contract.limits = { portion_ml: { c1: { min: 25, max: 250, step: 5 }, c2: { min: 0, max: 250, step: 5 } } };
+  element._load = async () => {};
+  const legacy = { ...recipe, components: [{ ...coffee, portion_ml: 10 }, { ...milk, portion_ml: 15 }] };
+  element._openEditor(legacy, 0);
+  element._updateComponent("c1", "temperature", "cold");
+  await element._save();
+  assert.equal(calls.at(-1)[2].portion1_ml, 10);
+  assert.equal(calls.at(-1)[2].portion2_ml, 15);
+  element._openEditor(legacy, 0);
+  element._updateComponent("c1", "portion_ml", 25);
+  element._updateComponent("c2", "process", "none");
+  await element._save();
+  assert.equal(calls.at(-1)[2].portion1_ml, 25);
+  assert.equal(calls.at(-1)[2].portion2_ml, 0);
+});
+
+test("clearing active milk cannot brew zero and disabling milk sends zero", async () => {
+  const { element, calls } = await panel();
+  element.contract.limits = { portion_ml: { c1: { min: 25, max: 250, step: 5 }, c2: { min: 0, max: 250, step: 5 } } };
+  element._openFreestyle(recipe);
+  const field = [...templates(element._renderComponentBlock("c2", "recipes.component1"))]
+    .find(view => view.values.includes("recipes.portion"));
+  const target = { value: "" };
+  handler(field, "change")({ target });
+  assert.equal(element._editing.c2.portion_ml, 25);
+  assert.equal(target.value, "25");
+  element._updateComponent("c2", "portion_ml", 0);
+  assert.equal(element._canBrewFreestyle(), false);
+  await element._brewFreestyle();
+  assert.equal(calls.length, 0);
+  element._updateComponent("c2", "process", "none");
+  await element._brewFreestyle();
+  assert.equal(calls.at(-1)[2].portion2_ml, 0);
+});

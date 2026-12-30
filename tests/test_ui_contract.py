@@ -204,6 +204,7 @@ def test_capabilities_block_melitta_ts():
         "strength_levels": 5,
         "has_aroma_balance": True,
         "hopper_count": 2,
+        "minimum_dispense_ml": 25,
         "has_milk_system": True,
         "tolerated_brew_manipulations": [],
     }
@@ -815,7 +816,7 @@ def test_build_ui_contract_melitta_document():
     assert doc["capabilities"]["hopper_count"] == 2
     assert doc["limits"] == {
         "portion_ml": {
-            "c1": {"min": 5, "max": 250, "step": 5},
+            "c1": {"min": 25, "max": 250, "step": 5},
             "c2": {"min": 0, "max": 250, "step": 5},
         },
     }

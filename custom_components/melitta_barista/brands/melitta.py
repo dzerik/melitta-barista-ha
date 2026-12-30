@@ -106,6 +106,7 @@ _MELITTA_FAMILIES: dict[str, MachineCapabilities] = {
     ),
     "barista_ts": MachineCapabilities(
         family_key="barista_ts",
+        minimum_dispense_ml=25,
         model_name="Barista TS Smart",
         supports_recipe_writes=True,
         supports_stats=True,

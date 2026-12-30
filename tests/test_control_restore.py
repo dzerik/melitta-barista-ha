@@ -222,3 +222,24 @@ async def test_text_restore_rejects_overlong_names(hass):
     entity.hass = hass
     await entity.async_added_to_hass()
     assert client.freestyle_name == "Custom"
+
+
+@pytest.mark.parametrize("late", [False, True])
+async def test_old_freestyle_value_restores_to_measured_minimum(hass, late):
+    client = _client()
+    caps = client.brand.capabilities_for("barista_ts")
+    if not late:
+        client._capabilities = caps
+    entity = _controls(client)["number"][0]
+    mock_restore_cache_with_extra_data(hass, [(State(entity.entity_id, "unavailable"), {
+        "native_value": 10, "native_min_value": 5, "native_max_value": 250,
+        "native_step": 5, "native_unit_of_measurement": "ml",
+    })])
+    entity.hass = hass
+    await entity.async_added_to_hass()
+    if late:
+        assert client.freestyle_portion1_ml == 10
+        client._capabilities = caps
+        entity.async_write_ha_state = MagicMock()
+        entity._on_connection_change(True)
+    assert entity.native_min_value == client.freestyle_portion1_ml == 25
