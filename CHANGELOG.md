@@ -2,6 +2,12 @@
 
 All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
+## [0.102.3b1] — 2026-12-30
+
+- First beta with the `save_recipe` action for shared Melitta standard recipes (#106). Check the model, current BLE session and readiness before sending a single write. Verify the complete recipe and return the previous values for undo.
+- Apply the measured 25 ml minimum to active ingredients on a confirmed Barista TS Smart (#107). Keep smaller stored amounts when editing other fields and preserve 5 ml action inputs for existing automations.
+- Thanks to @PPP01 for both contributions and the Barista TS Smart measurements.
+
 ## [0.102.2] — 2026-12-30
 
 - Require a matching machine type for model-specific portion limits and standard recipe writes. Wait for a fresh status after a machine action and stop recipe read retries on a connection change.
