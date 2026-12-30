@@ -119,43 +119,25 @@ PLATFORMS: list[Platform] = [
 def _async_cleanup_legacy_recipe_buttons(
     hass: HomeAssistant, entry: ConfigEntry, address: str
 ) -> None:
-    """Remove old per-recipe button entities left from versions before v0.6.0.
+    """Remove obsolete per-drink buttons without losing current registry entries.
 
-    Previously each recipe had its own button. Two unique_id formats existed:
-    - Numeric: {address}_brew_{200..223}
-    - Named:  {address}_brew_{recipe_name} (e.g. _brew_americano)
-    Now there is a single Brew button + Recipe select entity.
+    The legacy suffix could be a number, a recipe name or a custom slug.
+    MyCoffee slots may be absent from the live platform until the first handshake.
     """
     registry = er.async_get(hass)
+    prefix = f"{address}_brew_"
     removed = 0
-
-    # Format 1: numeric IDs {address}_brew_200 .. {address}_brew_223
-    for recipe_value in range(200, 224):
-        unique_id = f"{address}_brew_{recipe_value}"
-        entity_id = registry.async_get_entity_id("button", DOMAIN, unique_id)
-        if entity_id:
-            registry.async_remove(entity_id)
-            removed += 1
-
-    # Format 2: named IDs {address}_brew_{enum_name}
-    from .const import RecipeId  # noqa: PLC0415
-    for recipe in RecipeId:
-        unique_id = f"{address}_brew_{recipe.name.lower()}"
-        entity_id = registry.async_get_entity_id("button", DOMAIN, unique_id)
-        if entity_id:
-            registry.async_remove(entity_id)
-            removed += 1
-
-    # Format 3: any remaining button entities with _brew_ pattern in unique_id
     for ent in er.async_entries_for_config_entry(registry, entry.entry_id):
-        if (
-            ent.domain == "button"
-            and "_brew_" in (ent.unique_id or "")
-            and ent.unique_id not in (f"{address}_brew", f"{address}_brew_freestyle")
-        ):
-            registry.async_remove(ent.entity_id)
-            removed += 1
-
+        if ent.domain != "button" or ent.platform != DOMAIN:
+            continue
+        uid = ent.unique_id or ""
+        if not uid.startswith(prefix):
+            continue
+        suffix = uid.removeprefix(prefix)
+        if suffix == "freestyle" or suffix.startswith("mycoffee_slot_"):
+            continue
+        registry.async_remove(ent.entity_id)
+        removed += 1
     if removed:
         _LOGGER.info("Cleaned up %d legacy recipe button entities", removed)
 
@@ -496,6 +478,54 @@ def _ble_source_available(hass: HomeAssistant, source: str) -> bool:
         )
     except Exception:  # noqa: BLE001 — treat registry uncertainty as available
         return True
+
+
+def _resolve_proxy_source(hass: HomeAssistant, address: str, source: str) -> str:
+    """Map a missing ESPHome node MAC to its own Bluetooth radio only (#96).
+
+    Older ESPHome versions reported the node MAC as the scanner source.
+    Never infer a bond owner from a MAC offset, name or nearby advertisement.
+    """
+    target = _norm_ble_source(source)
+    if len(target) != 12 or _ble_source_available(hass, source):
+        return source
+
+    def macs(*values: object) -> set[str]:
+        return {
+            mac for value in values if isinstance(value, str)
+            and len(mac := _norm_ble_source(value)) == 12
+            and all(c in "0123456789abcdef" for c in mac)
+        }
+
+    # HA can register the Bluetooth config entry before or after ESPHome
+    # publishes bluetooth_mac_address. Independent records must agree.
+    radios: dict[str, set[str]] = {}
+    for scanner in hass.config_entries.async_entries("bluetooth"):
+        data = scanner.data
+        owner = data.get("source_config_entry_id") if data.get("source_domain") == "esphome" else None
+        radios.setdefault(owner or "", set()).update(macs(scanner.unique_id, data.get("source")))
+
+    matches = []
+    for node in hass.config_entries.async_entries("esphome"):
+        info = getattr(getattr(node, "runtime_data", None), "device_info", None)
+        bases = macs(node.unique_id, getattr(info, "mac_address", None))
+        devices = radios.setdefault(node.entry_id, set())
+        devices.update(macs(node.data.get("bluetooth_mac_address"), getattr(info, "bluetooth_mac_address", None)))
+        if target in bases:
+            if len(bases) != 1 or len(devices) != 1:
+                return source
+            matches.append((node.entry_id, next(iter(devices))))
+        devices.update(bases)
+
+    if len(matches) != 1:
+        return source
+    owner, radio = matches[0]
+    if radio == target or any(
+        key != owner and (target in devices or radio in devices) for key, devices in radios.items()
+    ):
+        return source
+    candidate = ":".join(radio[i:i + 2] for i in range(0, 12, 2)).upper()
+    return candidate if scanner_source(candidate, address) and _ble_source_available(hass, candidate) else source
 
 
 def _find_proxy_entry_for_address(
@@ -1211,6 +1241,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     configured_source = opts.get(CONF_BLUETOOTH_SOURCE, DEFAULT_BLUETOOTH_SOURCE)
     if scanner_source(configured_source, address) is None:
         configured_source = BLUETOOTH_SOURCE_AUTO
+    original_source = stored_source if configured_source == BLUETOOTH_SOURCE_AUTO else configured_source
+    original_owner = stored_source
+    if stored_source:
+        stored_source = _resolve_proxy_source(hass, address, stored_source)
+    if configured_source != BLUETOOTH_SOURCE_AUTO:
+        configured_source = _resolve_proxy_source(hass, address, configured_source)
     source_affinity = (
         configured_source
         if configured_source != BLUETOOTH_SOURCE_AUTO
@@ -1300,6 +1336,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         brand=brand,
         family_override=(opts.get(CONF_FAMILY_OVERRIDE) or None),
     )
+
+    if (
+        source_affinity and _norm_ble_source(source_affinity) != _norm_ble_source(original_owner)
+        and (source_affinity != original_source or stored_source != original_owner and not source_migration_pending)
+    ):
+        client.use_proxy_alias(source_affinity, same_owner=not source_migration_pending)
 
     # Register bluetooth callback to keep BLEDevice reference fresh.
     try:
@@ -1471,6 +1513,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     def _source_available(source: str) -> bool:
         """Gate reconnects to the proven central and surface safe migration UX."""
         nonlocal source_missing_since
+        # Either side of a manual selection can be an alias. Reconcile
+        # both even if the configured radio has already registered.
+        resolved = _resolve_proxy_source(hass, address, source)
+        owner = source_state.get("bonded_source")
+        same_owner = False
+        if client.source_migration_pending and scanner_source(owner, address):
+            same_owner = _norm_ble_source(_resolve_proxy_source(hass, address, owner)) == _norm_ble_source(resolved)
+        if resolved != source or same_owner:
+            client.use_proxy_alias(
+                resolved, same_owner=same_owner,
+                confirmed=_norm_ble_source(scanner_source(owner, address)) == _norm_ble_source(resolved),
+            )
+            if same_owner:
+                ir.async_delete_issue(hass, DOMAIN, migration_issue_id)
+            source = resolved
         available = _ble_source_available(hass, source)
         if available:
             source_missing_since = None

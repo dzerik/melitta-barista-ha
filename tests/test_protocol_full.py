@@ -1069,3 +1069,25 @@ async def test_debug_read_distinguishes_transport_timeout(caplog):
     assert "Transport submission timed out for HI" in caplog.messages
     assert "BLE read submitted HI" not in caplog.messages
     assert "Response timeout for HI" not in caplog.messages
+
+
+async def test_he_nack_warning_is_distinct_from_timeout_and_write_refusal(caplog):
+    proto = MelittaProtocol(frame_timeout=0.01)
+    caplog.set_level("WARNING", logger="melitta_barista")
+    calls = []
+
+    async def nack(_chunk):
+        calls.append(_chunk)
+        proto.on_ble_data(bytes.fromhex("534eb145"))
+
+    async def silence(_chunk):
+        calls.append(_chunk)
+
+    proto.on_ble_data(proto.build_frame("HX", bytes.fromhex("0002000002000000")))
+    assert not await proto.send_and_wait_ack("HW", b"", nack)
+    assert not await proto.send_and_wait_ack("HE", b"", silence)
+    assert "NACK for HE" not in caplog.text
+    assert not await proto.send_and_wait_ack("HE", b"", nack)
+    assert len(calls) == 3
+    assert caplog.text.count("NACK for HE") == 1
+    assert "FILL_BEANS_2" in caplog.text

@@ -318,6 +318,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
             scanner_source(ble_source_hint, address) if self._ble_source_affinity is None else None
         )
         self._source_migration_pending = bool(source_migration_pending)
+        self._proxy_alias_pending = False
         self._last_connected_source: str | None = None
         self._seen_sources: dict[str, float] = {}
         self._source_learned_callback: Callable[[str], Any] | None = None
@@ -437,6 +438,8 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         self._easy_clean_task: asyncio.Task | None = None
         # (connection, monotonic deadline) after the last acknowledged OK.
         self._easy_clean_settling: tuple[object, float] | None = None
+        self._easy_clean_timer: asyncio.TimerHandle | None = None
+        self.confirmation_listeners: set[Callable[[], None]] = set()
         self._status_callbacks: list[Callable[[MachineStatus], None]] = []
         self._connection_callbacks: list[Callable[[bool], None]] = []
         self._poll_task: asyncio.Task | None = None
@@ -595,7 +598,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         """Revoke outstanding Easy Clean permissions when the user opts out."""
         self._auto_confirm_easy_clean = value is True and self._brand.brand_slug == "melitta"
         if not self._auto_confirm_easy_clean:
-            self._easy_clean_run = None
+            self._revoke_easy_clean()
 
     @property
     def ble_source_affinity(self) -> str | None:
@@ -667,6 +670,13 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
             self._ble_device_source = None
             self._connect_cycle_device = None
             self._connect_cycle_source = None
+
+    def use_proxy_alias(self, source: str, *, same_owner: bool, confirmed: bool = False) -> None:
+        """Try a verified ESPHome radio alias without clearing any bond."""
+        self.set_ble_source_affinity(source)
+        self._proxy_alias_pending = not confirmed
+        if same_owner:
+            self._source_migration_pending = False
 
     def set_source_learned_callback(
         self, callback: Callable[[str], Any] | None,
@@ -1600,6 +1610,10 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
         destructive ``pair=True`` rung.
         """
 
+        if self._proxy_alias_pending:
+            _LOGGER.info("Skipping unpair until the ESPHome radio is confirmed for %s", self._address)
+            return UnpairOutcome.NOT_SENT
+
         def _record_attempt(outcome: UnpairOutcome, *, op: str) -> UnpairOutcome:
             self._unpaired_this_episode = True
             self.bond.on_bond_destroyed(op=op, trigger="rung3")
@@ -1935,6 +1949,7 @@ class MelittaBleClient(BleCommandsMixin, BleRecipesMixin, BleSettingsMixin):
             self._last_connected_source = connected_source
             if connected_source:
                 self._source_migration_pending = False
+                self._proxy_alias_pending = False
                 if self._ble_source_affinity is None:
                     self.set_ble_source_affinity(connected_source)
                 if self._source_learned_callback is not None:

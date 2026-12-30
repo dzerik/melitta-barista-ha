@@ -179,6 +179,7 @@ def _build_status_payload(client) -> dict[str, Any]:
                 status.manipulation.name if status.manipulation is not None else None
             ),
             "info_messages": int(status.info_messages),
+            "bean_notices": list(status.bean_notices),
             "progress": status.progress,
             # Wizard completion-detection fields (additive, 0.89):
             # is_brewing tracks the PRODUCT process (brand parse_status

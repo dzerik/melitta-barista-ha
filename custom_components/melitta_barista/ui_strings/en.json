@@ -198,6 +198,7 @@
   "status.activity.STARTING": "Starting",
   "status.activity.SWITCH_OFF": "Switching off",
   "status.info_message.EASY_CLEAN": "Easy Clean recommended",
+  "status.info_message.FILL_BEANS": "Fill bean hopper",
   "status.info_message.FILL_BEANS_1": "Fill bean hopper 1",
   "status.info_message.FILL_BEANS_2": "Fill bean hopper 2",
   "status.info_message.POWDER_FILLED": "Ground coffee filled",

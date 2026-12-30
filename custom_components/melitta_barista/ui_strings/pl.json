@@ -198,6 +198,7 @@
   "status.activity.STARTING": "Uruchamianie",
   "status.activity.SWITCH_OFF": "Wyłączanie",
   "status.info_message.EASY_CLEAN": "Zalecane Easy Clean",
+  "status.info_message.FILL_BEANS": "Dosyp ziaren kawy",
   "status.info_message.FILL_BEANS_1": "Napełnij pojemnik 1",
   "status.info_message.FILL_BEANS_2": "Napełnij pojemnik 2",
   "status.info_message.POWDER_FILLED": "Wsypano kawę mieloną",

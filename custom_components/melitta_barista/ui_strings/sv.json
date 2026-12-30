@@ -198,6 +198,7 @@
   "status.activity.STARTING": "Startar",
   "status.activity.SWITCH_OFF": "Stänger av",
   "status.info_message.EASY_CLEAN": "Easy Clean rekommenderas",
+  "status.info_message.FILL_BEANS": "Fyll på kaffebönor",
   "status.info_message.FILL_BEANS_1": "Fyll behållare 1",
   "status.info_message.FILL_BEANS_2": "Fyll behållare 2",
   "status.info_message.POWDER_FILLED": "Malet kaffe påfyllt",

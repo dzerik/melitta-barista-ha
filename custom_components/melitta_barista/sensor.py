@@ -269,6 +269,20 @@ class MelittaStateSensor(_MelittaSensorBase):
     _attr_name = "State"
     _attr_icon = "mdi:coffee-maker"
 
+    async def async_added_to_hass(self) -> None:
+        """Refresh when confirmation ends without a new machine status."""
+        await super().async_added_to_hass()
+        listeners = getattr(self._client, "confirmation_listeners", None)
+        if listeners is not None:
+            listeners.add(self.async_write_ha_state)
+
+    async def async_will_remove_from_hass(self) -> None:
+        """Detach the display-only listener before removing this entity."""
+        listeners = getattr(self._client, "confirmation_listeners", None)
+        if listeners is not None:
+            listeners.discard(self.async_write_ha_state)
+        await super().async_will_remove_from_hass()
+
     @property
     def unique_id(self) -> str:
         return f"{self._client.address}_state"
@@ -301,6 +315,8 @@ class MelittaStateSensor(_MelittaSensorBase):
         if status is not None:
             if status.process is not None:
                 attrs["process_id"] = status.process.value
+            if status.message_key == "fill_beans":
+                attrs["bean_notice"] = "FILL_BEANS"
             if status.info_messages:
                 flags = [m.name for m in InfoMessage if status.info_messages & m]
                 if flags:
@@ -398,12 +414,20 @@ class MelittaActionRequiredSensor(_MelittaSensorBase):
         status = display_status(self._client)
         if status is None:
             return None
+        if status.manipulation == Manipulation.NONE and (notices := status.bean_notices):
+            if len(notices) == 2:
+                return "Fill Bean Hoppers 1 and 2"
+            return {
+                "FILL_BEANS": "Fill Beans",
+                "FILL_BEANS_1": "Fill Bean Hopper 1",
+                "FILL_BEANS_2": "Fill Bean Hopper 2",
+            }[notices[0]]
         return MANIPULATION_LABELS.get(status.manipulation, "None")
 
     @property
     def icon(self) -> str:
         status = display_status(self._client)
-        if status and status.manipulation != Manipulation.NONE:
+        if status and (status.manipulation != Manipulation.NONE or status.bean_notices):
             return "mdi:alert-circle"
         return "mdi:check-circle"
 

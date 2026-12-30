@@ -198,6 +198,7 @@
   "status.activity.STARTING": "Başlatılıyor",
   "status.activity.SWITCH_OFF": "Kapatılıyor",
   "status.info_message.EASY_CLEAN": "Easy Clean önerilir",
+  "status.info_message.FILL_BEANS": "Kahve çekirdeği ekleyin",
   "status.info_message.FILL_BEANS_1": "Hazne 1'i doldurun",
   "status.info_message.FILL_BEANS_2": "Hazne 2'yi doldurun",
   "status.info_message.POWDER_FILLED": "Çekilmiş kahve eklendi",

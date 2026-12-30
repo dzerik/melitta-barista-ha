@@ -198,6 +198,7 @@
   "status.activity.STARTING": "Pokretanje",
   "status.activity.SWITCH_OFF": "Isključivanje",
   "status.info_message.EASY_CLEAN": "Preporučuje se Easy Clean",
+  "status.info_message.FILL_BEANS": "Dodajte kafu u zrnu",
   "status.info_message.FILL_BEANS_1": "Napunite spremnik 1",
   "status.info_message.FILL_BEANS_2": "Napunite spremnik 2",
   "status.info_message.POWDER_FILLED": "Mljevena kafa je dodana",

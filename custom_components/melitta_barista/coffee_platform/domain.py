@@ -117,6 +117,16 @@ class MachineStatus:
     cancel_allowed: bool = True
 
     @property
+    def bean_notices(self) -> tuple[str, ...]:
+        """Display hints only. A numbered hopper warning may still allow a brew."""
+        if self.message_key == "fill_beans":
+            return ("FILL_BEANS",)
+        return tuple(
+            flag.name for flag in (InfoMessage.FILL_BEANS_1, InfoMessage.FILL_BEANS_2)
+            if self.info_messages & flag
+        )
+
+    @property
     def is_ready(self) -> bool:
         """True when ready with no blocking message or physical intervention."""
         return (

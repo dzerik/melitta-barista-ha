@@ -198,6 +198,7 @@
   "status.activity.STARTING": "Paleidžiama",
   "status.activity.SWITCH_OFF": "Išjungiama",
   "status.info_message.EASY_CLEAN": "Rekomenduojama Easy Clean",
+  "status.info_message.FILL_BEANS": "Įberkite kavos pupelių",
   "status.info_message.FILL_BEANS_1": "Pripildykite talpyklą 1",
   "status.info_message.FILL_BEANS_2": "Pripildykite talpyklą 2",
   "status.info_message.POWDER_FILLED": "Įberta maltos kavos",

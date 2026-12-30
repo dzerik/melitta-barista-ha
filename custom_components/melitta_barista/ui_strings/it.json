@@ -198,6 +198,7 @@
   "status.activity.STARTING": "Avvio in corso",
   "status.activity.SWITCH_OFF": "Spegnimento in corso",
   "status.info_message.EASY_CLEAN": "Easy Clean consigliato",
+  "status.info_message.FILL_BEANS": "Aggiungi caffè in grani",
   "status.info_message.FILL_BEANS_1": "Riempire il contenitore 1",
   "status.info_message.FILL_BEANS_2": "Riempire il contenitore 2",
   "status.info_message.POWDER_FILLED": "Caffè macinato inserito",

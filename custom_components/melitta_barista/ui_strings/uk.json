@@ -198,6 +198,7 @@
   "status.activity.STARTING": "Увімкнення",
   "status.activity.SWITCH_OFF": "Вимкнення",
   "status.info_message.EASY_CLEAN": "Рекомендується Easy Clean",
+  "status.info_message.FILL_BEANS": "Додайте кавові зерна",
   "status.info_message.FILL_BEANS_1": "Наповніть бункер 1",
   "status.info_message.FILL_BEANS_2": "Наповніть бункер 2",
   "status.info_message.POWDER_FILLED": "Мелену каву засипано",

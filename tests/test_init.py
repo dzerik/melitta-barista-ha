@@ -658,6 +658,28 @@ async def test_quiet_unrelated_scanner_cannot_trigger_recovery(hass, mock_entry)
 # ---------------------------------------------------------------------------
 
 
+async def test_legacy_cleanup_preserves_current_registry_ids(
+    hass: HomeAssistant, mock_entry: MockConfigEntry
+) -> None:
+    """An offline restart must not delete or recreate modern recipe controls."""
+    from custom_components.melitta_barista import _async_cleanup_legacy_recipe_buttons
+
+    mock_entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    saved = []
+    for suffix in ("brew_mycoffee_slot_0", "brew_mycoffee_slot_10", "reset_brew_overrides", "brew_freestyle"):
+        item = registry.async_get_or_create(
+            "button", DOMAIN, f"{MOCK_ADDRESS}_{suffix}", config_entry=mock_entry,
+        )
+        saved.append(registry.async_update_entity(item.entity_id, name="Kitchen"))
+    for _ in range(2):
+        _async_cleanup_legacy_recipe_buttons(hass, mock_entry, MOCK_ADDRESS)
+        for item in saved:
+            actual = registry.async_get(item.entity_id)
+            assert actual is not None
+            assert (actual.id, actual.name) == (item.id, "Kitchen")
+
+
 async def test_legacy_cleanup_format3_wildcard_pattern(
     hass: HomeAssistant, mock_entry: MockConfigEntry
 ) -> None:
@@ -1929,3 +1951,83 @@ def test_scanner_device_lookup_prefers_identity_over_shared_details():
         assert _source_for_ble_device(None, MOCK_ADDRESS, device) == b.scanner.source
         detached = BLEDevice(MOCK_ADDRESS, "machine", details)
         assert _source_for_ble_device(None, MOCK_ADDRESS, detached) is None
+
+
+_BASE_MAC = "11:22:33:44:55:66"
+_RADIO_MAC = "11:22:33:44:99:88"
+
+
+@pytest.mark.parametrize("configured", [None, _BASE_MAC, _RADIO_MAC])
+@pytest.mark.parametrize("late", [False, True])
+@pytest.mark.parametrize("owner", [_BASE_MAC, _RADIO_MAC])
+async def test_same_esphome_proxy_changes_scanner_address(hass, mock_entry, configured, late, owner):
+    """Match the same node at setup or on a later reconnect without re-pairing (#96)."""
+    from custom_components.melitta_barista.const import CONF_BLUETOOTH_SOURCE
+
+    proxy = MockConfigEntry(domain="esphome", unique_id=_BASE_MAC.replace(":", ""))
+    proxy.add_to_hass(hass)
+    scanner = MockConfigEntry(domain="bluetooth", unique_id=_RADIO_MAC, data={
+        "source_domain": "esphome", "source_config_entry_id": proxy.entry_id, "source": _RADIO_MAC,
+    })
+    if not late:
+        scanner.add_to_hass(hass)
+    mock_entry.add_to_hass(hass)
+    if configured:
+        hass.config_entries.async_update_entry(mock_entry, options={CONF_BLUETOOTH_SOURCE: configured})
+    client = _mock_client()
+    store, bonds = MagicMock(), MagicMock()
+    store.async_load = AsyncMock(return_value={"bonded_source": owner})
+    bonds.async_load = AsyncMock(return_value=None)
+    with (
+        patch("custom_components.melitta_barista.Store", side_effect=[store, bonds]),
+        patch("custom_components.melitta_barista.MelittaBleClient", return_value=client) as ctor,
+        patch("custom_components.melitta_barista._ble_source_available", side_effect=lambda _, s: s == _RADIO_MAC),
+        patch("custom_components.melitta_barista.bluetooth.async_register_callback", return_value=lambda: None),
+        patch("custom_components.melitta_barista.sommelier_api._async_get_db", new=AsyncMock(return_value=None)),
+    ):
+        assert await hass.config_entries.async_setup(mock_entry.entry_id)
+        await hass.async_block_till_done()
+        affinity = ctor.call_args.kwargs["ble_source_affinity"]
+        if late:
+            scanner.add_to_hass(hass)
+        if late:
+            client.source_migration_pending = ctor.call_args.kwargs["source_migration_pending"]
+            assert affinity == (configured or owner)
+            assert client.set_source_available_callback.call_args.args[0](affinity)
+        else:
+            assert affinity == _RADIO_MAC
+            assert not ctor.call_args.kwargs["source_migration_pending"]
+        if late and (configured or owner) != owner:
+            client.use_proxy_alias.assert_called_once_with(
+                _RADIO_MAC, same_owner=True, confirmed=owner == _RADIO_MAC,
+            )
+        elif owner == _RADIO_MAC:
+            client.use_proxy_alias.assert_not_called()
+        elif late:
+            client.use_proxy_alias.assert_called_once_with(_RADIO_MAC, same_owner=False, confirmed=False)
+        else:
+            client.use_proxy_alias.assert_called_once_with(_RADIO_MAC, same_owner=True)
+        store.async_delay_save.assert_not_called()
+        client.set_source_learned_callback.call_args.args[0](_RADIO_MAC)
+        assert store.async_delay_save.call_args.args[0]()["bonded_source"] == _RADIO_MAC
+        assert mock_entry.options.get(CONF_BLUETOOTH_SOURCE) == configured
+
+
+@pytest.mark.parametrize("case", ["exact", "other", "active", "conflict", "duplicate", "peer", "unlinked", "offline"])
+def test_proxy_alias_requires_unambiguous_identity(hass, case):
+    from custom_components.melitta_barista import _resolve_proxy_source
+
+    base = _BASE_MAC if case != "other" else "11:22:33:44:55:64"
+    radio = _RADIO_MAC if case != "peer" else MOCK_ADDRESS
+    proxy = MockConfigEntry(domain="esphome", unique_id=base,
+                            data={} if case == "unlinked" else {"bluetooth_mac_address": radio.lower()})
+    proxy.add_to_hass(hass)
+    if case in {"conflict", "unlinked"}:
+        MockConfigEntry(domain="bluetooth", unique_id="11:22:33:44:55:68", data={
+            "source_domain": "esphome", "source_config_entry_id": proxy.entry_id if case == "conflict" else "other",
+        }).add_to_hass(hass)
+    if case == "duplicate":
+        MockConfigEntry(domain="esphome", unique_id=_RADIO_MAC).add_to_hass(hass)
+    with patch("custom_components.melitta_barista._ble_source_available", side_effect=lambda _, s: case == "active" or (case != "offline" and s != _BASE_MAC)):
+        result = _resolve_proxy_source(hass, MOCK_ADDRESS, _BASE_MAC)
+        assert result == (_RADIO_MAC if case == "exact" else _BASE_MAC)

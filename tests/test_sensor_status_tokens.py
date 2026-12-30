@@ -304,3 +304,44 @@ def test_state_sensor_reports_auto_confirming():
     assert attrs["awaiting_confirmation"] is True
     client.easy_clean_auto_confirming = False
     assert _state_sensor(client).extra_state_attributes["auto_confirming"] is False
+
+
+def test_bean_action_warns_without_blocking_a_ready_machine():
+    from custom_components.melitta_barista.sensor import MelittaActionRequiredSensor
+
+    client = _client()
+    sensor = MelittaActionRequiredSensor(client, _entry(), "Machine")
+    for flag, text in [(1, "Fill Bean Hopper 1"), (2, "Fill Bean Hopper 2"), (3, "Fill Bean Hoppers 1 and 2")]:
+        client.status = MachineStatus.from_payload(bytes.fromhex(f"00020000{flag:02x}000000"))
+        assert sensor.native_value == text
+        assert sensor.icon == "mdi:alert-circle"
+        assert client.status.is_ready_for_brew()
+        attrs = _state_sensor(client).extra_state_attributes
+        assert attrs["manipulation_token"] == "NONE"
+        assert attrs["info_messages"] == [f"FILL_BEANS_{i}" for i in [1, 2] if flag & i]
+    client.status = MachineStatus(process=MachineProcess.READY, manipulation=Manipulation.FILL_WATER,
+                                  info_messages=InfoMessage.FILL_BEANS_2)
+    assert sensor.native_value == "Fill Water"
+    client.status = MachineStatus(process=MachineProcess.READY)
+    assert sensor.native_value == "None"
+    assert sensor.icon == "mdi:check-circle"
+
+
+def test_nivona_bean_action_uses_decoded_message_not_raw_number():
+    import struct
+
+    from custom_components.melitta_barista.brands import get_profile
+    from custom_components.melitta_barista.sensor import MelittaActionRequiredSensor
+
+    status = get_profile("nivona").parse_status("9101", struct.pack(">hhhh", 3, 0, 6, 0))
+    client = _client(status)
+    sensor = MelittaActionRequiredSensor(client, _entry(), "Machine")
+    assert sensor.native_value == "Fill Beans"
+    assert sensor.icon == "mdi:alert-circle"
+    assert not status.is_ready_for_brew()
+    attrs = _state_sensor(client).extra_state_attributes
+    assert attrs["bean_notice"] == "FILL_BEANS"
+    assert "info_messages" not in attrs
+    client.status = MachineStatus(raw_message=6, message_key="other")
+    assert sensor.native_value == "None"
+    assert "bean_notice" not in _state_sensor(client).extra_state_attributes

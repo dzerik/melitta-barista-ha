@@ -198,6 +198,7 @@
   "status.activity.STARTING": "Maschine startet",
   "status.activity.SWITCH_OFF": "Maschine schaltet sich aus",
   "status.info_message.EASY_CLEAN": "Einfache Reinigung empfohlen",
+  "status.info_message.FILL_BEANS": "Kaffeebohnen nachfüllen",
   "status.info_message.FILL_BEANS_1": "Bohnenbehälter 1 füllen",
   "status.info_message.FILL_BEANS_2": "Bohnenbehälter 2 füllen",
   "status.info_message.POWDER_FILLED": "Kaffeepulver eingefüllt",

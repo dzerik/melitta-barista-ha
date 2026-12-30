@@ -2,6 +2,7 @@
 import { LitElement, html, css } from "../lit-base.js";
 import { sharedStyles } from "../design-tokens.js";
 import { t } from "../i18n/index.js";
+import { labelFor } from "../i18n/server-strings.js";
 
 class MelittaPicture extends LitElement {
   static get properties() {
@@ -193,6 +194,9 @@ class MelittaPicture extends LitElement {
     const s = this._status;
     if (!this._error && !this._active && (this._confirm || this._draftRevision === s?.revision)) return "";
     const failure = this._error || s?.error;
+    if (failure === "fill_beans") {
+      return html`<p role="alert">${labelFor("status.info_message.FILL_BEANS", null, "FILL_BEANS")}</p>`;
+    }
     const code = failure === "offline" ? "status.disconnected"
       : failure === "activation" && s?.delivered ? "activation"
       : ["invalid_image", "busy", "cancelled"].includes(failure) ? failure : "failed";

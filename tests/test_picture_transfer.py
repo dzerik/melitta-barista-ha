@@ -23,6 +23,7 @@ class Display:
         self.proto.set_family(caps.family_key, status_profile_key=caps.status_profile_key)
         self.ready = 3 if caps.family_key == "9101" else 8
         self.commands = []
+        self.message = 0
         self.remaining = 0
         self.fail = fail
         self.readback = readback
@@ -37,7 +38,7 @@ class Display:
             return
         command = self.commands[-1]
         if command == "HX":
-            self.proto.on_ble_data(self.proto.build_frame("HX", struct.pack(">hhhh", self.ready, 0, 0, 0)))
+            self.proto.on_ble_data(self.proto.build_frame("HX", struct.pack(">hhhh", self.ready, 0, self.message, 0)))
         elif command == "HR":
             self.proto.on_ble_data(self.proto.build_frame("HR", struct.pack(">hi", 124, self.readback)))
         elif command == self.fail:
@@ -232,3 +233,11 @@ async def test_busy_or_unloaded_during_transfer_releases_transport():
     assert controller.status()["state"] == "cancelled"
     assert display.commands == ["HX", "HN"]
     assert await display.client.poll_status()
+
+
+async def test_upload_explains_fresh_bean_prompt_before_first_block():
+    display = Display()
+    display.message = 6
+    result = await display.client.pictures.start(bytes(2533))
+    assert result["error"] == "fill_beans"
+    assert display.commands == ["HX"]

@@ -2,8 +2,12 @@
 
 All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
-## [Unreleased]
+## [0.101.0] — 2026-12-30
 
+- Keep MyCoffee slot buttons and custom names across startup and reload. Remove only retired per-recipe buttons for the current machine.
+- Recognize an ESPHome node address and its Bluetooth radio when Home Assistant explicitly links the two. Keep the existing bond until a successful connection confirms the radio.
+- Surface bean prompts in Action Required and the panel. Report an empty hopper before a Flying Picture transfer and log explicit start refusals separately from timeouts. Numbered hopper notices do not disable hot water.
+- Restore manual Easy Clean prompts after a failed or interrupted confirmation or when the acknowledgement window expires, even without another status frame.
 - Report `auto_confirming` on the state sensor while Home Assistant answers an Easy Clean prompt itself, so clients need not ask the user to confirm it.
 
 ## [0.100.1] — 2026-12-28

@@ -289,6 +289,7 @@ class EugsterProtocol:
         self._last_action_ack: asyncio.Future | None = None
         self.last_valid_status_at: float | None = None
         self._last_status_monotonic: float | None = None
+        self._last_bean_notices: tuple[str, ...] = ()
         self._on_status: Callable[[MachineStatus], None] | None = None
         self._lock = asyncio.Lock()
         self._transfer_owner: asyncio.Task | None = None
@@ -590,6 +591,7 @@ class EugsterProtocol:
             if len(payload) >= 8:
                 self.last_valid_status_at = time.time()
                 self._last_status_monotonic = time.monotonic()
+                self._last_bean_notices = status.bean_notices
                 if self._last_action_ack is not None and self._last_action_ack.done():
                     self._last_action_ack = None
             if self._on_status:
@@ -759,7 +761,14 @@ class EugsterProtocol:
                 try:
                     await self._write_application_frame(command, payload, chunks, write_func)
                     ack_timeout = self._frame_timeout if timeout is None else timeout
-                    return await asyncio.wait_for(self._ack_future, timeout=ack_timeout)
+                    accepted = await asyncio.wait_for(self._ack_future, timeout=ack_timeout)
+                    if not accepted and command == CMD_START_PROCESS:
+                        hints = self._last_bean_notices if self.has_recent_status(30) else ()
+                        _LOGGER.warning(
+                            "Machine returned NACK for HE (start process)%s",
+                            f". Recent machine notices: {', '.join(hints)}" if hints else "",
+                        )
+                    return accepted
                 except CommandAborted:
                     return False
                 except asyncio.TimeoutError:

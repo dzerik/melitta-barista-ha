@@ -715,7 +715,8 @@ async def test_795_filter_rinse_is_visible_without_claiming_replacement(samples)
     assert not writes
 
 
-async def test_960_start_rinse_shutdown_and_cancel_trace():
+@pytest.mark.parametrize("busy_after_cancel", [False, True])
+async def test_960_start_rinse_shutdown_and_cancel_trace(busy_after_cancel):
     client, writes = _client("960", auto=True)
     activity = MelittaActivitySensor(client, MagicMock(), "Nivona")
     detector = LifecycleDetector()
@@ -735,7 +736,10 @@ async def test_960_start_rinse_shutdown_and_cancel_trace():
     stopped = _hx(client, process=11, message=40, progress=4)
     assert stopped.message_key == "process_aborted"
     assert not detector.feed(stopped, now=22)
-    events = detector.feed(_hx(client), now=26)
+    events = []
+    if busy_after_cancel:
+        events.extend(detector.feed(_hx(client, process=99, message=0, progress=4), now=23))
+    events.extend(detector.feed(_hx(client), now=26))
     assert [e.type for e in events] == [EVENT_BREW_CANCELLED]
     await asyncio.sleep(0)
     assert not writes

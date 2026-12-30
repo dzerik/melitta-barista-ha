@@ -295,6 +295,7 @@ def _make_mock_bus(
     adapter_exists: bool = True,
     device_exists: bool = False,
     device_paired: bool = False,
+    pair_error: Exception | None = None,
 ):
     """Create a mock MessageBus with configurable behavior.
 
@@ -335,7 +336,7 @@ def _make_mock_bus(
     dev_props.call_set = AsyncMock()
 
     device_iface = MagicMock()
-    device_iface.call_pair = AsyncMock()
+    device_iface.call_pair = AsyncMock(side_effect=pair_error)
 
     def get_dev_interface(name):
         if name == "org.freedesktop.DBus.Properties":
@@ -428,27 +429,12 @@ class TestAsyncPairDevice:
     async def test_pairing_timeout_returns_pairing_timeout(self) -> None:
         """When pairing times out, returns 'pairing_timeout'."""
         mod = _import_ble_agent()
-        bus, constructor = _make_mock_bus(
-            adapter_exists=True, device_exists=True, device_paired=False
+        _, constructor = _make_mock_bus(
+            adapter_exists=True, device_exists=True, device_paired=False,
+            pair_error=asyncio.TimeoutError(),
         )
 
-        # Make call_pair hang forever
-        dev_path = "/org/bluez/hci0/dev_" + MOCK_ADDRESS.upper().replace(":", "_")
-        dev_proxy = bus.get_proxy_object("org.bluez", dev_path, MagicMock())
-        device_iface = dev_proxy.get_interface("org.bluez.Device1")
-        device_iface.call_pair = AsyncMock(side_effect=asyncio.TimeoutError)
-
-        # We need to also patch asyncio.wait_for to raise TimeoutError
-        async def mock_wait_for(coro, timeout):
-            try:
-                return await coro
-            except asyncio.TimeoutError:
-                raise
-
-        with (
-            patch.object(mod, "MessageBus", constructor),
-            patch.object(mod.asyncio, "wait_for", side_effect=asyncio.TimeoutError),
-        ):
+        with patch.object(mod, "MessageBus", constructor):
             result = await mod.async_pair_device(MOCK_ADDRESS, timeout=1.0)
 
         assert result == "pairing_timeout"
@@ -457,18 +443,12 @@ class TestAsyncPairDevice:
     async def test_pairing_already_exists_returns_ok(self) -> None:
         """When pairing fails with AlreadyExists, returns 'ok'."""
         mod = _import_ble_agent()
-        bus, constructor = _make_mock_bus(
-            adapter_exists=True, device_exists=True, device_paired=False
+        _, constructor = _make_mock_bus(
+            adapter_exists=True, device_exists=True, device_paired=False,
+            pair_error=Exception("org.bluez.Error.AlreadyExists: Already Paired"),
         )
 
-        # Make asyncio.wait_for propagate AlreadyExists
-        async def mock_wait_for(coro, timeout):
-            raise Exception("org.bluez.Error.AlreadyExists: Already Paired")
-
-        with (
-            patch.object(mod, "MessageBus", constructor),
-            patch.object(mod.asyncio, "wait_for", mock_wait_for),
-        ):
+        with patch.object(mod, "MessageBus", constructor):
             result = await mod.async_pair_device(MOCK_ADDRESS, timeout=5.0)
 
         assert result == "ok"
@@ -477,17 +457,12 @@ class TestAsyncPairDevice:
     async def test_pairing_generic_failure_returns_pairing_failed(self) -> None:
         """When pairing fails with a generic error, returns 'pairing_failed'."""
         mod = _import_ble_agent()
-        bus, constructor = _make_mock_bus(
-            adapter_exists=True, device_exists=True, device_paired=False
+        _, constructor = _make_mock_bus(
+            adapter_exists=True, device_exists=True, device_paired=False,
+            pair_error=Exception("org.bluez.Error.AuthenticationFailed"),
         )
 
-        async def mock_wait_for(coro, timeout):
-            raise Exception("org.bluez.Error.AuthenticationFailed")
-
-        with (
-            patch.object(mod, "MessageBus", constructor),
-            patch.object(mod.asyncio, "wait_for", mock_wait_for),
-        ):
+        with patch.object(mod, "MessageBus", constructor):
             result = await mod.async_pair_device(MOCK_ADDRESS, timeout=5.0)
 
         assert result == "pairing_failed"

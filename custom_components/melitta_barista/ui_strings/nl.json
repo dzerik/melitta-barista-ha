@@ -198,6 +198,7 @@
   "status.activity.STARTING": "Opstarten",
   "status.activity.SWITCH_OFF": "Uitschakelen",
   "status.info_message.EASY_CLEAN": "Easy Clean aanbevolen",
+  "status.info_message.FILL_BEANS": "Vul het bonenreservoir",
   "status.info_message.FILL_BEANS_1": "Vul reservoir 1",
   "status.info_message.FILL_BEANS_2": "Vul reservoir 2",
   "status.info_message.POWDER_FILLED": "Gemalen koffie toegevoegd",

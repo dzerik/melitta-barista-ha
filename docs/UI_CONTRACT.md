@@ -421,6 +421,8 @@ cards keep working. When available, `extra_state_attributes` gains:
                                          // token list (InfoMessage member names);
                                          // no duplicate alias key is added
 
+  // Optional bean_notice = "FILL_BEANS" for a decoded unnumbered hopper
+  // prompt. Numbered warnings remain in info_messages. Display only.
   "process_token": "PRODUCT",            // NEW: MachineProcess token or null (unmapped raw code)
   "sub_process_token": "GRINDING",       // NEW: SubProcess token or null (idle)
   "manipulation_token": "NONE",          // NEW: null iff status is None; "NONE" for

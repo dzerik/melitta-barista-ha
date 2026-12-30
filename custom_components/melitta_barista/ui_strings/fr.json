@@ -198,6 +198,7 @@
   "status.activity.STARTING": "Démarrage",
   "status.activity.SWITCH_OFF": "Arrêt en cours",
   "status.info_message.EASY_CLEAN": "Easy Clean recommandé",
+  "status.info_message.FILL_BEANS": "Ajoutez du café en grains",
   "status.info_message.FILL_BEANS_1": "Remplir le bac 1",
   "status.info_message.FILL_BEANS_2": "Remplir le bac 2",
   "status.info_message.POWDER_FILLED": "Café moulu ajouté",

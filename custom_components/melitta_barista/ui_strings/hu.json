@@ -198,6 +198,7 @@
   "status.activity.STARTING": "Indítás",
   "status.activity.SWITCH_OFF": "Kikapcsolás",
   "status.info_message.EASY_CLEAN": "Easy Clean ajánlott",
+  "status.info_message.FILL_BEANS": "Töltse fel a kávébabtartályt",
   "status.info_message.FILL_BEANS_1": "Töltse fel az 1. tartályt",
   "status.info_message.FILL_BEANS_2": "Töltse fel a 2. tartályt",
   "status.info_message.POWDER_FILLED": "Őrölt kávé betöltve",

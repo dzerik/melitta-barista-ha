@@ -251,6 +251,8 @@ def _required_en_keys():
         keys.add(f"status.sub_process.{token}")
     for token in STATUS_MANIPULATION_TOKENS:
         keys.add(f"status.manipulation.{token}")
+    # Unnumbered warning supplied via bean_notice, separate from InfoMessage flags.
+    keys.add("status.info_message.FILL_BEANS")
     for token in STATUS_INFO_MESSAGE_TOKENS:
         keys.add(f"status.info_message.{token}")
     value_families = {

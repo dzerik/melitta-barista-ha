@@ -198,6 +198,7 @@
   "status.activity.STARTING": "Käynnistyy",
   "status.activity.SWITCH_OFF": "Sammuu",
   "status.info_message.EASY_CLEAN": "Easy Clean suositellaan",
+  "status.info_message.FILL_BEANS": "Lisää kahvipapuja",
   "status.info_message.FILL_BEANS_1": "Täytä säiliö 1",
   "status.info_message.FILL_BEANS_2": "Täytä säiliö 2",
   "status.info_message.POWDER_FILLED": "Kahvijauhe lisätty",

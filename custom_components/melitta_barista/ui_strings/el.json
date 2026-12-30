@@ -198,6 +198,7 @@
   "status.activity.STARTING": "Εκκίνηση",
   "status.activity.SWITCH_OFF": "Απενεργοποίηση",
   "status.info_message.EASY_CLEAN": "Συνιστάται Easy Clean",
+  "status.info_message.FILL_BEANS": "Προσθέστε κόκκους καφέ",
   "status.info_message.FILL_BEANS_1": "Γεμίστε το δοχείο 1",
   "status.info_message.FILL_BEANS_2": "Γεμίστε το δοχείο 2",
   "status.info_message.POWDER_FILLED": "Προστέθηκε αλεσμένος καφές",

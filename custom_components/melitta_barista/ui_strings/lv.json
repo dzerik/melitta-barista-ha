@@ -198,6 +198,7 @@
   "status.activity.STARTING": "Ieslēgšanās",
   "status.activity.SWITCH_OFF": "Izslēgšanās",
   "status.info_message.EASY_CLEAN": "Ieteicams Easy Clean",
+  "status.info_message.FILL_BEANS": "Ieberiet kafijas pupiņas",
   "status.info_message.FILL_BEANS_1": "Piepildiet tvertni 1",
   "status.info_message.FILL_BEANS_2": "Piepildiet tvertni 2",
   "status.info_message.POWDER_FILLED": "Ievietota malta kafija",

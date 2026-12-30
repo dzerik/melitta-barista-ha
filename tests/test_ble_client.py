@@ -246,6 +246,20 @@ class TestClientBLEDevice:
         assert client._suspect_stale_bond() is False
         client.bond.allow_unpair.assert_not_called()
 
+    @pytest.mark.parametrize("same_owner", [True, False])
+    async def test_unconfirmed_proxy_alias_preserves_bond(self, same_owner):
+        client = MelittaBleClient(
+            "AA:BB:CC:DD:EE:FF", ble_source_affinity="11:22:33:44:55:66",
+            source_migration_pending=True,
+        )
+        unpair = AsyncMock()
+        client.set_unpair_callback(unpair)
+        client.use_proxy_alias("11:22:33:44:99:88", same_owner=same_owner)
+        assert client.source_migration_pending is not same_owner
+        assert client.ble_source_affinity == "11:22:33:44:99:88"
+        assert await client._try_unpair() == UnpairOutcome.NOT_SENT
+        unpair.assert_not_called()
+
     def test_pinned_ha_client_filters_out_other_connection_paths(self):
         """HA backend selection cannot roam away from the bonded source."""
         from types import SimpleNamespace

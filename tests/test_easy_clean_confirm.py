@@ -280,6 +280,58 @@ class TestEasyCleanAutoConfirm:
         easy_client._on_status(_PROMPT)
         assert easy_client.easy_clean_auto_confirming is False
 
+    @pytest.mark.parametrize("event", ["new_prompt", "opt_out", "manual"])
+    async def test_second_ack_cannot_hide_a_later_prompt(self, easy_client, event):
+        _poll(easy_client, [_PROMPT, _PROMPT])
+
+        async def send(**kwargs):
+            if easy_client._send_prompt.await_count == 2:
+                if event == "new_prompt":
+                    easy_client._on_status(_CLEANING)
+                    easy_client._on_status(_PROMPT)
+                elif event == "manual":
+                    await easy_client.confirm_prompt()
+                else:
+                    easy_client.set_auto_confirm_easy_clean(False)
+            return True
+
+        easy_client._send_prompt.side_effect = send
+        await self._run(easy_client)
+        assert not easy_client.easy_clean_auto_confirming
+
+    @pytest.mark.parametrize("event", ["expire", "failed", "manual", "opt_out", "disconnect"])
+    async def test_state_refresh_without_another_hx(self, easy_client, event, hass, monkeypatch):
+        from custom_components.melitta_barista.sensor import MelittaStateSensor
+
+        sensor = MelittaStateSensor(easy_client, MagicMock(), "Machine")
+        sensor.hass = hass
+        sensor.entity_id = "sensor.test_coffee_state"
+        await sensor.async_added_to_hass()
+        try:
+            if event == "expire":
+                monkeypatch.setattr(_ble_commands, "EASY_CLEAN_SETTLE_S", 0.02)
+            if event == "failed":
+                easy_client._send_prompt.return_value = False
+            polls = _poll(easy_client, [_PROMPT, _PROMPT])
+            await self._run(easy_client)
+            def attributes():
+                return hass.states.get(sensor.entity_id).attributes
+            if event != "failed":
+                assert attributes()["auto_confirming"] is True
+            if event == "expire":
+                await asyncio.sleep(0.04)
+            elif event == "manual":
+                await easy_client.confirm_prompt()
+            elif event == "opt_out":
+                easy_client.set_auto_confirm_easy_clean(False)
+            elif event == "disconnect":
+                easy_client._stop_easy_clean()
+            assert attributes()["auto_confirming"] is False
+            assert attributes()["awaiting_confirmation"] is True
+            assert len(polls) == (1 if event == "failed" else 2)
+        finally:
+            await sensor.async_will_remove_from_hass()
+
     async def test_handled_prompt_expires(self, easy_client, monkeypatch):
         monkeypatch.setattr(_ble_commands, "EASY_CLEAN_SETTLE_S", 0)
         _poll(easy_client, [_PROMPT, _PROMPT])

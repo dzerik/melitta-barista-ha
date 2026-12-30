@@ -145,6 +145,9 @@ class PictureTransfer:
 
         async def ready() -> bool:
             status = await protocol.read_status(write)
+            if (not self._delivered and status and status.status_profile_key == caps.status_profile_key
+                    and status.message_key == "fill_beans"):
+                raise PictureError("fill_beans")
             return bool(status and status.status_profile_key == caps.status_profile_key
                         and status.is_ready)
 

@@ -179,6 +179,11 @@ class MelittaStatus extends LitElement {
             this._t("status.manipulation"),
             this._statusToken("manipulation", status.manipulation),
           )
+        : status.bean_notices?.length
+          ? this._renderRow(
+              this._t("status.manipulation"),
+              status.bean_notices.map(token => this._statusToken("info_message", token)).join(" · "),
+            )
         : ""}
     `;
   }

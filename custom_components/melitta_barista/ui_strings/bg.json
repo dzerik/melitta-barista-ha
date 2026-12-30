@@ -198,6 +198,7 @@
   "status.activity.STARTING": "Стартиране",
   "status.activity.SWITCH_OFF": "Изключване",
   "status.info_message.EASY_CLEAN": "Препоръчва се Easy Clean",
+  "status.info_message.FILL_BEANS": "Напълнете контейнера за кафе на зърна",
   "status.info_message.FILL_BEANS_1": "Напълнете бункер 1",
   "status.info_message.FILL_BEANS_2": "Напълнете бункер 2",
   "status.info_message.POWDER_FILLED": "Поставено е мляно кафе",

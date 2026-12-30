@@ -198,6 +198,7 @@
   "status.activity.STARTING": "Spouštění",
   "status.activity.SWITCH_OFF": "Vypínání",
   "status.info_message.EASY_CLEAN": "Doporučuje se Easy Clean",
+  "status.info_message.FILL_BEANS": "Doplňte zrnkovou kávu",
   "status.info_message.FILL_BEANS_1": "Naplňte zásobník 1",
   "status.info_message.FILL_BEANS_2": "Naplňte zásobník 2",
   "status.info_message.POWDER_FILLED": "Mletá káva vložena",

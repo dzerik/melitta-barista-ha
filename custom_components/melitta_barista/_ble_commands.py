@@ -766,7 +766,7 @@ class BleCommandsMixin(_MixinBase):
         if self.status is not None and not self.status.cancel_allowed:
             return False
         if process == MachineProcess.EASY_CLEAN:
-            self._easy_clean_run = None
+            self._revoke_easy_clean()
         if not self.connected:
             return False
         ok = await self._protocol.cancel_process(self._write_ble, process)
@@ -855,7 +855,7 @@ class BleCommandsMixin(_MixinBase):
         A manual confirmation takes over from an active Easy Clean session.
         """
         if not auto:
-            self._easy_clean_run = None
+            self._revoke_easy_clean()
             if EasyCleanRun.matches(self._status):
                 retries = 1
         return await self._send_prompt(auto=auto, retries=retries)
@@ -1077,10 +1077,31 @@ class BleCommandsMixin(_MixinBase):
             and EasyCleanRun.matches(self._status)
         )
 
+    def _clear_easy_clean_settling(self) -> None:
+        if self._easy_clean_timer is not None:
+            self._easy_clean_timer.cancel()
+            self._easy_clean_timer = None
+        self._easy_clean_settling = None
+
+    def _refresh_confirmation_display(self) -> None:
+        """Republish display state without synthesizing an HX or resending an OK."""
+        for listener in tuple(self.confirmation_listeners):
+            listener()
+
+    def _revoke_easy_clean(self) -> None:
+        if self._easy_clean_run is not None or self._easy_clean_settling is not None:
+            self._easy_clean_run = None
+            self._clear_easy_clean_settling()
+            self._refresh_confirmation_display()
+
+    def _end_easy_clean_settling(self) -> None:
+        self._clear_easy_clean_settling()
+        self._refresh_confirmation_display()
+
     def _observe_easy_clean(self, status: MachineStatus) -> None:
         """Revoke on every intervening HX, including changes between scheduled polls."""
         if not EasyCleanRun.matches(status):
-            self._easy_clean_settling = None
+            self._clear_easy_clean_settling()
         run = self._easy_clean_run
         if run is None:
             return
@@ -1094,7 +1115,7 @@ class BleCommandsMixin(_MixinBase):
 
     def _stop_easy_clean(self) -> None:
         """Invalidate the grant synchronously before closing the BLE session."""
-        self._easy_clean_run = None
+        self._revoke_easy_clean()
         task = self._easy_clean_task
         if task is not None and not task.done():
             task.cancel()
@@ -1126,9 +1147,13 @@ class BleCommandsMixin(_MixinBase):
                 if not await self._send_prompt(auto=False, retries=1, run=run):
                     _LOGGER.warning("Easy Clean confirmation stopped: OK not sent or not acknowledged")
                     return
-            if run.matches(self._status):
+            if active() and run.matches(self._status):
+                self._clear_easy_clean_settling()
                 self._easy_clean_settling = (
                     run.connection, time.monotonic() + EASY_CLEAN_SETTLE_S,
+                )
+                self._easy_clean_timer = asyncio.get_running_loop().call_later(
+                    EASY_CLEAN_SETTLE_S, self._end_easy_clean_settling,
                 )
         except CommandAborted:
             return
@@ -1137,6 +1162,7 @@ class BleCommandsMixin(_MixinBase):
         finally:
             if self._easy_clean_run is run:
                 self._easy_clean_run = None
+                self._refresh_confirmation_display()
 
     async def start_intensive_clean(self) -> bool:
         """Request start intensive clean only for a verified family."""

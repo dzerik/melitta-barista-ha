@@ -198,6 +198,7 @@
   "status.activity.STARTING": "Starter",
   "status.activity.SWITCH_OFF": "Slår av",
   "status.info_message.EASY_CLEAN": "Hurtigrengjøring anbefales",
+  "status.info_message.FILL_BEANS": "Fyll på kaffebønner",
   "status.info_message.FILL_BEANS_1": "Fyll beholder 1",
   "status.info_message.FILL_BEANS_2": "Fyll beholder 2",
   "status.info_message.POWDER_FILLED": "Malt kaffe fylt på",

@@ -31,6 +31,8 @@ class BleClientProtocol(Protocol):
     _easy_clean_run: EasyCleanRun | None
     _easy_clean_task: asyncio.Task | None
     _easy_clean_settling: tuple[object, float] | None
+    _easy_clean_timer: asyncio.TimerHandle | None
+    confirmation_listeners: set[Callable[[], None]]
     _brew_lock: asyncio.Lock
     _write_lock: asyncio.Lock
     _poll_task: asyncio.Task | None
