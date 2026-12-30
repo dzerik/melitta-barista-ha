@@ -28,6 +28,7 @@
   "actions.intensive_clean.label": "Limpieza intensiva",
   "actions.reset_recipe.label": "Restablecer receta",
   "actions.save_directkey.label": "Guardar receta Direct Key",
+  "actions.save_recipe.label": "Guardar receta estándar",
   "actions.switch_off.description": "Apagar la máquina",
   "actions.switch_off.label": "Apagar",
   "recipes.category.coffee": "Café",

@@ -611,6 +611,12 @@ SHOTS_MAP: dict[str, int] = {"none": 0, "one": 1, "two": 2, "three": 3}
 # Barista T machines ignore the byte.
 BLEND_MAP: dict[str, int] = {"hopper_1": Blend.BLEND_1, "hopper_2": Blend.BLEND_2}
 
+# Names shared by the action schema, reversible snapshots and HJ validation.
+STANDARD_RECIPE_FIELDS = {
+    "process": PROCESS_MAP, "intensity": INTENSITY_MAP, "aroma": AROMA_MAP,
+    "temperature": TEMPERATURE_MAP, "shots": SHOTS_MAP, "blend": BLEND_MAP,
+}
+
 # ---------------------------------------------------------------------------
 # Clock auto-sync (0.52.0)
 # ---------------------------------------------------------------------------

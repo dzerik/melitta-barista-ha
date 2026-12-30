@@ -28,6 +28,7 @@
   "actions.intensive_clean.label": "Intensiivne puhastus",
   "actions.reset_recipe.label": "Lähtesta retsept",
   "actions.save_directkey.label": "Salvesta Direct Key retsept",
+  "actions.save_recipe.label": "Salvesta tavaretsept",
   "actions.switch_off.description": "Masina väljalülitamine",
   "actions.switch_off.label": "Lülita välja",
   "recipes.category.coffee": "Kohv",

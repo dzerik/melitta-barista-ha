@@ -773,6 +773,36 @@ read, saving fails instead of replacing unknown settings with defaults.
 | `profile_id` | int | No | Profile ID (default: active profile) |
 | (recipe params) | — | — | Component process, intensity, aroma, portion, temperature and shots, as in brew_freestyle. Hopper selection and two_cups are not save parameters. |
 
+### `melitta_barista.save_recipe`
+
+Change a standard recipe (IDs 200–223) on a Melitta machine. The change is
+stored on the machine: it applies to everyone and also appears in the machine's
+own menu. Fields you leave out keep their stored value.
+
+| Parameter | Type | Required | Description |
+|-----------|------|:--------:|-------------|
+| `entity_id` | string | Yes | The Brew button of the Melitta machine |
+| `recipe_id` | int | Yes | Standard recipe, 200–223 |
+| `process1`, `intensity1`, `aroma1`, `temperature1`, `shots1`, `portion1_ml` | — | No | First component, same values as in brew_freestyle |
+| `blend1` | string | No | Bean hopper: `hopper_1` or `hopper_2` |
+| (same fields with `2`) | — | No | Second component |
+
+```yaml
+action: melitta_barista.save_recipe
+data:
+  entity_id: button.your_machine_brew
+  recipe_id: 205
+  portion1_ml: 130
+  temperature1: high
+response_variable: saved
+```
+
+The machine must be connected and ready. The recipe is read back after writing,
+and the action reports an error if the machine did not keep the change. The
+optional response contains the recipe `before` and `after`. Send the fields of
+`before` to undo the change, or use `melitta_barista.reset_recipe` to restore
+the factory settings.
+
 ### `melitta_barista.refresh_recipes`
 
 Read base and DirectKey profile recipes again without restarting Home Assistant

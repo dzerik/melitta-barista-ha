@@ -28,6 +28,7 @@
   "actions.intensive_clean.label": "Intensyvus valymas",
   "actions.reset_recipe.label": "Atkurti receptą",
   "actions.save_directkey.label": "Išsaugoti Direct Key receptą",
+  "actions.save_recipe.label": "Išsaugoti standartinį receptą",
   "actions.switch_off.description": "Išjungti aparatą",
   "actions.switch_off.label": "Išjungti",
   "recipes.category.coffee": "Kava",

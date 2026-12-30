@@ -28,6 +28,7 @@
   "actions.intensive_clean.label": "Nettoyage intensif",
   "actions.reset_recipe.label": "Réinitialiser la recette",
   "actions.save_directkey.label": "Enregistrer la recette Direct Key",
+  "actions.save_recipe.label": "Enregistrer la recette standard",
   "actions.switch_off.description": "Éteindre la machine",
   "actions.switch_off.label": "Éteindre",
   "recipes.category.coffee": "Café",

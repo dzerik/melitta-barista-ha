@@ -28,6 +28,7 @@
   "actions.intensive_clean.label": "Intensīvā tīrīšana",
   "actions.reset_recipe.label": "Atiestatīt recepti",
   "actions.save_directkey.label": "Saglabāt Direct Key recepti",
+  "actions.save_recipe.label": "Saglabāt standarta recepti",
   "actions.switch_off.description": "Izslēgt aparātu",
   "actions.switch_off.label": "Izslēgt",
   "recipes.category.coffee": "Kafija",

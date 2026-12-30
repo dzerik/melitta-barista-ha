@@ -28,6 +28,7 @@
   "actions.intensive_clean.label": "Curățare intensivă",
   "actions.reset_recipe.label": "Resetează rețeta",
   "actions.save_directkey.label": "Salvează rețeta Direct Key",
+  "actions.save_recipe.label": "Salvează rețeta standard",
   "actions.switch_off.description": "Opriți aparatul",
   "actions.switch_off.label": "Oprire",
   "recipes.category.coffee": "Cafea",

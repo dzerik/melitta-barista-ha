@@ -25,6 +25,8 @@ from .const import (
     DirectKeyCategory,
     PROFILE_NAMES,
     RECIPE_NAMES,
+    MachineType,
+    STANDARD_RECIPE_FIELDS,
     TOTAL_CUPS_ID,
     USER_ACTIVITY_IDS,
     USER_NAME_IDS,
@@ -63,6 +65,34 @@ _MYCOFFEE_AMOUNT_PARAMS: tuple[str, ...] = (
     "strength",
     "temperature",
 )
+
+
+def _patched_component(
+    original: RecipeComponent, changes: dict[str, int], *, first: bool, dual_hopper: bool,
+) -> RecipeComponent | None:
+    """Only overwrite known, reversible fields of a valid stored component."""
+    for name, value in changes.items():
+        if type(value) is not int:
+            return None
+        if name == "portion":
+            if not 0 <= value <= 50:
+                return None
+            continue
+        tokens = STANDARD_RECIPE_FIELDS.get(name)
+        if not tokens or value not in tokens.values():
+            return None
+        stored = getattr(original, name)
+        if value != stored and (
+            stored not in tokens.values() or (name == "blend" and not dual_hopper)
+        ):
+            return None
+    updated = replace(original, **changes)
+    for component in (original, updated):
+        if first and not component.process:
+            return None
+        if not 0 <= component.portion <= 50 or bool(component.process) != bool(component.portion):
+            return None
+    return updated
 
 
 class BleRecipesMixin(_MixinBase):
@@ -349,6 +379,82 @@ class BleRecipesMixin(_MixinBase):
                 return False
             finally:
                 if was_polling and self.connected:
+                    self.start_polling(interval=self._poll_interval)
+
+    async def update_base_recipe(
+        self, recipe_id: int, changes1: dict[str, int], changes2: dict[str, int],
+    ) -> tuple[MachineRecipe, MachineRecipe, MachineRecipe | None] | None:
+        """Read, patch once, then return the original, intended and observed records."""
+        connection, protocol = self._client, self._protocol
+        caps, model = self._capabilities, self._machine_type
+        if (
+            not (changes1 or changes2) or self._brew_lock.locked()
+            or caps is None or not caps.supports_recipe_writes
+            or model is None or recipe_id not in get_available_recipes(model)
+            or not {"HC", "HJ"} <= self._brand.supported_extensions
+        ):
+            return None
+
+        def same_session() -> bool:
+            return (
+                self.connected and self._client is connection and self._protocol is protocol
+                and self._capabilities is caps and self._machine_type == model
+            )
+
+        def eligible() -> bool:
+            return (
+                same_session() and self._status_connection is connection
+                and self.status is not None and self.status.is_ready
+                and protocol.has_recent_status(self._poll_interval + 2)
+            )
+
+        # A status change may veto the first packet, never split a frame.
+        started = False
+
+        async def write(data: bytes) -> None:
+            nonlocal started
+            await self._write_ble(data, send_guard=same_session if started else eligible)
+            started = True
+
+        if not eligible():
+            return None
+        async with self._brew_lock:
+            was_polling = self._poll_task is not None and not self._poll_task.done()
+            self._stop_polling()
+            try:
+                before = await self._read_recipe_with_retries(recipe_id, self._recipe_retries)
+                if before is None or before.recipe_id != recipe_id or not eligible():
+                    return None
+                dual = model == MachineType.BARISTA_TS
+                one = _patched_component(before.component1, changes1, first=True, dual_hopper=dual)
+                two = _patched_component(before.component2, changes2, first=False, dual_hopper=dual)
+                if one is None or two is None:
+                    return None
+                expected = replace(before, component1=one, component2=two)
+                if expected == before:
+                    self._notify_recipe_refresh(recipe_id, before)
+                    return before, expected, before
+
+                acknowledged = await protocol.write_recipe(
+                    write, recipe_id, before.recipe_type, one, two, send_guard=eligible,
+                )
+                if not acknowledged and not started:
+                    return None
+                # A lost ACK is inconclusive. Never repeat a persistent write.
+                await asyncio.sleep(0.3)
+                after = None
+                if same_session():
+                    after = await self._read_recipe_with_retries(recipe_id, self._recipe_retries)
+                if not same_session() or (after is not None and after.recipe_id != recipe_id):
+                    return None
+                if after is not None:
+                    self._notify_recipe_refresh(recipe_id, after)
+                return before, expected, after
+            except (BleakError, OSError, asyncio.TimeoutError):
+                _LOGGER.exception("BLE error writing recipe id=%d", recipe_id)
+                return None
+            finally:
+                if was_polling and self.connected and self._client is connection:
                     self.start_polling(interval=self._poll_interval)
 
     async def reset_profile_recipe(

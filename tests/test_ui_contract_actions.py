@@ -18,6 +18,7 @@ from custom_components.melitta_barista import (
     BREW_FREESTYLE_SCHEMA,
     RESET_RECIPE_SCHEMA,
     SAVE_DIRECTKEY_SCHEMA,
+    SAVE_RECIPE_SCHEMA,
 )
 from custom_components.melitta_barista.brands.melitta import MelittaProfile
 from custom_components.melitta_barista.brands.nivona import NivonaProfile
@@ -150,6 +151,21 @@ def _service(name, params):
             "params": params}
 
 
+def _save_recipe_params():
+    params = []
+    for key, validator in SAVE_RECIPE_SCHEMA.schema.items():
+        name = str(key)
+        if name == "entity_id":
+            continue
+        param = {"name": name, "required": name == "recipe_id"}
+        if isinstance(validator, vol.In):
+            param.update(kind="enum", tokens=list(validator.container))
+        else:
+            param.update(kind="int", ranges=_ranges_of(validator))
+        params.append(param)
+    return params
+
+
 def _expected_catalog(*, freestyle, directkey, recipe_writes, factory_reset,
                       maintenance):
     """§6.2.2 table with per-family `available` truth injected."""
@@ -181,6 +197,10 @@ def _expected_catalog(*, freestyle, directkey, recipe_writes, factory_reset,
          "icon": "mdi:content-save", "confirm": True, "requires": ["ready"],
          "available": directkey,
          "invocation": _service("save_directkey", _SAVE_DIRECTKEY_PARAMS)},
+        {"action": "save_recipe", "group": "control", "process": None,
+         "icon": "mdi:content-save", "confirm": True, "requires": ["ready"],
+         "available": directkey and recipe_writes,
+         "invocation": _service("save_recipe", _save_recipe_params())},
         {"action": "easy_clean", "group": "cleaning", "process": "EASY_CLEAN",
          "icon": "mdi:shimmer", "confirm": True, "requires": ["ready"],
          "available": maintenance, "invocation": _button("easy_clean")},
@@ -417,10 +437,10 @@ def test_freestyle_params_ref_and_referenced_catalog_match_live_schema():
     }
 
 
-def test_catalog_has_seventeen_entries():
-    """§9.3.5: the 0.93 catalog is 17 entries for every brand."""
+def test_catalog_has_eighteen_entries():
+    """The action catalog includes 18 entries for every brand."""
     for client in (make_melitta_client(), make_nivona_client()):
-        assert len(catalog_for(client)) == 17
+        assert len(catalog_for(client)) == 18
 
 
 def test_save_directkey_entry_shape():
@@ -633,3 +653,12 @@ def test_document_recipes_carry_name_key_both_brands():
     nivona_doc = build_ui_contract(make_entry(), make_nivona_client())
     for recipe in nivona_doc["recipes"]:
         assert recipe["name_key"] == _NIVONA_NAME_KEYS["700"][recipe["recipe_id"]]
+
+
+def test_save_recipe_requires_model_and_read_write_support():
+    client = make_melitta_client()
+    client.machine_type = None
+    assert not by_action(catalog_for(client))["save_recipe"]["available"]
+    client = make_melitta_client()
+    client.capabilities = replace(client.capabilities, supports_recipe_writes=False)
+    assert not by_action(catalog_for(client))["save_recipe"]["available"]

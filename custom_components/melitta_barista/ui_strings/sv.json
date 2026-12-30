@@ -28,6 +28,7 @@
   "actions.intensive_clean.label": "Intensiv rengöring",
   "actions.reset_recipe.label": "Återställ recept",
   "actions.save_directkey.label": "Spara Direct Key-recept",
+  "actions.save_recipe.label": "Spara standardrecept",
   "actions.switch_off.description": "Stäng av maskinen",
   "actions.switch_off.label": "Stäng av",
   "recipes.category.coffee": "Kaffe",

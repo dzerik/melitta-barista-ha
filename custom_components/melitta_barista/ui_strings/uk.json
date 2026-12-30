@@ -28,6 +28,7 @@
   "actions.intensive_clean.label": "Інтенсивне очищення",
   "actions.reset_recipe.label": "Скинути рецепт",
   "actions.save_directkey.label": "Зберегти рецепт Direct Key",
+  "actions.save_recipe.label": "Зберегти стандартний рецепт",
   "actions.switch_off.description": "Вимкнути машину",
   "actions.switch_off.label": "Вимкнути",
   "recipes.category.coffee": "Кава",

@@ -28,6 +28,7 @@
   "actions.intensive_clean.label": "Intensywne czyszczenie",
   "actions.reset_recipe.label": "Resetuj przepis",
   "actions.save_directkey.label": "Zapisz przepis Direct Key",
+  "actions.save_recipe.label": "Zapisz standardowy przepis",
   "actions.switch_off.description": "Wyłącz ekspres",
   "actions.switch_off.label": "Wyłącz",
   "recipes.category.coffee": "Kawa",

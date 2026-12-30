@@ -28,6 +28,7 @@
   "actions.intensive_clean.label": "Εντατικός καθαρισμός",
   "actions.reset_recipe.label": "Επαναφορά συνταγής",
   "actions.save_directkey.label": "Αποθήκευση συνταγής Direct Key",
+  "actions.save_recipe.label": "Αποθήκευση τυπικής συνταγής",
   "actions.switch_off.description": "Απενεργοποίηση της μηχανής",
   "actions.switch_off.label": "Απενεργοποίηση",
   "recipes.category.coffee": "Καφές",

@@ -28,6 +28,7 @@
   "actions.intensive_clean.label": "Intensive Clean",
   "actions.reset_recipe.label": "Reset Recipe",
   "actions.save_directkey.label": "Save DirectKey Recipe",
+  "actions.save_recipe.label": "Save Standard Recipe",
   "actions.switch_off.description": "Turn off the machine",
   "actions.switch_off.label": "Switch Off",
   "recipes.category.coffee": "Coffee",

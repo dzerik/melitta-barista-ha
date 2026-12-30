@@ -28,6 +28,7 @@
   "actions.intensive_clean.label": "Intenzivní čištění",
   "actions.reset_recipe.label": "Obnovit recept",
   "actions.save_directkey.label": "Uložit recept Direct Key",
+  "actions.save_recipe.label": "Uložit standardní recept",
   "actions.switch_off.description": "Vypnout kávovar",
   "actions.switch_off.label": "Vypnout",
   "recipes.category.coffee": "Káva",

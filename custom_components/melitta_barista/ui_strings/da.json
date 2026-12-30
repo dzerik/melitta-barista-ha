@@ -28,6 +28,7 @@
   "actions.intensive_clean.label": "Intensiv rengøring",
   "actions.reset_recipe.label": "Nulstil opskrift",
   "actions.save_directkey.label": "Gem Direct Key-opskrift",
+  "actions.save_recipe.label": "Gem standardopskrift",
   "actions.switch_off.description": "Sluk maskinen",
   "actions.switch_off.label": "Sluk",
   "recipes.category.coffee": "Kaffe",

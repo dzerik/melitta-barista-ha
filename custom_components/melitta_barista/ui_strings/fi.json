@@ -28,6 +28,7 @@
   "actions.intensive_clean.label": "Tehopuhdistus",
   "actions.reset_recipe.label": "Palauta resepti",
   "actions.save_directkey.label": "Tallenna Direct Key -resepti",
+  "actions.save_recipe.label": "Tallenna vakioresepti",
   "actions.switch_off.description": "Sammuta kone",
   "actions.switch_off.label": "Sammuta",
   "recipes.category.coffee": "Kahvi",

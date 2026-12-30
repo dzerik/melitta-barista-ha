@@ -959,7 +959,7 @@ def build_action_catalog(
 ) -> list[dict[str, Any]]:
     """Build the v2+v3 `actions` catalog (§6.2.2 + §9.3.5) for one machine.
 
-    Seventeen entries (the 0.93 amendment adds `save_directkey`), always
+    Eighteen entries including standard and profile recipe updates, always
     all served, with per-family truth encoded in
     `available`: HJ gates `brew_freestyle`, HC gates `brew_directkey`
     and `save_directkey`, `supports_recipe_writes` gates `reset_recipe`,
@@ -976,6 +976,7 @@ def build_action_catalog(
         BREW_DIRECTKEY_SCHEMA,
         RESET_RECIPE_SCHEMA,
         SAVE_DIRECTKEY_SCHEMA,
+        SAVE_RECIPE_SCHEMA,
     )
 
     caps = getattr(client, "capabilities", None)
@@ -1117,6 +1118,15 @@ def build_action_catalog(
             service("save_directkey", save_directkey_params),
             icon="mdi:content-save", confirm=True, requires=["ready"],
             available=has_directkey,
+        ),
+        entry(
+            "save_recipe", "control", None,
+            service("save_recipe", _introspect_params(SAVE_RECIPE_SCHEMA)),
+            icon="mdi:content-save", confirm=True, requires=["ready"],
+            available=bool(
+                has_directkey and "HJ" in brand.supported_extensions
+                and caps.supports_recipe_writes and getattr(client, "machine_type", None) is not None
+            ),
         ),
         maintenance(
             "easy_clean", "cleaning", MachineProcess.EASY_CLEAN,

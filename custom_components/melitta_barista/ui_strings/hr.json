@@ -28,6 +28,7 @@
   "actions.intensive_clean.label": "Intenzivno čišćenje",
   "actions.reset_recipe.label": "Resetiraj recept",
   "actions.save_directkey.label": "Spremi Direct Key recept",
+  "actions.save_recipe.label": "Spremi standardni recept",
   "actions.switch_off.description": "Isključi aparat",
   "actions.switch_off.label": "Isključi",
   "recipes.category.coffee": "Kava",

@@ -2,6 +2,10 @@
 
 All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
+## [0.102.0] — 2026-12-30
+
+- Add `save_recipe` to edit standard recipes on compatible Melitta machines. The action changes only the requested fields, checks readiness before sending, compares the full result and returns the previous values for undo. Thanks to @PPP01 for #106.
+
 ## [0.101.0] — 2026-12-30
 
 - Keep MyCoffee slot buttons and custom names across startup and reload. Remove only retired per-recipe buttons for the current machine.

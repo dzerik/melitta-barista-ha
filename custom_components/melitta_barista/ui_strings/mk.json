@@ -28,6 +28,7 @@
   "actions.intensive_clean.label": "Интензивно чистење",
   "actions.reset_recipe.label": "Ресетирај рецепт",
   "actions.save_directkey.label": "Зачувај Direct Key рецепт",
+  "actions.save_recipe.label": "Зачувај стандарден рецепт",
   "actions.switch_off.description": "Исклучи го апаратот",
   "actions.switch_off.label": "Исклучи",
   "recipes.category.coffee": "Кафе",

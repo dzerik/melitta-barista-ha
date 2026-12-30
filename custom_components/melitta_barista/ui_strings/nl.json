@@ -28,6 +28,7 @@
   "actions.intensive_clean.label": "Intensieve reiniging",
   "actions.reset_recipe.label": "Recept resetten",
   "actions.save_directkey.label": "Direct Key-recept opslaan",
+  "actions.save_recipe.label": "Standaardrecept opslaan",
   "actions.switch_off.description": "Machine uitschakelen",
   "actions.switch_off.label": "Uitschakelen",
   "recipes.category.coffee": "Koffie",

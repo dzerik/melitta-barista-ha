@@ -3116,6 +3116,17 @@ beyond the identity fields below.
   `_DIRECTKEY_CATEGORIES` == the `values.directkey_category.*` key set, and
   `len(profiles)` == `capabilities.my_coffee_slots + 1`.
 
+#### Standard recipe changes (0.102)
+
+The eighteenth entry, `save_recipe`, is a `control` service anchored to
+`brew`, requires `ready` and confirmation, and uses `mdi:content-save`. It
+overwrites the shared standard recipe for all machine users. Availability
+requires a known model, recipe writes and both HC and HJ. Submit a supported
+`recipe_id` and only the fields being changed. Parameters come from
+`SAVE_RECIPE_SCHEMA` with no implicit defaults. Amounts use 5 ml storage steps.
+The response includes the reversible `before` and verified `after` snapshots.
+An omitted token represents an unrecognized field that is preserved on write.
+
 #### 9.3.5 Action catalog delta: `save_directkey` (17th entry)
 
 The `save_directkey` service becomes a catalog entry so the panel's

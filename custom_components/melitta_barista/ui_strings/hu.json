@@ -28,6 +28,7 @@
   "actions.intensive_clean.label": "Intenzív tisztítás",
   "actions.reset_recipe.label": "Recept visszaállítása",
   "actions.save_directkey.label": "Direct Key recept mentése",
+  "actions.save_recipe.label": "Alaprecept mentése",
   "actions.switch_off.description": "A gép kikapcsolása",
   "actions.switch_off.label": "Kikapcsolás",
   "recipes.category.coffee": "Kávé",

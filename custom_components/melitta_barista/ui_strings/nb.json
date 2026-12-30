@@ -28,6 +28,7 @@
   "actions.intensive_clean.label": "Intensiv rengjøring",
   "actions.reset_recipe.label": "Tilbakestill oppskrift",
   "actions.save_directkey.label": "Lagre Direct Key-oppskrift",
+  "actions.save_recipe.label": "Lagre standardoppskrift",
   "actions.switch_off.description": "Slå av maskinen",
   "actions.switch_off.label": "Slå av",
   "recipes.category.coffee": "Kaffe",

@@ -481,6 +481,173 @@ reset_recipe:
           max: 388
           step: 1
 
+save_recipe:
+  name: Save Machine Recipe
+  description: >-
+    Permanently change a standard recipe for everyone who uses this machine.
+    Set at least one field. Omitted fields keep their stored values.
+    The response includes before and after values for verification and undo.
+  fields:
+    entity_id:
+      name: Entity
+      description: A brew button entity of the target machine.
+      required: true
+      selector:
+        entity:
+          domain: button
+    recipe_id:
+      name: Recipe ID
+      description: Standard recipe ID, 200–223.
+      required: true
+      selector:
+        number:
+          min: 200
+          max: 223
+          step: 1
+    process1:
+      name: Process 1
+      description: Process of component 1.
+      required: false
+      selector:
+        select:
+          options:
+            - "coffee"
+            - "milk"
+            - "water"
+    intensity1:
+      name: Intensity 1
+      description: Intensity of component 1.
+      required: false
+      selector:
+        select:
+          options:
+            - "very_mild"
+            - "mild"
+            - "medium"
+            - "strong"
+            - "very_strong"
+    aroma1:
+      name: Aroma 1
+      description: Aroma of component 1.
+      required: false
+      selector:
+        select:
+          options:
+            - "standard"
+            - "intense"
+    temperature1:
+      name: Temperature 1
+      description: Temperature of component 1.
+      required: false
+      selector:
+        select:
+          options:
+            - "cold"
+            - "normal"
+            - "high"
+    shots1:
+      name: Shots 1
+      description: Shots of component 1. For milk, one means warm milk and none means milk froth.
+      required: false
+      selector:
+        select:
+          options:
+            - "none"
+            - "one"
+            - "two"
+            - "three"
+    blend1:
+      name: Bean Hopper 1
+      description: Bean Hopper of component 1.
+      required: false
+      selector:
+        select:
+          options:
+            - "hopper_1"
+            - "hopper_2"
+    portion1_ml:
+      name: Portion 1 (ml)
+      description: Amount of component 1.
+      required: false
+      selector:
+        number:
+          min: 5
+          max: 250
+          step: 5
+          unit_of_measurement: ml
+    process2:
+      name: Process 2
+      description: Process of component 2.
+      required: false
+      selector:
+        select:
+          options:
+            - "none"
+            - "coffee"
+            - "milk"
+            - "water"
+    intensity2:
+      name: Intensity 2
+      description: Intensity of component 2.
+      required: false
+      selector:
+        select:
+          options:
+            - "very_mild"
+            - "mild"
+            - "medium"
+            - "strong"
+            - "very_strong"
+    aroma2:
+      name: Aroma 2
+      description: Aroma of component 2.
+      required: false
+      selector:
+        select:
+          options:
+            - "standard"
+            - "intense"
+    temperature2:
+      name: Temperature 2
+      description: Temperature of component 2.
+      required: false
+      selector:
+        select:
+          options:
+            - "cold"
+            - "normal"
+            - "high"
+    shots2:
+      name: Shots 2
+      description: Shots of component 2. For milk, one means warm milk and none means milk froth.
+      required: false
+      selector:
+        select:
+          options:
+            - "none"
+            - "one"
+            - "two"
+            - "three"
+    blend2:
+      name: Bean Hopper 2
+      description: Bean Hopper of component 2.
+      required: false
+      selector:
+        select:
+          options:
+            - "hopper_1"
+            - "hopper_2"
+    portion2_ml:
+      name: Portion 2 (ml)
+      description: Amount of component 2.
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 250
+          step: 5
+          unit_of_measurement: ml
+
 confirm_prompt:
   name: Confirm Machine Prompt
   description: Send HY to acknowledge an active machine prompt (move cup, flush, fill water...).

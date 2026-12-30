@@ -954,6 +954,7 @@ class EugsterProtocol:
         comp1: RecipeComponent, comp2: RecipeComponent,
         recipe_key: int | None = None,
         comp3: RecipeComponent | None = None,
+        *, send_guard: Callable[[], bool] | None = None,
     ) -> bool:
         """Write recipe via HJ command (66-byte payload).
 
@@ -961,7 +962,7 @@ class EugsterProtocol:
         advertise the ``HJ`` opcode (e.g. Nivona).
 
         Layout: recipe_id(2) + recipe_type(1) [+ recipe_key(1)] + comp1(8) + comp2(8) [+ comp3(8)].
-        When recipe_key is None, the byte is omitted (used for DirectKey slots).
+        Standard and DirectKey recipes omit recipe_key. Guarded writes are sent once.
         When recipe_key is set, it's included (used for TEMP_RECIPE brewing).
         """
         if "HJ" not in self._brand.supported_extensions:
@@ -980,6 +981,10 @@ class EugsterProtocol:
         offset += 8
         if comp3 is not None:
             payload[offset:offset + 8] = comp3.to_bytes()
+        if send_guard is not None:
+            return await self.send_and_wait_ack(
+                CMD_WRITE_RECIPE, bytes(payload), write_func, retries=1, send_guard=send_guard,
+            )
         return await self.send_and_wait_ack(CMD_WRITE_RECIPE, bytes(payload), write_func)
 
     async def start_process(

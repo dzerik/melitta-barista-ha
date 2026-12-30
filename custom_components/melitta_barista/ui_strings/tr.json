@@ -28,6 +28,7 @@
   "actions.intensive_clean.label": "Yoğun temizlik",
   "actions.reset_recipe.label": "Tarifi sıfırla",
   "actions.save_directkey.label": "Direct Key tarifini kaydet",
+  "actions.save_recipe.label": "Standart tarifi kaydet",
   "actions.switch_off.description": "Makineyi kapatın",
   "actions.switch_off.label": "Kapat",
   "recipes.category.coffee": "Kahve",
