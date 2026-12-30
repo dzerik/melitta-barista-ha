@@ -2,6 +2,11 @@
 
 All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
+## [0.102.2] — 2026-12-30
+
+- Require a matching machine type for model-specific portion limits and standard recipe writes. Wait for a fresh status after a machine action and stop recipe read retries on a connection change.
+- Report an unverified write when the connection drops before readback.
+
 ## [0.102.1] — 2026-12-30
 
 - Show the measured 25 ml minimum per active component for Barista TS Smart. Preserve smaller stored amounts when editing other fields and keep existing service calls compatible. Thanks to @PPP01 for the measurements and #107.

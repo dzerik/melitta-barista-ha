@@ -19,7 +19,7 @@ from typing import ClassVar
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 from .base import MachineCapabilities, RecipeFieldLayout
-from ..const import MELITTA_EASY_CLEAN_PROMPT_SUB_PROCESS, MELITTA_TIMER_PRESETS
+from ..const import MELITTA_EASY_CLEAN_PROMPT_SUB_PROCESS, MELITTA_TIMER_PRESETS, MachineType
 from ..coffee_platform.domain import MachineProcess, MachineStatus, Manipulation
 
 _LOGGER = logging.getLogger("melitta_barista")
@@ -96,6 +96,7 @@ _MELITTA_HU_TABLE = bytes(
 _MELITTA_FAMILIES: dict[str, MachineCapabilities] = {
     "barista_t": MachineCapabilities(
         family_key="barista_t",
+        machine_type_id=MachineType.BARISTA_T,
         model_name="Barista T Smart",
         supports_recipe_writes=True,
         supports_stats=True,
@@ -106,6 +107,7 @@ _MELITTA_FAMILIES: dict[str, MachineCapabilities] = {
     ),
     "barista_ts": MachineCapabilities(
         family_key="barista_ts",
+        machine_type_id=MachineType.BARISTA_TS,
         minimum_dispense_ml=25,
         model_name="Barista TS Smart",
         supports_recipe_writes=True,

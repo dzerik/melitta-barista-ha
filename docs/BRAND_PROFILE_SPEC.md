@@ -17,7 +17,7 @@ methods and per-family `MachineCapabilities` flags.
 ---
 
 `MachineCapabilities.minimum_dispense_ml` records a measured minimum volume
-for an active liquid component. Leave it unset for untested families.
+for an active liquid component. Set `machine_type_id` for the measured model. A fallback family without a matching type does not establish a minimum.
 The limit affects editing and expected output. The recipe encoding stays unchanged.
 
 ## 1. Required `BrandProfile` surface

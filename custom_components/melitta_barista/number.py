@@ -215,8 +215,7 @@ async def async_setup_entry(
         if "HJ" in client.brand.supported_extensions:
             entities.append(MelittaFreestyleNumber(
                 client, entry, name, "portion_1", "Freestyle Portion 1",
-                "mdi:cup-water", (resolved.minimum_dispense_ml if resolved else None) or 5,
-                250, 5, "freestyle_portion1_ml",
+                "mdi:cup-water", 5, 250, 5, "freestyle_portion1_ml",
             ))
             entities.append(MelittaFreestyleNumber(
                 client, entry, name, "portion_2", "Freestyle Portion 2",
@@ -443,7 +442,7 @@ class MelittaFreestyleNumber(MelittaDeviceMixin, RestoreNumber):
         """Pick up the family after a late BLE handshake without replacing the entity."""
         caps = self._client.capabilities
         if self._key == "portion_1" and caps is not None:
-            return caps.minimum_dispense_ml or 5
+            return caps.dispense_floor(getattr(self._client, "machine_type", None)) or self._attr_native_min_value
         return self._attr_native_min_value
 
     @property

@@ -36,11 +36,33 @@ def test_shared_service_forms_still_accept_all_storable_amounts():
 
 async def test_minimum_tracks_discovery_and_preserves_inactive_zero(hass):
     client = _mock_client()
+    client.machine_type = None
     entities = await _run_setup(hass, client)
     one, two = [next(e for e in entities if e.unique_id.endswith(key))
                 for key in ("freestyle_portion_1", "freestyle_portion_2")]
     assert (one.native_min_value, two.native_min_value) == (5, 0)
     client.capabilities = get_profile("melitta").capabilities_for("barista_ts")
+    for model in (None, MachineType.BARISTA_T):
+        client.machine_type = model
+        assert one.native_min_value == 5
+    client.machine_type = MachineType.BARISTA_TS
     assert (one.native_min_value, two.native_min_value) == (25, 0)
     client.capabilities = get_profile("melitta").capabilities_for("barista_t")
     assert (one.native_min_value, two.native_min_value) == (5, 0)
+
+
+def test_ts_fallback_without_matching_machine_type_is_not_a_measurement():
+    for model in (None, MachineType.BARISTA_T):
+        client = make_melitta_client("barista_ts", model)
+        block = build_capabilities_block(client)
+        assert "minimum_dispense_ml" not in block
+        assert build_parameters(block)["portion_ml"]["c1"]["min"] == 5
+
+
+def test_unidentified_machine_gets_legacy_range():
+    from custom_components.melitta_barista.ble_client import MelittaBleClient
+
+    client = MelittaBleClient("AA:BB:CC:DD:EE:FF")
+    client._capabilities = client._fallback_capabilities()
+    assert client.machine_type is None
+    assert "minimum_dispense_ml" not in build_capabilities_block(client)

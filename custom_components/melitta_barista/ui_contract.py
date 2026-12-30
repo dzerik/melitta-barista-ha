@@ -412,7 +412,7 @@ def compute_contract_fingerprint(client: Any) -> str | None:
         "machine_type": machine_type.name if machine_type is not None else None,
         "supported_extensions": sorted(brand.supported_extensions),
         "supports_recipe_writes": caps.supports_recipe_writes,
-        "minimum_dispense_ml": getattr(caps, "minimum_dispense_ml", None),
+        "minimum_dispense_ml": caps.dispense_floor(machine_type),
         "supports_stats": caps.supports_stats,
         "supports_factory_reset": caps.supports_factory_reset,
         "supports_brew_overrides": caps.supports_brew_overrides,
@@ -520,7 +520,7 @@ def build_capabilities_block(client: Any) -> dict[str, Any]:
         "supports_factory_reset": caps.supports_factory_reset,
         "supports_brew_overrides": caps.supports_brew_overrides,
         "supports_freestyle": "HJ" in brand.supported_extensions,
-        **({"minimum_dispense_ml": floor} if (floor := getattr(caps, "minimum_dispense_ml", None)) else {}),
+        **({"minimum_dispense_ml": floor} if (floor := caps.dispense_floor(getattr(client, "machine_type", None))) else {}),
         **({"flying_picture": display} if (display := picture_descriptor(client)) else {}),
         # Old cards interpret this bit as Melitta's 200-based recipe IDs.
         "supports_favorites": "HC" in brand.supported_extensions and supports_favorites(client),
@@ -1134,7 +1134,7 @@ def build_action_catalog(
             icon="mdi:content-save", confirm=True, requires=["ready"],
             available=bool(
                 has_directkey and "HJ" in brand.supported_extensions
-                and caps.supports_recipe_writes and getattr(client, "machine_type", None) is not None
+                and caps.supports_recipe_writes and caps.matches_model(getattr(client, "machine_type", None))
             ),
         ),
         maintenance(

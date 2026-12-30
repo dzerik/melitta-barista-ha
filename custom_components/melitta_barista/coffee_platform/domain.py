@@ -405,6 +405,16 @@ class MachineCapabilities:
     minimum_dispense_ml: int | None = None
     # Rejected HR setting reads (firmware, register). HW support is independent.
     unsupported_firmware_setting_reads: tuple[tuple[str, int], ...] = ()
+    # A default family alone is insufficient evidence for model-specific operations.
+    machine_type_id: int | None = None
+
+    def matches_model(self, machine_type: int | None) -> bool:
+        """Check model evidence independently of the fallback family."""
+        return self.machine_type_id is not None and self.machine_type_id == machine_type
+
+    def dispense_floor(self, machine_type: int | None) -> int | None:
+        """Return the measured minimum only when the model matches the family."""
+        return self.minimum_dispense_ml if self.matches_model(machine_type) else None
 
 
 # ---------------------------------------------------------------------------

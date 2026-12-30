@@ -242,3 +242,40 @@ async def test_preserve_unknown_hopper_on_undo(hass, mock_bleak_client):
     await _save(hass, entity, **result["before"])
     payload = client._protocol.send_and_wait_ack.call_args.args[1]
     assert payload[3:11] == original.component1.to_bytes()
+
+
+async def test_model_and_profile_must_agree_for_shared_writes(hass, mock_bleak_client):
+    client, entity = _setup(hass, mock_bleak_client, [STORED, CHANGED])
+    client._machine_type = MachineType.BARISTA_T
+    with pytest.raises(HomeAssistantError):
+        await _save(hass, entity, **REQUEST)
+    client._protocol.read_recipe.assert_not_called()
+
+
+async def test_no_shared_write_until_status_after_action(hass, mock_bleak_client):
+    client, entity = _setup(hass, mock_bleak_client, [STORED, CHANGED])
+    client._protocol._last_action_ack = Mock()
+    with pytest.raises(HomeAssistantError):
+        await _save(hass, entity, **REQUEST)
+    client._protocol.send_and_wait_ack.assert_not_called()
+
+
+@pytest.mark.parametrize("after_ack", [False, True])
+async def test_read_retry_never_moves_to_new_session(hass, mock_bleak_client, after_ack):
+    client, entity = _setup(hass, mock_bleak_client, [])
+    client._recipe_retries = 2
+    old = client._protocol
+    new = Mock(read_recipe=AsyncMock(return_value=STORED))
+
+    async def read(write_func, rid):
+        if after_ack and not old.send_and_wait_ack.called:
+            return STORED
+        client._client = Mock(is_connected=True)
+        client._protocol = new
+        return None
+
+    old.read_recipe.side_effect = read
+    with pytest.raises(HomeAssistantError, match="could not be verified" if after_ack else None):
+        await _save(hass, entity, **REQUEST)
+    new.read_recipe.assert_not_called()
+    assert old.send_and_wait_ack.await_count == int(after_ack)

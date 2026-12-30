@@ -227,6 +227,8 @@ async def test_text_restore_rejects_overlong_names(hass):
 @pytest.mark.parametrize("late", [False, True])
 async def test_old_freestyle_value_restores_to_measured_minimum(hass, late):
     client = _client()
+    from custom_components.melitta_barista.const import MachineType
+    client._machine_type = MachineType.BARISTA_TS
     caps = client.brand.capabilities_for("barista_ts")
     if not late:
         client._capabilities = caps

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
@@ -34,7 +35,7 @@ from .const import (
     get_available_recipes,
     get_user_profile_count,
 )
-from .protocol import MachineRecipe, RecipeComponent
+from .protocol import CommandAborted, MachineRecipe, RecipeComponent
 
 _LOGGER = logging.getLogger("melitta_barista")
 _RECIPE_REFRESH_TIMEOUT = 60.0
@@ -390,7 +391,7 @@ class BleRecipesMixin(_MixinBase):
         if (
             not (changes1 or changes2) or self._brew_lock.locked()
             or caps is None or not caps.supports_recipe_writes
-            or model is None or recipe_id not in get_available_recipes(model)
+            or not caps.matches_model(model) or recipe_id not in get_available_recipes(model)
             or not {"HC", "HJ"} <= self._brand.supported_extensions
         ):
             return None
@@ -405,6 +406,7 @@ class BleRecipesMixin(_MixinBase):
             return (
                 same_session() and self._status_connection is connection
                 and self.status is not None and self.status.is_ready
+                and not protocol.awaiting_action_status
                 and protocol.has_recent_status(self._poll_interval + 2)
             )
 
@@ -422,7 +424,7 @@ class BleRecipesMixin(_MixinBase):
             was_polling = self._poll_task is not None and not self._poll_task.done()
             self._stop_polling()
             try:
-                before = await self._read_recipe_with_retries(recipe_id, self._recipe_retries)
+                before = await self._read_recipe_with_retries(recipe_id, self._recipe_retries, guard=eligible)
                 if before is None or before.recipe_id != recipe_id or not eligible():
                     return None
                 dual = model == MachineType.BARISTA_TS
@@ -435,18 +437,23 @@ class BleRecipesMixin(_MixinBase):
                     self._notify_recipe_refresh(recipe_id, before)
                     return before, expected, before
 
-                acknowledged = await protocol.write_recipe(
-                    write, recipe_id, before.recipe_type, one, two, send_guard=eligible,
-                )
+                try:
+                    acknowledged = await protocol.write_recipe(
+                        write, recipe_id, before.recipe_type, one, two, send_guard=eligible,
+                    )
+                except (BleakError, OSError, asyncio.TimeoutError):
+                    if started:
+                        return before, expected, None
+                    raise
                 if not acknowledged and not started:
                     return None
                 # A lost ACK is inconclusive. Never repeat a persistent write.
                 await asyncio.sleep(0.3)
-                after = None
-                if same_session():
-                    after = await self._read_recipe_with_retries(recipe_id, self._recipe_retries)
+                after = await self._read_recipe_with_retries(
+                    recipe_id, self._recipe_retries, guard=same_session,
+                )
                 if not same_session() or (after is not None and after.recipe_id != recipe_id):
-                    return None
+                    return before, expected, None
                 if after is not None:
                     self._notify_recipe_refresh(recipe_id, after)
                 return before, expected, after
@@ -642,16 +649,22 @@ class BleRecipesMixin(_MixinBase):
         return refreshed
 
     async def _read_recipe_with_retries(
-        self, recipe_id: int, attempts: int,
+        self, recipe_id: int, attempts: int, *, guard: Callable[[], bool] | None = None,
     ) -> MachineRecipe | None:
         """Retry a bounded number of reads without changing an existing cache."""
+        async def guarded_write(data: bytes) -> None:
+            await self._write_ble(data, send_guard=guard)
+
+        writer = guarded_write if guard else self._write_ble
         for _ in range(max(1, min(attempts, self._recipe_retries))):
-            if not self.connected:
+            if not self.connected or (guard is not None and not guard()):
                 break
             try:
-                recipe = await self._protocol.read_recipe(self._write_ble, recipe_id)
+                recipe = await self._protocol.read_recipe(writer, recipe_id)
                 if recipe is not None:
                     return recipe
+            except CommandAborted:
+                break
             except (BleakError, OSError, asyncio.TimeoutError):
                 _LOGGER.debug("Failed to read recipe %d", recipe_id, exc_info=True)
         return None
