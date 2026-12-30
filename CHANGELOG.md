@@ -2,6 +2,10 @@
 
 All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
+## [Unreleased]
+
+- Add the `save_recipe` action to change a standard recipe (200–223) on Melitta machines. Only the fields that are set change, the result is read back and compared, and the response contains the recipe before and after.
+
 ## [0.100.1] — 2026-12-28
 
 - Register the sidebar panel once when multiple coffee machines start together. Keep the static route across entry reloads and retries, and open a single shared Sommelier database connection.

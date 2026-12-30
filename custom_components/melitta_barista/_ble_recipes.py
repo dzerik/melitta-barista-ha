@@ -351,6 +351,60 @@ class BleRecipesMixin(_MixinBase):
                 if was_polling and self.connected:
                     self.start_polling(interval=self._poll_interval)
 
+    async def update_base_recipe(
+        self, recipe_id: int, changes1: dict[str, int], changes2: dict[str, int],
+    ) -> tuple[MachineRecipe, MachineRecipe | None] | None:
+        """Change single fields of a machine recipe (200-223).
+
+        Returns the stored recipe and the one read back afterwards. ``None``
+        means nothing was written, or the machine refused the write. The read
+        back recipe is missing if the machine did not answer after its ACK.
+        """
+        if (
+            not self.connected
+            or recipe_id not in RECIPE_NAMES
+            or "HJ" not in self._brand.supported_extensions
+            or self._brew_lock.locked()
+            or self.status is None
+            or not self.status.is_ready
+        ):
+            return None
+
+        async def read() -> MachineRecipe | None:
+            for attempt in range(self._recipe_retries):
+                if attempt:
+                    await asyncio.sleep(0.3)
+                recipe = await self._protocol.read_recipe(self._write_ble, recipe_id)
+                if recipe is not None:
+                    return recipe
+            return None
+
+        was_polling = self._poll_task is not None and not self._poll_task.done()
+        async with self._brew_lock:
+            self._stop_polling()
+            try:
+                before = await read()
+                if before is None:
+                    _LOGGER.error("Cannot read recipe %d; not overwriting it", recipe_id)
+                    return None
+                if not await self._protocol.write_recipe(
+                    self._write_ble, recipe_id, before.recipe_type,
+                    replace(before.component1, **changes1),
+                    replace(before.component2, **changes2),
+                ):
+                    return None
+                await asyncio.sleep(0.3)
+                after = await read()
+                if after is not None:
+                    self._notify_recipe_refresh(recipe_id, after)
+                return before, after
+            except (BleakError, OSError, asyncio.TimeoutError):
+                _LOGGER.exception("BLE error writing recipe id=%d", recipe_id)
+                return None
+            finally:
+                if was_polling and self.connected:
+                    self.start_polling(interval=self._poll_interval)
+
     async def reset_profile_recipe(
         self, profile_id: int, category: DirectKeyCategory,
     ) -> bool:

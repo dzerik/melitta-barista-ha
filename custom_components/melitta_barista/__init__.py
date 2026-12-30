@@ -1916,6 +1916,7 @@ SERVICE_BREW_FREESTYLE = "brew_freestyle"
 SERVICE_BREW_DIRECTKEY = "brew_directkey"
 SERVICE_SAVE_DIRECTKEY = "save_directkey"
 SERVICE_RESET_RECIPE = "reset_recipe"
+SERVICE_SAVE_RECIPE = "save_recipe"
 SERVICE_CONFIRM_PROMPT = "confirm_prompt"
 SERVICE_WRITE_RECIPE_PARAM = "nivona_write_recipe_param"
 SERVICE_WRITE_MYCOFFEE_PARAM = "nivona_write_mycoffee_param"
@@ -1957,6 +1958,28 @@ RESET_RECIPE_SCHEMA = vol.Schema({
         int,
         vol.Any(vol.Range(min=200, max=223), vol.Range(min=302, max=388)),
     ),
+})
+
+# Action field prefix -> RecipeComponent attribute and its value names.
+_RECIPE_FIELDS: dict[str, tuple[str, dict[str, int]]] = {
+    "process": ("process", _PROCESS_MAP),
+    "intensity": ("intensity", _INTENSITY_MAP),
+    "aroma": ("aroma", _AROMA_MAP),
+    "temperature": ("temperature", _TEMPERATURE_MAP),
+    "shots": ("shots", _SHOTS_MAP),
+    "blend": ("blend", _BLEND_MAP),
+}
+
+# No defaults: a field that is not named keeps its stored value.
+SAVE_RECIPE_SCHEMA = vol.Schema({
+    vol.Required("entity_id"): cv.entity_id,
+    vol.Required("recipe_id"): vol.All(int, vol.Range(min=200, max=223)),
+    **{
+        vol.Optional(f"{name}{number}"): vol.In(values)
+        for number in (1, 2) for name, (_, values) in _RECIPE_FIELDS.items()
+    },
+    vol.Optional("portion1_ml"): vol.All(int, vol.Range(min=5, max=250)),
+    vol.Optional("portion2_ml"): vol.All(int, vol.Range(min=0, max=250)),
 })
 
 CONFIRM_PROMPT_SCHEMA = vol.Schema({
@@ -2057,7 +2080,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
         return
     picture_api.register(hass)
 
-    from .protocol import RecipeComponent  # noqa: PLC0415
+    from .protocol import MachineRecipe, RecipeComponent  # noqa: PLC0415
 
     def _find_client(entity_id: str) -> MelittaBleClient | None:
         """Find the MelittaBleClient owning a given entity_id.
@@ -2223,6 +2246,61 @@ def _async_register_services(hass: HomeAssistant) -> None:
             "Saved DirectKey recipe: profile=%d, category=%s",
             profile_id, call.data["category"],
         )
+
+    def _recipe_changes(data: Mapping[str, Any], number: int) -> dict[str, int]:
+        changes = {
+            attr: int(values[data[f"{name}{number}"]])
+            for name, (attr, values) in _RECIPE_FIELDS.items() if f"{name}{number}" in data
+        }
+        if f"portion{number}_ml" in data:
+            changes["portion"] = data[f"portion{number}_ml"] // 5
+        return changes
+
+    def _recipe_fields(recipe: MachineRecipe) -> dict[str, Any]:
+        """Describe a recipe with the field names of the action."""
+        result: dict[str, Any] = {"recipe_id": recipe.recipe_id}
+        for number, component in ((1, recipe.component1), (2, recipe.component2)):
+            for name, (attr, values) in _RECIPE_FIELDS.items():
+                value = getattr(component, attr)
+                # An unused second component can hold a hopper without a name.
+                word = next((key for key, code in values.items() if code == value), None)
+                if word is not None:
+                    result[f"{name}{number}"] = word
+            result[f"portion{number}_ml"] = component.portion_ml
+        return result
+
+    async def _handle_save_recipe(call: ServiceCall) -> dict[str, Any]:
+        """Change named fields of a machine recipe and verify the result."""
+        client = _find_client(call.data["entity_id"])
+        if client is None:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="device_not_found",
+            )
+        changes = _recipe_changes(call.data, 1), _recipe_changes(call.data, 2)
+        result = await client.update_base_recipe(call.data["recipe_id"], *changes)
+        if result is None:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="save_failed",
+            )
+        before, after = result
+        if after is None:
+            raise HomeAssistantError(
+                "The machine accepted the recipe, but it could not be read back.",
+            )
+        for component, wanted in zip((after.component1, after.component2), changes):
+            if any(getattr(component, attr) != value for attr, value in wanted.items()):
+                raise HomeAssistantError(
+                    f"The machine did not keep the changes: {_recipe_fields(after)}",
+                )
+        return {"before": _recipe_fields(before), "after": _recipe_fields(after)}
+
+    hass.services.async_register(
+        DOMAIN, SERVICE_SAVE_RECIPE, _handle_save_recipe,
+        schema=SAVE_RECIPE_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
 
     async def _handle_reset_recipe(call: ServiceCall) -> None:
         """Handle reset_recipe service call."""
@@ -2455,6 +2533,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 SERVICE_SAVE_DIRECTKEY,
                 SERVICE_REFRESH_RECIPES,
                 SERVICE_RESET_RECIPE,
+                SERVICE_SAVE_RECIPE,
                 SERVICE_CONFIRM_PROMPT,
                 SERVICE_WRITE_RECIPE_PARAM,
                 SERVICE_WRITE_MYCOFFEE_PARAM,
