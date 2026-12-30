@@ -2,6 +2,10 @@
 
 All notable changes to the Melitta Barista Smart & Nivona HA Integration.
 
+## [Unreleased]
+
+- Report 25 ml instead of 5 ml as the smallest Freestyle portion of Melitta machines. They store smaller amounts but always dispense 25 ml (measured on a Barista TS Smart). The panel, the Freestyle number entity and the action forms now start there. The actions still accept smaller values, so existing automations keep working. Nivona is unchanged.
+
 ## [0.100.1] — 2026-12-28
 
 - Register the sidebar panel once when multiple coffee machines start together. Keep the static route across entry reloads and retries, and open a single shared Sommelier database connection.

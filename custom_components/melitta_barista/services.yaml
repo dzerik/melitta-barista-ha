@@ -139,7 +139,7 @@ save_directkey:
       default: 40
       selector:
         number:
-          min: 5
+          min: 25
           max: 250
           step: 5
           unit_of_measurement: ml
@@ -323,7 +323,7 @@ brew_freestyle:
       default: 40
       selector:
         number:
-          min: 5
+          min: 25
           max: 250
           step: 5
           unit_of_measurement: ml

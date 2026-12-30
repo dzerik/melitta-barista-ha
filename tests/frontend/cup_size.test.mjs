@@ -230,3 +230,24 @@ test("the machine-default hopper is preserved, and an unknown coffee hopper requ
   assert.equal(calls.length, 4);
   assert.equal(calls.at(-1)[2].blend1, "hopper_1");
 });
+
+test("a second component starts at the machine minimum once it is active", async () => {
+  const { element, calls } = await panel();
+  element.contract.limits = { portion_ml: { c1: { min: 25, max: 250, step: 5 }, c2: { min: 0, max: 250, step: 5 } } };
+  const field = slot => [...templates(element._renderComponentBlock(slot, "recipes.component1"))]
+    .find(view => view.values.includes("recipes.portion"));
+  // Stored amounts the machine would raise anyway open at its minimum.
+  for (const open of [r => element._openFreestyle(r), r => element._openEditor(r, 0)]) {
+    open({ ...recipe, components: [{ ...coffee, portion_ml: 5 }, { ...milk, portion_ml: 10 }] });
+    assert.deepEqual(amounts(element), [25, 25]);
+  }
+  handler(field("c2"), "change")({ target: { value: "10" } });
+  assert.deepEqual(amounts(element), [25, 25]);
+  element._openFreestyle({ ...recipe, components: [coffee, { ...milk, process: "none", portion_ml: 0 }] });
+  assert.deepEqual(amounts(element), [40, 0]);
+  element._updateComponent("c2", "process", "milk");
+  assert.deepEqual(amounts(element), [40, 25]);
+  element._resizeCup("10");
+  assert.deepEqual(amounts(element), [40, 25]);
+  assert.equal(calls.length, 0);
+});

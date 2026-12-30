@@ -259,6 +259,21 @@ class MelittaRecipes extends LitElement {
       : FALLBACK_PORTION_LIMITS[comp];
   }
 
+  /** Smallest amount an active component dispenses; an active c2 shares the c1 minimum. */
+  _firstPortion(comp) {
+    const { min, step } = { ...FALLBACK_PORTION_LIMITS[comp], ...this._portionLimits(comp) };
+    if (min > 0 || comp === "c1") return min || step;
+    const floor = { ...FALLBACK_PORTION_LIMITS.c1, ...this._portionLimits("c1") }.min;
+    return Math.max(1, Math.ceil(floor / step)) * step;
+  }
+
+  /** Raise a stored amount the machine would raise anyway; zero stays "nothing". */
+  _raisePortion(form, comp) {
+    const first = this._firstPortion(comp);
+    return form.process !== "none" && form.portion_ml > 0 && form.portion_ml < first
+      ? { ...form, portion_ml: first } : form;
+  }
+
   /** Clamp + step-snap a portion value against the contract limits. */
   _clampPortion(value, comp) {
     const { min, max, step } = { ...FALLBACK_PORTION_LIMITS[comp], ...this._portionLimits(comp) };
@@ -266,7 +281,9 @@ class MelittaRecipes extends LitElement {
     if (!Number.isFinite(v)) v = min;
     const last = min + Math.floor((max - min) / step) * step;
     v = min + Math.round((v - min) / step) * step;
-    return Math.min(last, Math.max(min, v));
+    v = Math.min(last, Math.max(min, v));
+    return comp === "c2" && this._editing?.c2?.process !== "none" && v > 0
+      ? Math.max(this._firstPortion(comp), v) : v;
   }
 
   /**
@@ -441,8 +458,8 @@ class MelittaRecipes extends LitElement {
       configured_recipe: recipe?.configured_recipe || null,
       icon: recipe?.icon || null,
       empty: !components[0],
-      c1: this._componentForm(components[0], this._componentDefaults("c1")),
-      c2: this._componentForm(components[1], this._componentDefaults("c2")),
+      c1: this._raisePortion(this._componentForm(components[0], this._componentDefaults("c1")), "c1"),
+      c2: this._raisePortion(this._componentForm(components[1], this._componentDefaults("c2")), "c2"),
     };
   }
 
@@ -452,10 +469,12 @@ class MelittaRecipes extends LitElement {
 
   _updateComponent(slot, key, value) {
     if (!this._editing) return;
-    this._editing = {
-      ...this._editing,
-      [slot]: { ...this._editing[slot], [key]: value },
-    };
+    const next = { ...this._editing[slot], [key]: value };
+    // A component that was just switched on must dispense something.
+    if (key === "process" && value !== "none") {
+      next.portion_ml = Math.max(next.portion_ml, this._firstPortion(slot));
+    }
+    this._editing = { ...this._editing, [slot]: next };
     if (this._editing.freestyle && (key === "portion_ml" || key === "process")) {
       this._resetCupRatio();
     }
@@ -470,7 +489,7 @@ class MelittaRecipes extends LitElement {
     const components = recipe?.components || [];
     const form = (index, slot) => {
       const component = components[index];
-      const result = this._componentForm(component, this._componentDefaults(slot));
+      const result = this._raisePortion(this._componentForm(component, this._componentDefaults(slot)), slot);
       if (component && Object.hasOwn(component, "blend")) {
         // source_recipe_id preserves the original hopper, including the machine default (0).
         result.blend = Number.isInteger(component.blend) && component.blend >= 0
@@ -502,7 +521,7 @@ class MelittaRecipes extends LitElement {
           || !["coffee", "milk", "water"].includes(component.process)
           || !this._vocab("process").includes(component.process)
           || !(component.portion_ml > 0) || !(step > 0)) continue;
-      const first = min > 0 ? min : step;
+      const first = this._firstPortion(slot);
       const last = min + Math.floor((max - min) / step) * step;
       if (first <= last) portions.push({ slot, ml: component.portion_ml, first, last, step });
     }
@@ -767,7 +786,8 @@ class MelittaRecipes extends LitElement {
   }
 
   _renderPortion(slot, comp, disabled) {
-    const { min, max, step } = this._portionLimits(comp);
+    const { min: lowest, max, step } = this._portionLimits(comp);
+    const min = disabled ? lowest : this._firstPortion(comp);
     const value = this._editing?.[slot]?.portion_ml ?? min;
     return html`
       <label>${this._t("recipes.portion")}

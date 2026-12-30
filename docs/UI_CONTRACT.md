@@ -643,7 +643,7 @@ Client rendering contract:
   },
   "limits": {
     "portion_ml": {
-      "c1": { "min": 5, "max": 250, "step": 5 },
+      "c1": { "min": 25, "max": 250, "step": 5 },
       "c2": { "min": 0, "max": 250, "step": 5 }
     }
   },
@@ -1464,7 +1464,7 @@ Melitta Barista TS (extends the §3.7 document):
                    "tokens": ["warm_milk", "milk_froth"] },
   "portion_ml":  { "kind": "range", "scope": ["freestyle"], "unit": "ml",
                    "per_component": true,
-                   "c1": { "min": 5, "max": 250, "step": 5 },
+                   "c1": { "min": 25, "max": 250, "step": 5 },
                    "c2": { "min": 0, "max": 250, "step": 5 } }
 },
 "forbidden_combinations": []

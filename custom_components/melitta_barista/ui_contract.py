@@ -226,6 +226,19 @@ _PORTION_LIMITS: dict[str, dict[str, int]] = {
     "c2": {"min": 0, "max": 250, "step": 5},
 }
 
+# Melitta machines store less but dispense 25 ml (measured on a Barista TS
+# Smart with coffee, milk, milk froth and water). c2 keeps 0 for "no second
+# component"; clients apply the c1 minimum to an active one.
+_MELITTA_PORTION_MIN = 25
+
+
+def _portion_limits(capabilities_block: Mapping[str, Any]) -> dict[str, dict[str, int]]:
+    """Portion limits of one machine; other brands keep the generic range."""
+    limits = {component: dict(values) for component, values in _PORTION_LIMITS.items()}
+    if capabilities_block.get("supports_freestyle"):
+        limits["c1"]["min"] = _MELITTA_PORTION_MIN
+    return limits
+
 
 # ---------------------------------------------------------------------------
 # Deterministic rounding helpers (§4.9)
@@ -634,8 +647,7 @@ def build_parameters(capabilities_block: Mapping[str, Any]) -> dict[str, Any]:
             "scope": portion_scope,
             "unit": "ml",
             "per_component": True,
-            "c1": dict(_PORTION_LIMITS["c1"]),
-            "c2": dict(_PORTION_LIMITS["c2"]),
+            **_portion_limits(capabilities_block),
         }
     return parameters
 
@@ -1551,10 +1563,7 @@ def build_ui_contract(entry: Any, client: Any) -> dict[str, Any]:
         "capabilities": capabilities_block,
         "vocabularies": build_vocabularies(capabilities_block),
         "limits": {
-            "portion_ml": {
-                component: dict(limits)
-                for component, limits in _PORTION_LIMITS.items()
-            },
+            "portion_ml": _portion_limits(capabilities_block),
         },
         # v2 blocks (§6.0): additive within contract_version 1.
         "parameters": build_parameters(capabilities_block),

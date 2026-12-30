@@ -215,7 +215,7 @@ async def async_setup_entry(
         if "HJ" in client.brand.supported_extensions:
             entities.append(MelittaFreestyleNumber(
                 client, entry, name, "portion_1", "Freestyle Portion 1",
-                "mdi:cup-water", 5, 250, 5, "freestyle_portion1_ml",
+                "mdi:cup-water", 25, 250, 5, "freestyle_portion1_ml",
             ))
             entities.append(MelittaFreestyleNumber(
                 client, entry, name, "portion_2", "Freestyle Portion 2",

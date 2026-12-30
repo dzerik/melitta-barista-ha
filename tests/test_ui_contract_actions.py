@@ -392,10 +392,12 @@ def test_freestyle_params_ref_and_referenced_catalog_match_live_schema():
             container, key=lambda key: container[key],
         ), family
 
+    # The service still accepts amounts below the 25 ml the machine dispenses,
+    # so existing automations keep working; clients only offer real ones.
     assert _ranges_of(schema["portion1_ml"][1]) == [[
-        parameters["portion_ml"]["c1"]["min"],
-        parameters["portion_ml"]["c1"]["max"],
+        5, parameters["portion_ml"]["c1"]["max"],
     ]]
+    assert parameters["portion_ml"]["c1"]["min"] == 25
     assert _ranges_of(schema["portion2_ml"][1]) == [[
         parameters["portion_ml"]["c2"]["min"],
         parameters["portion_ml"]["c2"]["max"],
