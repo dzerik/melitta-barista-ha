@@ -1836,6 +1836,7 @@ served that has no home):
 | `values` | `values.directkey_category.<token>` | 7 DirectKey categories | panel `recipes.cat.*` (7, 29 langs); card `drinks.*` (7, 29 langs) | port panel translations |
 | `values` | `values.milk_mode.<token>` | 2 milk preparation modes in the v2 parameter catalog | existing `recipes.name.warm_milk` / `recipes.name.milk_froth` translations (29 languages) | reuse recipe labels; legacy process vocabulary unchanged |
 | `recipes` | `recipes.name.<name_key>` | 24 Melitta keys + Nivona descriptor name_keys | integration `entity.select.recipe.state.*` (24, dormant, 29 langs); Nivona-only names: none | copy the 24; author Nivona `name_key` entries (§6.3.6), reusing overlapping keys (`espresso`, `cappuccino`, …), newly author the remainder |
+| `recipes` | `recipes.description.<name_key>` (optional key) | 24 Melitta standard recipes | none | newly authored in English, translations follow. One sentence without amounts; the live recipe stays authoritative. Written for the Melitta recipes: Nivona shares some `name_key` values, so clients should not show these texts for Nivona drinks. A missing key means "show no description" |
 | `recipes` | `recipes.category.<token>` | 5 contract categories (`espresso coffee milk_drink water my_coffee`) | none (panel's 7 DirectKey categories are a different set) | newly author + translate |
 | `actions` | `actions.<token>.label` | 16 §6.2.2 action tokens | integration `entity.button.<key>.name` (dormant, 29 langs) for the 12 existing button keys; missing: `brew_freestyle`, `brew_directkey`, `factory_reset_settings`, `factory_reset_recipes` | copy 12; newly author 4 |
 | `actions` | `actions.<token>.description` (optional key) | 8 in 0.92 | card `maintenance.actions.<key>.desc` (8, 29 langs) | port the 8; other actions ship without description |
@@ -1960,7 +1961,8 @@ against `en.json` — subset (§6.3.3: never invent a key) and superset over the
 **served keyspace**, defined as `en.json` minus the explicit
 `SPARSE_EXEMPT_KEYS` set. Invoking the sparse allowance for a new token is
 therefore an entry in that set, reviewed like any other diff, rather than a
-silent locale-wide gap; the set is empty as of this wave. Placeholder integrity
+silent locale-wide gap; the set was empty as of this wave and now holds the
+optional `recipes.description.*` keys (§6.3.4). Placeholder integrity
 (a) is checked in every locale too — the `{...}` spans of a translated value
 must match the spans of its `en.json` counterpart, name for name and count for
 count, in any order.
