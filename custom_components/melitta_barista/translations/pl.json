@@ -22,14 +22,14 @@
       },
       "brand": {
         "title": "Wybór marki",
-        "description": "Nie udało się określić marki urządzenia na podstawie jego rozgłaszania Bluetooth.\n\n- **Rozgłaszanie:** {name}\n- **MAC:** {address}\n\nWybierz markę swojego ekspresu. Protokół Bluetooth różni się w zależności od marki — zły wybór uniemożliwi połączenie z urządzeniem.",
+        "description": "Nie udało się określić marki ekspresu na podstawie jego rozgłoszenia Bluetooth.\n\n- **Rozgłoszenie:** {name}\n- **MAC:** {address}\n\nWybierz markę swojego ekspresu. Protokół Bluetooth różni się w zależności od marki — zły wybór uniemożliwi połączenie z ekspresem.",
         "data": {
           "brand": "Marka"
         }
       },
       "pair": {
         "title": "Sparuj z {brand} {model}",
-        "description": "Włącz tryb parowania Bluetooth w ekspresie (sprawdź menu ustawień), a następnie naciśnij Wyślij.\n\n- **Marka:** {brand}\n- **Model:** {model}\n- **Rozgłoszenie:** {name}\n- **MAC:** {address}"
+        "description": "Włącz tryb parowania Bluetooth w ekspresie (sprawdź menu ustawień), a następnie naciśnij Zatwierdź.\n\n- **Marka:** {brand}\n- **Model:** {model}\n- **Rozgłoszenie:** {name}\n- **MAC:** {address}"
       },
       "reconfigure": {
         "title": "Rekonfiguracja ekspresu do kawy",
@@ -43,7 +43,7 @@
       "invalid_address": "Nieprawidłowy adres Bluetooth MAC",
       "cannot_connect": "Nie udało się połączyć z urządzeniem. Upewnij się, że ekspres jest włączony i znajduje się w zasięgu Bluetooth.",
       "pairing_failed": "Parowanie nie powiodło się. Upewnij się, że ekspres jest w trybie parowania, i spróbuj ponownie.",
-      "pairing_timeout": "Przekroczono czas parowania. Włącz tryb parowania na ekspresie i spróbuj ponownie.",
+      "pairing_timeout": "Przekroczono czas parowania. Włącz tryb parowania w ekspresie i spróbuj ponownie.",
       "no_connectable_scanner": "Ekspres jest widoczny tylko przez skanery Bluetooth, które nie potrafią nawiązywać połączeń ({scanners}). Urządzenia Shelly i SMLIGHT jedynie przekazują pakiety rozgłoszeniowe, a sterowanie ekspresem wymaga aktywnego, sparowanego połączenia. Dodaj proxy Bluetooth ESPHome lub lokalny adapter Bluetooth w zasięgu ekspresu i spróbuj ponownie.",
       "unknown": "Nieoczekiwany błąd"
     },
@@ -69,21 +69,21 @@
         "title": "Ustawienia podstawowe",
         "description": "Konfiguracja odpytywania i parametrów ponownego połączenia",
         "data": {
-          "poll_interval": "Interwał odpytywania statusu (sekundy)",
+          "poll_interval": "Interwał odpytywania stanu (sekundy)",
           "reconnect_initial_delay": "Początkowe opóźnienie ponownego połączenia (sekundy)",
           "reconnect_max_delay": "Maks. opóźnienie ponownego połączenia (sekundy)",
           "max_consecutive_errors": "Błędy odpytywania przed rozłączeniem",
           "frame_timeout": "Limit czasu ramki BLE (sekundy)",
-          "auto_confirm_prompts": "Automatyczne potwierdzanie łagodnych monitów",
-          "auto_confirm_easy_clean": "Automatycznie potwierdzaj Easy Clean"
+          "auto_confirm_prompts": "Automatyczne potwierdzanie prostych monitów",
+          "auto_confirm_easy_clean": "Automatyczne potwierdzanie szybkiego czyszczenia"
         },
         "data_description": {
-          "poll_interval": "Jak często odpytywać ekspres o aktualizacje statusu (domyślnie: 5 s)",
+          "poll_interval": "Jak często odpytywać ekspres o stan (domyślnie: 5 s)",
           "reconnect_initial_delay": "Początkowe opóźnienie przed próbą ponownego połączenia (domyślnie: 5 s)",
           "reconnect_max_delay": "Maksymalne opóźnienie między próbami ponownego połączenia (domyślnie: 300 s)",
           "max_consecutive_errors": "Liczba kolejnych błędów odpytywania przed wymuszonym rozłączeniem (domyślnie: 3)",
           "frame_timeout": "Limit czasu operacji wysyłania/odbierania ramek BLE (domyślnie: 5 s)",
-          "auto_confirm_prompts": "Automatycznie potwierdzaj łagodne monity (przesuń filiżankę, płukanie). Monity sprzętowe (dolej wody, opróżnij tacki) nadal wymagają ręcznego potwierdzenia.",
+          "auto_confirm_prompts": "Automatycznie potwierdzaj proste monity (przesuń filiżankę, płukanie). Monity sprzętowe (dolej wody, opróżnij tacki) nadal wymagają ręcznego potwierdzenia.",
           "auto_confirm_easy_clean": "Tylko po uruchomieniu z Home Assistant. Przygotuj wężyk do mleka i umieść naczynie pod wylewką. Pozostań w pobliżu ze względu na gorącą wodę i parę."
         }
       },
@@ -107,21 +107,21 @@
           "recipe_retries": "Liczba ponownych prób odczytu/zapisu przepisów (domyślnie: 3)",
           "initial_connect_delay": "Oczekiwanie przed pierwszą próbą połączenia po konfiguracji (domyślnie: 3 s)",
           "auto_sync_clock": "Automatycznie wysyłaj czas lokalny HA do ekspresu po ponownym połączeniu i raz dziennie (domyślnie: włączone)",
-          "auto_sync_drift_minutes": "Pomiń zapis, jeśli zmierzone odchylenie jest mniejsze niż tyle minut (domyślnie: 2)",
+          "auto_sync_drift_minutes": "Pomiń zapis, jeśli zmierzone odchylenie jest mniejsze niż podana liczba minut (domyślnie: 2)",
           "auto_sync_daily_time": "Godzina codziennej wymuszonej synchronizacji w formacie 24-godzinnym HH:MM (domyślnie: 03:17)"
         }
       },
       "repair": {
         "title": "Napraw parowanie BLE",
-        "description": "Miękkie odzyskiwanie: ponownie ładuje proxy BLE ESPHome, do którego należy skaner obsługujący ten ekspres, dzięki czemu kolejna próba parowania zaczyna się od czystej pamięci podręcznej. Zacznij od tej opcji. Jeśli parzenie nadal nie działa, spróbuj Wymuś ponowne parowanie (twardy reset) — ta opcja kasuje dodatkowo klucz parowania w module ESP ORAZ wymaga przełączenia ekspresu w tryb parowania."
+        "description": "Miękki reset: ponownie ładuje proxy BLE ESPHome, do którego należy skaner obsługujący ten ekspres, dzięki czemu kolejna próba parowania zaczyna się od czystej pamięci podręcznej. Zacznij od tej opcji. Jeśli parzenie nadal nie działa, użyj opcji Wymuś ponowne parowanie (twardy reset) — ta opcja kasuje dodatkowo klucz parowania w module ESP ORAZ wymaga przełączenia ekspresu w tryb parowania."
       },
       "full_pair": {
         "title": "Wymuś pełne ponowne parowanie",
-        "description": "Twarde odzyskiwanie: kasuje tablicę parowań w proxy BLE ESPHome, rozłącza zablokowane gniazdo i ponownie ładuje wpis proxy, wymuszając nową wymianę SMP.\n\nPRZED naciśnięciem Wyślij: przełącz ekspres w tryb parowania w jego menu (Menu → Bluetooth → Pair new device / App-Verbindung — dokładna ścieżka zależy od wersji oprogramowania). Bez trybu parowania ekspres odrzuci nowe żądanie SMP, zgłaszając `auth fail reason=82`.\n\nWymaga akcji `clear_ble_bonds` i `disconnect_ble_peer` w pliku YAML proxy ESPHome (zobacz esphome/ble-proxy-xiao-c6.yaml w repozytorium integracji)."
+        "description": "Twardy reset: kasuje tablicę parowań w proxy BLE ESPHome, rozłącza zablokowane połączenie i ponownie ładuje wpis proxy, wymuszając nową wymianę SMP.\n\nPRZED naciśnięciem Zatwierdź: przełącz ekspres w tryb parowania w jego menu (Menu → Bluetooth → Pair new device / App-Verbindung — dokładna ścieżka zależy od wersji oprogramowania). Bez trybu parowania ekspres odrzuci nowe żądanie SMP, zgłaszając `auth fail reason=82`.\n\nWymaga akcji `clear_ble_bonds` i `disconnect_ble_peer` w pliku YAML proxy ESPHome (zobacz esphome/ble-proxy-xiao-c6.yaml w repozytorium integracji)."
       },
       "bluetooth_source": {
         "title": "Adapter Bluetooth",
-        "description": "Wybierz, który centralny interfejs Bluetooth może łączyć się z tym sparowanym ekspresem do kawy.\n\n**Bieżące źródło parowania:** {bonded_source}\n\nTryb Automatyczny zapamiętuje adapter/proxy, który ostatnio pomyślnie ukończył szyfrowany handshake, i nadal go używa. Wybór innego adaptera oznacza celową migrację: przed zapisaniem nowego adaptera przełącz ekspres w tryb parowania.",
+        "description": "Wybierz, który adapter Bluetooth może łączyć się z tym sparowanym ekspresem do kawy.\n\n**Bieżące źródło parowania:** {bonded_source}\n\nTryb Automatyczny zapamiętuje adapter/proxy, który ostatnio pomyślnie ukończył szyfrowane uzgodnienie połączenia, i nadal go używa. Wybór innego adaptera oznacza celową migrację: przed zapisaniem nowego adaptera przełącz ekspres w tryb parowania.",
         "data": {
           "bluetooth_source": "Adapter połączenia"
         },
@@ -136,8 +136,8 @@
       "repair_failed": "Procedura odzyskiwania zgłosiła nieoczekiwany wyjątek — szczegóły znajdziesz w logach Home Assistant; rozważ udostępnienie ich w zgłoszeniu #10.",
       "full_pair_done": "Skasowano tablicę parowań w proxy ESP ORAZ ponownie załadowano wpis proxy. WAŻNE: w ciągu minuty przełącz ekspres w tryb parowania (Menu → Bluetooth → Pair new device / App-Verbindung — dokładna ścieżka zależy od wersji oprogramowania). Integracja przeprowadzi nową wymianę SMP i utworzy nowe parowanie. Kolejne połączenia nie będą już wymagać trybu parowania.",
       "full_pair_partial": "Ponownie załadowano wpis proxy ESPHome, ale kasowanie parowań nie powiodło się — sprawdź logi HA. Spróbuj ponownie lub udostępnij logi w zgłoszeniu #10.",
-      "full_pair_no_action": "Usługa ESPHome `esphome.{service}` nie jest zarejestrowana, więc nie możemy skasować tablicy parowań. Dodaj akcję `clear_ble_bonds` do pliku YAML ESPHome (szablon w esphome/ble-proxy-xiao-c6.yaml w repozytorium integracji), wgraj oprogramowanie do proxy i spróbuj ponownie. Wpis proxy został ponownie załadowany, co czyści pamięć podręczną po stronie HA — w międzyczasie wypróbuj Napraw połączenie (miękki reset).",
-      "full_pair_local_only": "Nie znaleziono proxy ESPHome dla tego ekspresu — pracuje on na lokalnym adapterze Bluetooth. Pełne ponowne parowanie nie ma tu zastosowania; zamiast tego wykonywane jest lokalne rozłączenie i ponowne połączenie.",
+      "full_pair_no_action": "Usługa ESPHome `esphome.{service}` nie jest zarejestrowana, więc nie możemy skasować tablicy parowań. Dodaj akcję `clear_ble_bonds` do pliku YAML ESPHome (szablon w esphome/ble-proxy-xiao-c6.yaml w repozytorium integracji), wgraj oprogramowanie do proxy i spróbuj ponownie. Wpis proxy został ponownie załadowany, co czyści pamięć podręczną po stronie HA — w międzyczasie wypróbuj opcję Napraw połączenie (miękki reset).",
+      "full_pair_local_only": "Nie znaleziono proxy ESPHome dla tego ekspresu — korzysta on z lokalnego adaptera Bluetooth. Pełne ponowne parowanie nie ma tu zastosowania; zamiast tego wykonywane jest lokalne rozłączenie i ponowne połączenie.",
       "full_pair_failed": "Procedura wymuszonego ponownego parowania zgłosiła nieoczekiwany wyjątek — sprawdź logi Home Assistant i udostępnij je w zgłoszeniu #10."
     },
     "error": {
@@ -183,10 +183,10 @@
         "name": "Wymagana czynność",
         "state": {
           "none": "Brak",
-          "brew_unit_removed": "Blok parzący wyjęty",
+          "brew_unit_removed": "Zaparzacz wyjęty",
           "trays_missing": "Brak tacek",
           "empty_trays": "Opróżnij tacki",
-          "fill_water": "Dolej wodę",
+          "fill_water": "Dolej wody",
           "close_powder_lid": "Zamknij pokrywę",
           "fill_powder": "Dosyp kawy"
         }
@@ -582,7 +582,7 @@
   },
   "exceptions": {
     "recipe_refresh_unavailable": {
-      "message": "Odświeżanie przepisów wymaga podłączonego, bezczynnego ekspresu obsługującego odczyt przepisów."
+      "message": "Odświeżanie przepisów wymaga połączonego, bezczynnego ekspresu obsługującego odczyt przepisów."
     },
     "recipe_refresh_failed": {
       "message": "Nie udało się odświeżyć żadnego przepisu. Wcześniej wczytane przepisy zostały zachowane."
@@ -616,23 +616,23 @@
     },
     "pairing_wedged": {
       "title": "Uruchomiono odzyskiwanie parowania BLE",
-      "description": "Parowanie z ekspresem do kawy ({address}) wygląda na zablokowane (ekspres raz po raz odrzucał nasze uzgodnienie — zwykle sygnalizuje to czerwony wskaźnik Bluetooth na wyświetlaczu ekspresu). Integracja automatycznie przeładowała proxy BLE ESPHome, aby usunąć nieaktualny wpis BLEDevice z pamięci podręcznej.\n\nJeśli po minucie parzenie nadal nie działa, parowanie jest zablokowane także po stronie EKSPRESU. Aby to naprawić:\n\n1. Otwórz w ekspresie menu → Bluetooth → Pair new device (zależnie od wersji oprogramowania ścieżka może brzmieć App-Verbindung / Connect / Reset connection).\n2. Gdy ekspres jest w trybie parowania, wywołaj `melitta_barista.repair_connection` (albo użyj Ustawienia → Urządzenia i usługi → Melitta → Konfiguruj → Wymuś ponowne parowanie).\n3. Ekspres utworzy nowe parowanie; kolejne połączenia nie będą już wymagać trybu parowania.\n\nJeśli powtarza się to przy każdym połączeniu, udostępnij logi w zgłoszeniu #10."
+      "description": "Parowanie z ekspresem do kawy ({address}) wygląda na zablokowane (ekspres raz po raz odrzucał nasze uzgodnienie — zwykle sygnalizuje to czerwony wskaźnik Bluetooth na wyświetlaczu ekspresu). Integracja automatycznie przeładowała proxy BLE ESPHome, aby usunąć nieaktualny wpis BLEDevice z pamięci podręcznej.\n\nJeśli po minucie parzenie nadal nie działa, parowanie jest zablokowane także po stronie EKSPRESU. Aby to naprawić:\n\n1. Otwórz w ekspresie menu → Bluetooth → Pair new device (zależnie od wersji oprogramowania ścieżka może brzmieć App-Verbindung / Connect / Reset connection).\n2. Gdy ekspres jest w trybie parowania, wywołaj `melitta_barista.repair_connection` (albo użyj Ustawienia → Urządzenia oraz usługi → Melitta → Konfiguruj → Wymuś ponowne parowanie).\n3. Ekspres utworzy nowe parowanie; kolejne połączenia nie będą już wymagać trybu parowania.\n\nJeśli powtarza się to przy każdym połączeniu, udostępnij logi w zgłoszeniu #10."
     },
     "clock_entity_migration": {
       "title": "Usunięto dawne encje zegara",
-      "description": "Encje number.MACHINE_clock i number.MACHINE_clock_send zostały usunięte w wersji 0.52.0. Użyj nowej encji time.MACHINE_clock lub wywołaj usługę melitta_barista.sync_clock z automatyzacji."
+      "description": "Encje number.MACHINE_clock i number.MACHINE_clock_send zostały usunięte w wersji 0.52.0. Użyj nowej encji time.MACHINE_clock lub wywołaj usługę melitta_barista.sync_clock w automatyzacji."
     },
     "bond_reset_required": {
       "title": "Ekspres wymaga ponownego sparowania",
-      "description": "Ekspres ({address}) odrzuca wymianę szyfrowania Bluetooth — zapisane parowanie już nie pasuje. Nie da się tego naprawić wyłącznie z Home Assistant.\n\nJednorazowe odzyskiwanie:\n1. Na ekspresie: otwórz menu Bluetooth i usuń/zresetuj połączenie.\n2. Wyłącz i włącz ekspres.\n3. Otwórz ekran parowania Bluetooth na ekspresie.\n4. Gdy jest widoczny, załaduj ponownie tę integrację (Ustawienia → Urządzenia i usługi → wpis → Załaduj ponownie).\n\nIntegracja sparuje się ponownie automatycznie, a problem zniknie po pierwszym udanym połączeniu."
+      "description": "Ekspres ({address}) odrzuca wymianę szyfrowania Bluetooth — zapisane parowanie już nie pasuje. Nie da się tego naprawić wyłącznie z Home Assistant.\n\nJednorazowe odzyskiwanie:\n1. W ekspresie: otwórz menu Bluetooth i usuń/zresetuj połączenie.\n2. Wyłącz i włącz ekspres.\n3. Otwórz w ekspresie ekran parowania Bluetooth.\n4. Gdy jest widoczny, wczytaj ponownie tę integrację (Ustawienia → Urządzenia oraz usługi → wpis → Wczytaj ponownie).\n\nIntegracja sparuje się ponownie automatycznie, a problem zniknie po pierwszym udanym połączeniu."
     },
     "ble_source_unavailable": {
       "title": "Sparowany adapter Bluetooth jest niedostępny",
-      "description": "Ekspres do kawy ({address}) jest widoczny przez inne adaptery Bluetooth, ale adapter będący właścicielem parowania ({source}) jest niedostępny. Integracja czeka zamiast przełączać się na inną centralę Bluetooth, ponieważ spowodowałoby to błąd uwierzytelniania.\n\nJeśli adapter tylko się uruchamia ponownie, nie trzeba nic robić. Jeśli został usunięty lub wymieniony, otwórz Ustawienia → Urządzenia i usługi → Melitta → Konfiguruj → Adapter Bluetooth, włącz tryb parowania w ekspresie i wybierz adapter zastępczy."
+      "description": "Ekspres do kawy ({address}) jest widoczny przez inne adaptery Bluetooth, ale adapter, z którym jest sparowany ({source}), jest niedostępny. Integracja czeka, zamiast przełączać się na inny adapter Bluetooth, ponieważ spowodowałoby to błąd uwierzytelniania.\n\nJeśli adapter tylko się uruchamia ponownie, nie trzeba nic robić. Jeśli został usunięty lub wymieniony, otwórz Ustawienia → Urządzenia oraz usługi → Melitta → Konfiguruj → Adapter Bluetooth, włącz tryb parowania w ekspresie i wybierz adapter zastępczy."
     },
     "ble_source_migration_pending": {
-      "title": "Oczekuje migracja adaptera Bluetooth",
-      "description": "Ekspres do kawy ({address}) jest przenoszony do adaptera Bluetooth {source}. Włącz tryb parowania i pozostaw ekspres włączony. Integracja sparuje się tylko przez ten adapter i po udanym szyfrowanym uzgodnieniu oznaczy go jako nowego właściciela parowania. Pozostałe proxy Bluetooth pozostaną aktywne, ale nie będą mogły przejąć tego połączenia."
+      "title": "Oczekująca migracja adaptera Bluetooth",
+      "description": "Ekspres do kawy ({address}) jest przenoszony do adaptera Bluetooth {source}. Włącz tryb parowania i pozostaw ekspres włączony. Integracja sparuje się tylko przez ten adapter i po udanym szyfrowanym uzgodnieniu zapisze go jako adapter sparowany z ekspresem. Pozostałe proxy Bluetooth pozostaną aktywne, ale nie będą mogły przejąć tego połączenia."
     }
   },
   "services": {
