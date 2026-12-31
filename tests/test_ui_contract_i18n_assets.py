@@ -91,6 +91,11 @@ DESCRIBED_SETTINGS = frozenset({
     "water_hardness", "auto_off_after", "brew_temperature",
 })
 
+# §6.3.4: optional descriptions of the 24 Melitta standard recipes.
+RECIPE_DESCRIPTION_KEYS = frozenset(
+    f"recipes.description.{name_key}" for name_key in MELITTA_RECIPE_NAME_KEYS.values()
+)
+
 # §6.3.7: the 29 brew-guide keys, with the placeholder set each one must
 # carry. Key names and placeholder names are byte-equal to the PWA bundle
 # (`src/locales/en.json`, `wizard.` prefix) — a rename here silently
@@ -354,7 +359,7 @@ def test_en_no_orphans(en_strings):
         f"actions.{action}.description" for action in DESCRIBED_ACTIONS
     } | {
         f"settings.{setting}.description" for setting in DESCRIBED_SETTINGS
-    }
+    } | RECIPE_DESCRIPTION_KEYS
     _tokens, _groups, level_pairs = _emittable_settings()
     for setting, token in level_pairs:
         allowed.add(f"settings.{setting}.levels.{token}")
@@ -422,6 +427,21 @@ def test_every_melitta_name_key_covered(en_strings):
     assert len(MELITTA_RECIPE_NAME_KEYS) == 24
     for name_key in MELITTA_RECIPE_NAME_KEYS.values():
         assert f"recipes.name.{name_key}" in en_strings
+
+
+def test_en_recipe_descriptions_are_exactly_the_melitta_recipes(en_strings):
+    """§6.3.4: each of the 24 Melitta recipes has a description, and no others."""
+    described = {key for key in en_strings if key.startswith("recipes.description.")}
+    assert described == RECIPE_DESCRIPTION_KEYS
+
+
+def test_en_recipe_descriptions_are_one_sentence_without_amounts(en_strings):
+    """§6.3.4: users can change amounts, so the live recipe shows them."""
+    for key in sorted(RECIPE_DESCRIPTION_KEYS):
+        text = en_strings[key]
+        assert text.endswith(".") and text.count(".") == 1, f"{key}: {text!r}"
+        assert not re.search(r"\d", text), f"{key}: {text!r}"
+        assert len(text) <= 90, f"{key}: {len(text)} characters"
 
 
 def test_en_setting_level_tokens_resolve_via_chain(en_strings):
@@ -597,9 +617,9 @@ def test_amendment_family_counts_pinned():
 # instead of per locale. A token that may legitimately ship English-only
 # (riding the WS loader's per-key en overlay until translations land) is
 # listed here, which makes the exemption a reviewed, reviewable act
-# rather than a silent regression of the whole bundle. Empty since the
-# 0.94 wave closed the 212-vs-185 gap.
-SPARSE_EXEMPT_KEYS: frozenset[str] = frozenset()
+# rather than a silent regression of the whole bundle. The recipe
+# descriptions start in English; translations are added as they are reviewed.
+SPARSE_EXEMPT_KEYS: frozenset[str] = RECIPE_DESCRIPTION_KEYS
 
 # Any `{...}` span, whether or not it is one of KNOWN_PLACEHOLDERS — a
 # renamed placeholder must fail the per-locale comparison, not slip past
